@@ -1,0 +1,17 @@
+{
+  "name": "Épingle",
+  "short_name": "Épingle",
+  "description": "Un jeu de conduite 3D.",
+  "lang": "fr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#15212b",
+  "theme_color": "#15212b",
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
