@@ -7,6 +7,34 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Épingle">
 <title>Épingle – Conduite en montagne</title>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
+<script>
+/* Photos et modèles demandés avant même la lecture du jeu, puis gardés sur l'appareil. Changer « garde » quand un fichier change de contenu. */
+(function () {
+  var garde = 'epingle-photos-1', lots = {};
+  // Le stockage peut être interdit (page intégrée, navigation privée) ou ne jamais répondre : le jeu s'en passe
+  var C = null; try { C = window.caches || null; } catch (e) { /* interdit */ }
+  var boite = C ? Promise.race([C.open(garde).catch(function () { return null; }), new Promise(function (ok) { setTimeout(ok, 1500, null); })]) : Promise.resolve(null);
+  if (C) C.keys().then(function (K) { K.forEach(function (k) { if (/^epingle-photos-/.test(k) && k !== garde) C.delete(k); }); }).catch(function () { /* stockage bloqué */ });
+  function chercher(u) {
+    return boite.then(function (b) { return b ? b.match(u).catch(function () { return null; }).then(function (q) { return q ? q.blob() : null; }) : null; }).then(function (deja) {
+      if (deja && deja.size) return deja;
+      return fetch(u).then(function (q) { if (!q.ok) throw new Error(u); var c = q.clone(); boite.then(function (b) { return b && b.put(u, c); }).catch(function () { /* plus de place : tant pis */ }); return q.blob(); });
+    });
+  }
+  /** Contenu d'un fichier du jeu : une seule demande, même si plusieurs parties du jeu en ont besoin. */
+  window.epingleFichier = function (u) { return lots[u] || (lots[u] = chercher(u).catch(function (e) { delete lots[u]; throw e; })); };
+  /** Fichiers utiles à une carte. */
+  window.epingleAvance = function (carte, q, heure) {
+    var L = [], t = function (n) { L.push('textures/' + n + '.webp'); };
+    if (carte > 1 && q !== 'faible') t(q === 'elevee' ? 'ville' : 'ville-legere'); if (carte === 3 && q !== 'faible') t('sable');
+    if (q === 'elevee') { ['herbe', 'prairie', 'terre', 'roche', 'roche-hauteur', 'roche-mousse', 'roche-mousse-hauteur', 'gravier', 'arbres', 'arbres-decoupe'].forEach(t); L.push('modeles/arbres.json'); if (carte === 3) { t('ciel'); t('ciel-nuit'); } else t(carte === 2 || heure === 'nuit' ? 'ciel-nuit' : heure === 'coucher' ? 'ciel-coucher' : 'ciel'); }
+    L.forEach(function (u) { window.epingleFichier(u).catch(function () { /* redemandé par le jeu */ }); });
+  };
+  var p = {}, h = location.hash; try { p = JSON.parse(localStorage.getItem('epingle') || '{}'); if (p.qualite === 'elevee' && localStorage.getItem('epingle-essai')) p.qualite = 'moyenne'; } catch (e) { /* stockage indisponible */ }
+  window.epingleAvance(h.indexOf('libre') > 0 ? 3 : h.indexOf('ville') > 0 ? 2 : h.indexOf('autoroute') > 0 ? 1 : h.indexOf('col') > 0 ? 0 : p.carte || 0, p.qualite || (matchMedia('(pointer: coarse)').matches ? 'elevee' : 'moyenne'), p.heure);
+})();
+</script>
 <meta name="description" content="Épingle, un jeu de conduite 3D jouable au téléphone et au clavier.">
 <meta name="theme-color" content="#15212b">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -671,7 +699,7 @@
     if (montree === n) return; montree = n; img.classList.remove('prete');
     var poser = function (u) { if (montree !== n) return; img.style.backgroundImage = 'url(' + u + ')'; img.classList.add('prete'); };
     if (images[n]) { poser(images[n]); return; }
-    fetch('textures/vue-' + CARTES[n][0] + '.webp').then(function (q) { if (!q.ok) throw 0; return q.blob(); }).then(function (b) { var u = URL.createObjectURL(b), i = new Image(); i.src = u; return i.decode().then(function () { images[n] = u; poser(u); }); }).catch(function () { /* fond uni conservé */ });
+    window.epingleFichier('textures/vue-' + CARTES[n][0] + '.webp').then(function (b) { var u = URL.createObjectURL(b), i = new Image(); i.src = u; return i.decode().then(function () { images[n] = u; poser(u); }); }).catch(function () { /* fond uni conservé */ });
   }
   function barre(p) { avance = Math.max(avance, p); fait.style.transform = 'scaleX(' + avance.toFixed(3) + ')'; }
   function suivre() {
@@ -910,6 +938,7 @@ try {
 /* =====================================================================
    1. OUTILS
    ===================================================================== */
+Math.hypot = (a, b = 0, c = 0, d = 0) => Math.sqrt(a * a + b * b + c * c + d * d);      // la version du navigateur, plus prudente, est dix fois plus lente
 const G = 9.81;
 const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 const melange = (a, b, t) => a + (b - a) * t;
@@ -1070,14 +1099,14 @@ const CIEL_LIBRE = `uniform vec3 uBas, uSoleil; uniform sampler2D uBruit; unifor
       c = uNuit > .995 ? k : mix(c, k, uNuit);
     }
     if (uCouv > .01) { float pl = texture2D(uBruit, p * 1.6).r * .5 + texture2D(uBruit, p * 4.1 + .3).r * .3 + texture2D(uBruit, p * 9.7).r * .2, m = clamp(uCouv * 1.9 - pl * .9, 0., 1.); c = mix(c, mix(uBas, uBas * vec3(.62, .66, .72) * (.55 + pl * .95), smoothstep(0., .34, h)), m); }
-    c = mix(uBas * .8, c, smoothstep(-.12, .0, d.y)); gl_FragColor = vec4(uHdr > .5 ? pow(c, vec3(1.9)) * 1.25 : min(c, 1.), 1.);
+    c = mix(uBas * .8, c, smoothstep(-.12, .0, d.y)); gl_FragColor = vec4(uHdr > .9 ? pow(c, vec3(1.9)) * 1.25 : uHdr > .5 ? cielReflet(pow(c, vec3(1.9)) * 2.166) : min(c, 1.), 1.);
   }`;
 
 /* ---------- Photos et modèles 3D (dossiers « textures » et « modeles ») ----------
    Chargés en Élevée seulement. S'il en manque un, le jeu garde ses textures calculées. */
 /** Ville libre : neuf photos (brique, brique rouge, crépi, pierre, béton, carrelage, planches, tôle, enrobé) rangées dans une texture à couches. */
 const photosVille = async () => {
-  const q = await fetch(`textures/${BEAU ? 'ville' : 'ville-legere'}.webp`); if (!q.ok) throw new Error('ville'); const url = URL.createObjectURL(await q.blob()), i = new Image(); i.src = url; await i.decode(); URL.revokeObjectURL(url);
+  const url = URL.createObjectURL(await epingleFichier(`textures/${BEAU ? 'ville' : 'ville-legere'}.webp`)), i = new Image(); i.src = url; await i.decode(); URL.revokeObjectURL(url);
   const N = i.naturalWidth / 3, c = document.createElement('canvas'), D = new Uint8Array(N * N * 4 * 9); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true });
   for (let k = 0; k < 9; k++) { x.setTransform(1, 0, 0, -1, 0, N); x.drawImage(i, (k % 3) * N, Math.floor(k / 3) * N, N, N, 0, 0, N, N); D.set(x.getImageData(0, 0, N, N).data, N * N * 4 * k); } c.width = c.height = 0;
   const t = new THREE.DataArrayTexture(D, N, N, 9); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = BEAU ? 8 : 2; t.needsUpdate = true; return t;
@@ -1085,15 +1114,14 @@ const photosVille = async () => {
 const VILLEPH = VILLE && prefs.qualite !== 'faible' ? await photosVille().catch((e) => { console.warn('Photos de la ville indisponibles :', e.message); return null; }) : null;
 const PHV = !VILLEPH ? '' : `
     uniform mediump sampler2DArray uVille; vec3 phv(vec2 p, float c){ vec3 t = texture(uVille, vec3(p, c)).rgb; return t * t; } vec3 phl(vec2 p, float c, float l){ vec3 t = textureLod(uVille, vec3(p, c), l).rgb; return t * t; }`;
-const lireModele = async (nom) => { const q = await fetch(`modeles/${nom}.json`); if (!q.ok) throw new Error(nom); return (await q.json())[0]; };
+const lireModele = async (nom) => { return JSON.parse(await (await epingleFichier(`modeles/${nom}.json`)).text())[0]; };
 const PHOTO = BEAU ? await (async () => {
   const avancer = $('#message'), avant = avancer?.textContent; let fait = 0;
   const noms = ['herbe', 'prairie', 'terre', 'roche', 'roche-hauteur', 'roche-mousse', 'roche-mousse-hauteur', 'gravier', AMB.ciel, 'arbres', 'arbres-decoupe', ...(LIBRE ? ['ciel'] : [])];
   const suivi = (p) => p.then((v) => { fait++; if (avancer) avancer.textContent = `Chargement du décor : ${Math.round(fait / (noms.length + 1) * 100)} %`; return v; });
   /** Lit une image et rend ses pixels (passe par un blob : la page est isolée de ses propres fichiers). */
   const photo = async (nom) => {
-    const q = await fetch(`textures/${nom}.webp`); if (!q.ok) throw new Error(nom);
-    const url = URL.createObjectURL(await q.blob()), i = new Image(); i.src = url; await i.decode(); URL.revokeObjectURL(url);
+    const url = URL.createObjectURL(await epingleFichier(`textures/${nom}.webp`)), i = new Image(); i.src = url; await i.decode(); URL.revokeObjectURL(url);
     const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
     const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height); c.width = c.height = 0;
     return d;
@@ -1241,10 +1269,8 @@ const textures = (() => {
   const br = (u, v, p, q = p, k = 0) => {
     const x = u * p, y = v * q, i = Math.floor(x), j = Math.floor(y); let a = x - i, b = y - j;
     a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
-    const i0 = (i % p) + k * 37, i1 = ((i + 1) % p) + k * 37, j0 = ((j % q) + k * 91) * 211, j1 = (((j + 1) % q) + k * 91) * 211;
-    const h = (m, n) => G2[(m * 7 + n + (m >> 3) * 1301) & 65535];
-    const r = h(i0, j0), s = h(i0, j1);
-    return (r + (h(i1, j0) - r) * a) * (1 - b) + (s + (h(i1, j1) - s) * a) * b;
+    const m0 = (i % p) + k * 37, m1 = ((i + 1) % p) + k * 37, n0 = ((j % q) + k * 91) * 211, n1 = (((j + 1) % q) + k * 91) * 211, i0 = m0 * 7 + (m0 >> 3) * 1301, i1 = m1 * 7 + (m1 >> 3) * 1301, r = G2[i0 + n0 & 65535], s = G2[i0 + n1 & 65535];
+    return (r + (G2[i1 + n0 & 65535] - r) * a) * (1 - b) + (s + (G2[i1 + n1 & 65535] - s) * a) * b;
   };
   const fb = (u, v, p, q, k = 0) => br(u, v, p, q, k) * .54 + br(u, v, p * 2, q * 2, k + 1) * .28 + br(u, v, p * 4, q * 4, k + 2) * .18;
   const crete = (n) => 1 - Math.abs(2 * n - 1);
@@ -1524,11 +1550,11 @@ window.epingleBase.brume ??= THREE.ShaderChunk.fog_pars_fragment; THREE.ShaderCh
 /* Reflets en direct (qualité Élevée) : la carrosserie lit deux instantanés cubiques du décor, fondus l'un dans l'autre */
 const uReflets = { uRefA: { value: null }, uRefB: { value: null }, uRefM: { value: 0 } };
 if (!THREE.ShaderChunk.envmap_physical_pars_fragment.includes('uRefA')) THREE.ShaderChunk.envmap_physical_pars_fragment = THREE.ShaderChunk.envmap_physical_pars_fragment
-  .replace('vec3 getIBLRadiance(', '#ifdef REFLETS\n uniform samplerCube uRefA, uRefB; uniform float uRefM;\n#endif\nvec3 getIBLRadiance(')
+  .replace('vec3 getIBLRadiance(', '#ifdef REFLETS\n uniform samplerCube uRefA, uRefB; uniform float uRefM;\n /* Les instantanés sont des images affichables : retour à la lumière (inverse de la courbe ACES). */\n vec3 refL(vec3 c){ c = pow(c, vec3(2.2)); vec3 a = c * .983729 - 1., b = c * .4329510 - .0245786, d = c * .238081 + .000090537; return .577 * (b + sqrt(max(vec3(0.), b * b - 4. * a * d))) / (-2. * a); }\n#endif\nvec3 getIBLRadiance(')
   .replace('vec4 envMapColor = textureCubeUV( envMap, reflectVec, roughness );', `vec4 envMapColor = textureCubeUV( envMap, reflectVec, roughness );
       #ifdef REFLETS
         float net = .85 * (1. - smoothstep(.25, .55, roughness));
-        if (net > 0.) envMapColor.rgb = mix(envMapColor.rgb, min(mix(textureLod(uRefA, reflectVec, 1. + roughness * 8.).rgb, textureLod(uRefB, reflectVec, 1. + roughness * 8.).rgb, uRefM), vec3(2.6)), net);
+        if (net > 0.) envMapColor.rgb = mix(envMapColor.rgb, min(refL(mix(textureLod(uRefA, reflectVec, 1. + roughness * 8.).rgb, textureLod(uRefB, reflectVec, 1. + roughness * 8.).rgb, uRefM)), vec3(1.05)), net);
       #endif`);
 /** Ajoute la brume solaire et un complément de shader à un matériau éclairé. */
 function matiere(mat, defines = {}, modifier = null) {
@@ -1811,7 +1837,7 @@ const ciel = new THREE.Mesh(
     side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     uniforms: { uBas: { value: new THREE.Color().setStyle(HORIZON, THREE.LinearSRGBColorSpace) }, uSoleil: { value: DIR_SOLEIL }, uBruit: { value: textures.bruit }, uTemps, uHdr: { value: 0 }, uCiel: { value: textures.ciel ?? null }, ...(LIBRE ? { ...CYCLE.U, uCielN: { value: textures.cielNuit ?? null } } : {}) },
-    fragmentShader: LIBRE ? (PHOTO ? '#define PHOTO\n' : '') + CIEL_LIBRE : (PHOTO ? '#define PHOTO\nuniform sampler2D uCiel;\n' : '') + `#define ${HEURE.toUpperCase()}\n#define DISQUE ${AMB.disque.toFixed(2)}\n#define COURBE ${AMB.courbe.toFixed(2)}\n${PLUIE ? '#define PLUIE\n' : ''}` + `uniform vec3 uBas, uSoleil; uniform sampler2D uBruit; uniform float uTemps, uHdr; varying vec3 vD;
+    fragmentShader: 'vec3 cielReflet(vec3 x){ return pow(clamp((x * (x + .0245786) - .000090537) / (x * (.983729 * x + .432951) + .238081), 0., 1.), vec3(1. / 2.2)); }\n' + (LIBRE ? (PHOTO ? '#define PHOTO\n' : '') + CIEL_LIBRE : (PHOTO ? '#define PHOTO\nuniform sampler2D uCiel;\n' : '')) + (LIBRE ? '' : `#define ${HEURE.toUpperCase()}\n#define DISQUE ${AMB.disque.toFixed(2)}\n#define COURBE ${AMB.courbe.toFixed(2)}\n${PLUIE ? '#define PLUIE\n' : ''}` + `uniform vec3 uBas, uSoleil; uniform sampler2D uBruit; uniform float uTemps, uHdr; varying vec3 vD;
       void main(){
         vec3 d = normalize(vD);
         float h = clamp(d.y, 0., 1.), s = max(dot(d, uSoleil), 0.);
@@ -1887,8 +1913,8 @@ const ciel = new THREE.Mesh(
           c = mix(uBas, uBas * vec3(.62, .66, .72) * (.55 + pl * .95), smoothstep(0., .34, h));
         #endif
         c = mix(uBas * .8, c, smoothstep(-.12, .0, d.y));
-        gl_FragColor = vec4(uHdr > .5 ? pow(c, vec3(1.9)) * 1.25 : min(c, 1.), 1.);
-      }`,
+        gl_FragColor = vec4(uHdr > .9 ? pow(c, vec3(1.9)) * 1.25 : uHdr > .5 ? cielReflet(pow(c, vec3(1.9)) * 2.166) : min(c, 1.), 1.);
+      }`),
   }));
 ciel.renderOrder = -5;
 ciel.frustumCulled = false;
@@ -1948,17 +1974,22 @@ const coteMontagne = AUTOROUTE || LIBRE ? [] : (() => {
 })();
 
 /** Couleur de l'enrobé et marquage usé : 10,4 m de large sur 12 m de long. */
+let ENROBE = null;
 function textureRoute(ligneContinue) {
   return textures.dessin((x, L) => {
-    const m = L / (DEMI_ROUTE * 2), r = hasard(ligneContinue ? 3 : 4), d = x.createImageData(L, L), { br, fb } = textures;
+    const m = L / (DEMI_ROUTE * 2), r = hasard(ligneContinue ? 3 : 4), d = x.createImageData(L, L), { br, fb } = textures, deja = ENROBE?.L === L, base = deja ? ENROBE.t : new Float32Array(L * L * 4), gris = new Float64Array(L).map((_, i) => { const l = Math.abs((i / L - .5) * 10.4); return .2 * Math.exp(-(((l - 1.42) / .34) ** 2)) + .2 * Math.exp(-(((l - 2.88) / .34) ** 2)); }), axes = new Float64Array(L).map((_, i) => .05 * Math.exp(-(((Math.abs((i / L - .5) * 10.4) - 2.15) / .9) ** 2)));
+    ENROBE = deja ? null : { L, t: base };
     for (let j = 0, q = 0; j < L; j++) for (let i = 0; i < L; i++, q += 4) {
-      const u = i / L, v = j / L, a = br(u, v, 500, 500, 3), g = br(u, v, 260, 260, 6), l = Math.abs((u - .5) * 10.4);
-      // Granulats clairs et sombres, liant noir, gomme déposée dans les trajectoires
-      let c = 101 + (a - .5) * 26 + (g - .5) * 13 + (fb(u, v, 5, 5, 9) - .5) * 20 + (a > .9 ? 14 : 0);
-      const file = .8 + .4 * fb(u, v, 9, 3, 12);           // roulage : deux bandes sombres au milieu de chaque voie
-      c *= 1 - .2 * file * Math.exp(-(((l - 1.42) / .34) ** 2)) - .2 * file * Math.exp(-(((l - 2.88) / .34) ** 2)) - .05 * Math.exp(-(((l - 2.15) / .9) ** 2));
+      const u = i / L, v = j / L, l = Math.abs((u - .5) * 10.4), pres = Math.abs(l - 4.3) < .06 || l < .06;
+      // Granulats clairs et sombres, liant noir, gomme déposée dans les trajectoires (deux bandes sombres au milieu de chaque voie)
+      if (!deja) {
+        const a = base[q] = br(u, v, 500, 500, 3), g = br(u, v, 260, 260, 6);
+        base[q + 1] = (101 + (a - .5) * 26 + (g - .5) * 13 + (fb(u, v, 5, 5, 9) - .5) * 20 + (a > .9 ? 14 : 0)) * (1 - (gris[i] > .0005 ? (.8 + .4 * fb(u, v, 9, 3, 12)) * gris[i] : 0) - axes[i]);
+        if (pres) { base[q + 2] = (fb(u, v, 90, 90, 4) - .5) * .012; base[q + 3] = fb(u, v, 40, 40, 2) * .65 + a * .35; }
+      }
+      const a = base[q], c = base[q + 1];
       // Peinture : blanche, écaillée par endroits, grain visible au travers
-      const y = (1 - v) * 12 % 6, bord = (fb(u, v, 90, 90, 4) - .5) * .012, bande = Math.abs(l - 4.3) < .05 + bord || (l < .048 + bord && (ligneContinue || y < 3)), us = fb(u, v, 40, 40, 2) * .65 + a * .35;
+      const y = (1 - v) * 12 % 6, bord = base[q + 2], bande = pres && (Math.abs(l - 4.3) < .05 + bord || (l < .048 + bord && (ligneContinue || y < 3))), us = base[q + 3];
       const p = bande ? lisse(.68, .46, us) * .88 : 0;
       d.data[q] = melange(c * .955, 212 + a * 24, p); d.data[q + 1] = melange(c, 209 + a * 24, p); d.data[q + 2] = melange(c * .99, 198 + a * 24, p); d.data[q + 3] = 255;
     }
@@ -2252,7 +2283,7 @@ const QR = !LIBRE ? null : (() => {
   };
 })();
 
-const sableTex = LIBRE && prefs.qualite !== 'faible' ? await (async () => { try { const q = await fetch('textures/sable.webp'); if (!q.ok) return null; const url = URL.createObjectURL(await q.blob()), i = new Image(); i.src = url; await i.decode(); const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = BEAU ? 8 : 2; t.needsUpdate = true; return t; } catch { return null; } })() : null;
+const sableTex = LIBRE && prefs.qualite !== 'faible' ? await (async () => { try { const url = URL.createObjectURL(await epingleFichier('textures/sable.webp')), i = new Image(); i.src = url; await i.decode(); const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = BEAU ? 8 : 2; t.needsUpdate = true; return t; } catch { return null; } })() : null;
 
 /** Construit les quartiers autour du damier. */
 function decorQuartiers(O) {
@@ -2437,7 +2468,7 @@ const PAYS = !LIBRE ? null : (() => {
   const PR = { d: 0, e: 0, y: 0, w: 0, tr: 0, R: null, s: 0, i: 0, tx: 0, tz: 0 };
   function proche(x, z, sauf = null) {
     const L = cases.get(cle(Math.floor(x / CEL), Math.floor(z / CEL))); if (!L) return null; let m = 1e9;
-    for (let k = 0; k < L.length; k += 2) { const R = L[k], i = L[k + 1]; if (R === sauf) continue; const a = R.p[i], b = R.p[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz, t = borne(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1), X = x - a.x - dx * t, Z = z - a.z - dz * t, d = Math.hypot(X, Z), w = melange(a.w, b.w, t), e = d - w; if (e < m) { m = e; PR.d = X * dz - Z * dx > 0 ? d : -d; PR.e = e; PR.w = w; PR.y = melange(a.y, b.y, t); PR.tr = R.tr; PR.R = R; PR.i = i; PR.s = melange(a.s, b.s, t); PR.tx = a.tx; PR.tz = a.tz; } }
+    for (let k = 0; k < L.length; k += 2) { const R = L[k], i = L[k + 1]; if (R === sauf) continue; const a = R.p[i], b = R.p[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz, t = borne(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1), X = x - a.x - dx * t, Z = z - a.z - dz * t, d = Math.sqrt(X * X + Z * Z), w = melange(a.w, b.w, t), e = d - w; if (e < m) { m = e; PR.d = X * dz - Z * dx > 0 ? d : -d; PR.e = e; PR.w = w; PR.y = melange(a.y, b.y, t); PR.tr = R.tr; PR.R = R; PR.i = i; PR.s = melange(a.s, b.s, t); PR.tx = a.tx; PR.tz = a.tz; } }
     return m < 1e9 ? PR : null;
   }
   /* ---------- Chaussée : à l'approche d'un carrefour, les routes se fondent en une seule surface ---------- */
@@ -2445,7 +2476,7 @@ const PAYS = !LIBRE ? null : (() => {
   /** Écart au bord de chaque route voisine (EV) et altitude de son axe (YV). bouts : sans l'arrondi des extrémités. */
   function voisines(x, z, max, bouts) {
     nv = 0; const L = cases.get(cle(Math.floor(x / CEL), Math.floor(z / CEL))); if (!L) return;
-    for (let k = 0; k < L.length; k += 2) { const R = L[k], i = L[k + 1], a = R.p[i], b = R.p[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz, u = ((x - a.x) * dx + (z - a.z) * dz) / l2, t = borne(u, 0, 1), X = x - a.x - dx * t, Z = z - a.z - dz * t; let e = Math.hypot(X, Z) - melange(a.w, b.w, t); if (e > max) continue;
+    for (let k = 0; k < L.length; k += 2) { const R = L[k], i = L[k + 1], a = R.p[i], gx = x - a.x, gz = z - a.z, pm = max + 22; if (gx > pm || gx < -pm || gz > pm || gz < -pm) continue; const b = R.p[i + 1], dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz, u = ((x - a.x) * dx + (z - a.z) * dz) / l2, t = borne(u, 0, 1), X = x - a.x - dx * t, Z = z - a.z - dz * t; let e = Math.sqrt(X * X + Z * Z) - melange(a.w, b.w, t); if (e > max) continue;
       if (bouts && (i === 0 && u < 0 || i === R.n - 1 && u > 1)) e = Math.max(Math.abs(X * dz - Z * dx) / Math.sqrt(l2) - a.w, (u < 0 ? -u : u - 1) * Math.sqrt(l2)); let q = 0; while (q < nv && VU[q] !== R.id) q++; if (q < nv && EV[q] <= e) continue; if (q === nv) { nv++; VU[q] = R.id; } EV[q] = e; YV[q] = melange(a.y, b.y, t); }
   }
   /** Surface roulante au point (x, z) : e = écart au bord de la chaussée la plus proche, y = altitude ; null loin de tout. */
@@ -6442,7 +6473,7 @@ const foule = !LIBRE ? null : (() => {
   const EPAIS = [.13, .13, .07, .055, .045, .035, .055, .045, .035, .08, .055, .04, .08, .055, .04];
 
   /* ---------- Formes élémentaires ---------- */
-  const L3 = Math.hypot, ell = (x, y, z, a, b, c, p, q, r) => { const u = x - a, v = y - b, w = z - c, k0 = L3(u / p, v / q, w / r), k1 = L3(u / (p * p), v / (q * q), w / (r * r)); return k1 < 1e-9 ? -Math.min(p, q, r) : k0 * (k0 - 1) / k1; };
+  const L3 = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c), ell = (x, y, z, a, b, c, p, q, r) => { const u = x - a, v = y - b, w = z - c, k0 = L3(u / p, v / q, w / r), k1 = L3(u / (p * p), v / (q * q), w / (r * r)); return k1 < 1e-9 ? -Math.min(p, q, r) : k0 * (k0 - 1) / k1; };
   const os = (x, y, z, A, B, r0, r1) => { const bx = B[0] - A[0], by = B[1] - A[1], bz = B[2] - A[2], t = borne(((x - A[0]) * bx + (y - A[1]) * by + (z - A[2]) * bz) / (bx * bx + by * by + bz * bz), 0, 1); return L3(x - A[0] - bx * t, y - A[1] - by * t, z - A[2] - bz * t) - (r0 + (r1 - r0) * t); };
   const sm = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; }, sx = (a, b, k) => -sm(-a, -b, k);
   const P = (t) => [EP[0] + D[0] * t, EP[1] + D[1] * t, -.012];
@@ -6498,7 +6529,10 @@ const foule = !LIBRE ? null : (() => {
   /* ---------- Maillage d'une surface implicite (« surface nets ») ---------- */
   function mailler(f, [x0, y0, z0, x1, y1, z1], h, os3) {
     const nx = Math.ceil((x1 - x0) / h) + 1, ny = Math.ceil((y1 - y0) / h) + 1, nz = Math.ceil((z1 - z0) / h) + 1, V = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1), pos = [], idx = [], S = nx * ny;
-    for (let k = 0, q = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, q++) V[q] = f(x0 + i * h, y0 + j * h, z0 + k * h);
+    for (let K = 0; K < nz; K += 4) for (let J = 0; J < ny; J += 4) for (let I = 0; I < nx; I += 4) {       // blocs de 4 : loin de la surface, une seule mesure suffit
+      const c = f(x0 + (I + 1.5) * h, y0 + (J + 1.5) * h, z0 + (K + 1.5) * h), plein = Math.abs(c) > h * 6.5;
+      for (let k = K; k < Math.min(nz, K + 4); k++) for (let j = J; j < Math.min(ny, J + 4); j++) for (let i = I; i < Math.min(nx, I + 4); i++) V[i + j * nx + k * S] = plein ? c : f(x0 + i * h, y0 + j * h, z0 + k * h);
+    }
     const C = [0, 1, nx, nx + 1, S, S + 1, S + nx, S + nx + 1], AR = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
     for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
       const q = i + j * nx + k * S; let m = 0; for (let c = 0; c < 8; c++) if (V[q + C[c]] < 0) m |= 1 << c; if (m === 0 || m === 255) continue;
@@ -8693,7 +8727,7 @@ const libre = !LIBRE ? null : (() => {
     sac: ['C\'est lui qui a rapporté le sac !', 'Il y a encore des gens honnêtes.', 'Bravo pour le sac, vraiment.'], garde: ['Il a gardé le sac, tu te rends compte ?', 'Rendre un sac, c\'est pas compliqué.'], separe: ['Bien joué, tu les as calmés.', 'Tu as du sang-froid, toi.'], malaise: ['Tu es resté avec lui, c\'est bien.', 'Heureusement que tu étais là.'], panne: ['Il paraît que tu répares les voitures ?', 'Tu regardes la mienne après ?'], depose: ['Il a ramené un randonneur, tu te rends compte ?'],
   };
   const DIT = {
-    arme: ['Il… il a une arme !', 'Range ça, tu fais peur à tout le monde !', 'Doucement… je ne veux pas d\'ennuis.', 'Ne le regarde pas, avance.'], blesse: ['Tu tiens à peine debout ! Prends ça.', 'Attends, j\'ai des pansements.', 'Assieds-toi deux minutes, ça va allerEv.'], court: ['Il est pressé, lui !', 'Hé, la ligne d\'arrivée, c\'est où ?', 'Ralentis, tu vas glisser !'],
+    arme: ['Il… il a une arme !', 'Range ça, tu fais peur à tout le monde !', 'Doucement… je ne veux pas d\'ennuis.', 'Ne le regarde pas, avance.'], blesse: ['Tu tiens à peine debout ! Prends ça.', 'Attends, j\'ai des pansements.', 'Assieds-toi deux minutes, ça va aller.'], court: ['Il est pressé, lui !', 'Hé, la ligne d\'arrivée, c\'est où ?', 'Ralentis, tu vas glisser !'],
     pluie: ['Tu vas attraper froid sans parapluie.', 'Quel temps de chien…', 'Vivement le soleil.', 'Mes chaussures font flic floc.'], nuit: ['Les rues sont belles, la nuit.', 'Il est tard, rentre bien.', 'Tu as vu l\'heure ?'], jour: ['Belle lumière, aujourd\'hui.', 'Il paraît que le poisson est frais au port.', 'Mon bus a encore changé de trajet.', 'Tu as goûté le pain de la vieille ville ?', 'J\'ai perdu mon chat, un gros roux…', 'On refait encore les trottoirs, bientôt.', 'Deux euros le café, tu te rends compte ?', 'Ma sœur ouvre un salon de coiffure, passe la voir !', 'Le guitariste d\'hier jouait mieux que la radio.', 'Je cherche la rue du port, tu connais ?', 'Le dimanche, au moins, on circule.', 'Tu as du feu ? Non ? Tant mieux, j\'arrête.', 'Mon fils veut devenir conducteur de grue.', 'On mange dehors, ce soir ?', 'J\'ai encore oublié mes clés…'], campagne: ['Ici, on entend enfin les oiseaux.', 'Le lac est superbe, ce matin… enfin, tout le temps.', 'Attention aux tracteurs dans les virages.', 'Tu viens de la ville, toi, ça se voit.', 'Du sommet, on voit jusqu\'à la mer.', 'Les vaches de la ferme d\'en bas s\'échappent tout le temps.', 'Il va pleuvoir : mes genoux me le disent.'],
     h2: ['Ohé, matelot !'], h3: ['Tu vas couper du bois ?'], h4: ['Ta chemise, on l\'entend d\'ici ! J\'adore.', 'C\'est les vacances ?'], h5: ['Joli blouson. Tu joues dans quelle équipe ?'], h7: ['Quel manteau ! La grande classe.', 'Très élégant, vraiment.'], b4: ['La plage, c\'est de l\'autre côté !', 'Tu n\'as pas froid aux genoux ?'], b3: ['Alors, ce footing ?'], t1: ['Sympa, la casquette.'], t3: ['Avec ce chapeau, il ne manque que l\'épouvantail.', 'Joli chapeau de paille !'], c2: ['Tes baskets, on les voit depuis le port !'], l1: ['Des lunettes noires en pleine nuit ?'],
     belle: ['Oh, la belle voiture !', 'Tu me fais faire un tour ?', 'Celle-là, elle a dû coûter cher.', 'Quelle ligne ! Je peux prendre une photo ?'], abimee: ['Ta voiture tousse, non ?', 'Elle a connu des jours meilleurs, ta voiture.', 'Il y a un garage plus bas, je dis ça…'], feu: ['Ça fume ! Sors de là !', 'Ta voiture brûle !'], volee: ['Cette voiture… elle n\'est pas à toi, si ?', 'Mon voisin avait la même. Exactement la même.'], policeA: ['Depuis quand la police s\'habille comme ça ?', 'Euh… bonjour, monsieur l\'agent ?'], tracteurA: ['Un tracteur ! Et la charrue, elle est où ?'], trottoir: ['Le trottoir, c\'est pour les pieds !', 'Hé ! Il est fou !', 'La route, c\'est à côté !'],
@@ -8954,7 +8988,7 @@ const post = (() => {
 
   /* ---------- Reflets en direct : trois instantanés cubiques à tour de rôle, une face par image ---------- */
   function creerCubes() {
-    cubes = [0, 1, 2].map(() => { const cb = new THREE.WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cc = new THREE.CubeCamera(.6, camera.far, cb); cc.coordinateSystem = rendu.coordinateSystem; cc.updateCoordinateSystem(); cc.children.forEach((k) => k.layers.set(2)); return { cible: cb, cc }; });
+    cubes = [0, 1, 2].map(() => { const cb = new THREE.WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cc = (cb.isXRRenderTarget = true, cb.texture.colorSpace = THREE.SRGBColorSpace, cb.texture.internalFormat = 'RGBA8', 0) || new THREE.CubeCamera(.6, camera.far, cb); cc.coordinateSystem = rendu.coordinateSystem; cc.updateCoordinateSystem(); cc.children.forEach((k) => k.layers.set(2)); return { cible: cb, cc }; });
     [uReflets.uRefA.value, uReflets.uRefB.value] = [cubes[0].cible.texture, cubes[1].cible.texture];
   }
   function face(cube, f) {
@@ -8968,7 +9002,7 @@ const post = (() => {
   function reflets(tout) {
     if (tout) { for (const x of cubes) for (let f = 0; f < 6; f++) face(x, f); tour = 0; uReflets.uRefM.value = 0; return; }
     // On montre A puis B pendant que C se dessine, puis les rôles tournent
-    face(cubes[2], tour); tour++; uReflets.uRefM.value = tour / 6;
+    face(cubes[2], tour); tour++; uReflets.uRefM.value = uReflets.uRefA.value === uReflets.uRefB.value ? 0 : tour / 6;
     if (tour === 6) { tour = 0; cubes.push(cubes.shift()); uReflets.uRefA.value = cubes[0].cible.texture; uReflets.uRefB.value = cubes[1].cible.texture; uReflets.uRefM.value = 0; }
   }
 
@@ -8988,7 +9022,7 @@ const post = (() => {
   }
   const vS = new THREE.Vector3(), avantVP = new THREE.Matrix4(), mTmp = new THREE.Matrix4(); let premier = true;
   const api = {
-    reetiqueter() { etiquetes = false; }, equiper(m) { etiquetes = false; etiqueter(); m.groupe.traverse((o) => { for (const k of [o.material ?? []].flat()) if (k.userData.reflets && actif) { k.defines ??= {}; k.defines.REFLETS = ''; k.needsUpdate = true; } }); }, async preparer(compiler) { const lot = (L) => { const S = new THREE.Scene(); for (const m of L) S.add(new THREE.Mesh(quad.geometry, m)); return S; }; await compiler(lot([mAO, mClair, mBas, mHaut, mRayons]), camQuad, c.ao); await compiler(lot([mFinal]), camQuad, null); }, get cibles() { return [c.scene, cubes[0].cible]; }, amorcer(k) { face(cubes[k < 6 ? 0 : 1], k % 6); }, get actif() { return actif; }, get allege() { return allege; }, liberer,
+    reetiqueter() { etiquetes = false; }, equiper(m) { etiquetes = false; etiqueter(); m.groupe.traverse((o) => { for (const k of [o.material ?? []].flat()) if (k.userData.reflets && actif) { k.defines ??= {}; k.defines.REFLETS = ''; k.needsUpdate = true; } }); }, async preparer(compiler) { const lot = (L) => { const S = new THREE.Scene(); for (const m of L) S.add(new THREE.Mesh(quad.geometry, m)); return S; }; await compiler(lot([mAO, mClair, mBas, mHaut, mRayons]), camQuad, c.ao); await compiler(lot([mFinal]), camQuad, null); }, get cibles() { return [c.scene, cubes[0].cible]; }, amorcer(k) { face(cubes[1], k); if (k === 5) uReflets.uRefA.value = uReflets.uRefB.value = cubes[1].cible.texture; }, get actif() { return actif; }, get allege() { return allege; }, liberer,
     alleger() { if (actif && !allege) allege = true; }, retablir() { allege = false; },
     regler(q) {
       actif = !!q.post; liberer(); etiqueter();
@@ -9037,16 +9071,45 @@ const post = (() => {
   return api;
 })();
 
-/** Envoie tout le décor à la carte graphique dès le chargement, plutôt qu'à sa première apparition en roulant. */
+/* Le monde est trop grand pour être préparé d'un coup. « loin » : objets éloignés dont la matière n'est utilisée nulle part près d'ici ; ils
+   rejoignent la scène quand leur programme graphique est prêt, sans bloquer l'image. */
+const aFinir = [], rendreLoin = () => { for (const o of aFinir.splice(0)) scene.add(o); };
+function trier() {
+  const V = new THREE.Vector3(), S = new THREE.Sphere(), champ = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), ici = camera.getWorldPosition(new THREE.Vector3()), pres = [], reste = [], vues = new Set();
+  const cle = (o) => [o.material].flat().map((m) => m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.instanceColor ? 'c' : '') + (o.receiveShadow ? 'o' : '') + (o.geometry.attributes.color ? 'v' : '');
+  for (const o of scene.children) {
+    if (!o.isMesh || !o.visible || !o.frustumCulled || o.children.length || o.renderOrder < 0) { if (o.isMesh) vues.add(cle(o)); continue; }
+    if (o.boundingSphere !== undefined) { if (o.boundingSphere === null) o.computeBoundingSphere(); S.copy(o.boundingSphere); } else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); S.copy(o.geometry.boundingSphere); }
+    S.applyMatrix4(o.matrixWorld); const d = V.copy(S.center).distanceTo(ici) - S.radius;
+    if (d < 70) { pres.push(o); vues.add(cle(o)); } else if (champ.intersectsSphere(S) && d < camera.far) vues.add(cle(o)); else reste.push(o);
+  }
+  return { pres, loin: reste.filter((o) => !vues.has(cle(o))) };
+}
+/** Suite de la préparation, matière par matière, pendant que le menu est déjà affiché. */
+async function finirPlusTard(moi, mort, cible_) {
+  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms)), G = new Map(); for (const o of aFinir) { const k = [o.material].flat().map((m) => m.uuid).join() + !!o.isInstancedMesh; (G.get(k) ?? G.set(k, []).get(k)).push(o); }
+  try {
+    for (const L of G.values()) {
+      await pause(40); if (mort()) return; const av = moi.getRenderTarget(); let p; moi.setRenderTarget(cible_); try { p = moi.compileAsync(L[0], camera, scene); } finally { moi.setRenderTarget(av); }
+      await Promise.race([p, pause(6000)]); if (mort()) return; for (const o of L) { const i = aFinir.indexOf(o); if (i >= 0) { aFinir.splice(i, 1); scene.add(o); } }
+    }
+  } catch { /* un objet restera préparé à sa première apparition */ }
+  if (mort()) return; rendreLoin();
+  // Les photos des autres cartes arrivent en douce : le premier passage en ville sera plus court
+  await pause(2500); if (!mort() && CARTE !== 3 && !navigator.connection?.saveData) epingleAvance(3, prefs.qualite, prefs.heure);
+}
+/** Envoie le décor proche à la carte graphique dès le chargement, plutôt qu'à sa première apparition en roulant. */
 function prechauffer() {
   enPreparation = true; const moi = rendu, souffle = (ms = 0) => new Promise((ok) => setTimeout(ok, ms)), mort = () => fini.signal.aborted || rendu !== moi || moi.getContext().isContextLost();
   const attendre = async (S, vue_, cible_) => { moi.setRenderTarget(cible_); const p = moi.compileAsync(S, vue_); moi.setRenderTarget(null); await Promise.race([p, souffle(40000)]); }, compiler = async (cible_) => { const tout = scene.traverse; scene.traverse = scene.traverseVisible; let p; try { moi.setRenderTarget(cible_); p = moi.compileAsync(scene, camera); } finally { scene.traverse = tout; moi.setRenderTarget(null); } await Promise.race([p, souffle(40000)]); };
   return preparation = (async () => {
     try {
-      if (post.actif) { $('#message').textContent = 'Préparation de l\'image…'; $('#message').hidden = false; await souffle(30); if (mort()) return; camera.updateMatrixWorld(); for (const x of post.cibles) { await compiler(x); if (mort()) return; } await post.preparer(attendre); if (mort()) return; }
-      const caches = []; scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; caches.push(o); } });
-      camera.updateMatrixWorld(); post.rendre(0, false); for (const o of caches) o.frustumCulled = true;
-      if (post.actif) for (let k = 0; k < 12; k++) { await souffle(); if (mort()) return; post.amorcer(k); }
+      $('#message').textContent = 'Préparation de l\'image…'; $('#message').hidden = false; await souffle(30); if (mort()) return; camera.updateMatrixWorld(); scene.updateMatrixWorld();
+      const tri = trier(), cible_ = post.actif ? post.cibles[0] : null; for (const o of tri.loin) scene.remove(o); aFinir.push(...tri.loin);
+      try { await compiler(cible_); if (mort()) return; if (post.actif) await post.preparer(attendre); if (mort()) return; } catch (e) { rendreLoin(); throw e; }
+      for (const o of tri.pres) o.frustumCulled = false; post.rendre(0, false); for (const o of tri.pres) o.frustumCulled = true;
+      if (post.actif) for (let k = 0; k < 6; k++) { await souffle(); if (mort()) return; post.amorcer(k); }
+      finirPlusTard(moi, mort, cible_);
     } finally { if (rendu === moi) enPreparation = false; }
   })();
 }
@@ -9750,7 +9813,7 @@ const S_VITRINE = VILLE ? 900 : AUTOROUTE ? 2650 : iSommet * PAS;
 // Vraie image de chaque carte ; sans elle, le tracé reste affiché
 ['col', 'autoroute', 'ville', 'libre'].forEach(async (n, i) => {
   const c = $('#carte-' + n), v = c.querySelector('.vue'); c.setAttribute('aria-current', String(i === CARTE));
-  try { const q = await fetch(`textures/vue-${n}.webp`); if (!q.ok) return; v.style.backgroundImage = `url(${URL.createObjectURL(await q.blob())})`; v.classList.add('photo'); } catch { /* tracé conservé */ }
+  try { v.style.backgroundImage = `url(${URL.createObjectURL(await epingleFichier(`textures/vue-${n}.webp`))})`; v.classList.add('photo'); } catch { /* tracé conservé */ }
 });
 
 // Plan de la carte et profil d'altitude, dessinés d'après la vraie route
@@ -9813,7 +9876,7 @@ $('#muet').onclick = () => { prefs.muet = !prefs.muet; majOptions(); };
 /** Lance la partie sur la carte n ; reconstruit le jeu si ce n'est pas celle qui est construite. */
 function jouerCarte(n) {
   if (n === CARTE && (VILLE || prefs.heure === HEURE) && (prefs.pluie === PLUIE || LIBRE)) { lancerPartie(); return; }
-  prefs.carte = n; sauver();
+  prefs.carte = n; sauver(); epingleAvance(n, prefs.qualite, prefs.heure);
   relancer({ carte: n, jouer: true, epreuve: { ...epreuve.choix } }, ['Chargement du col…', "Chargement de l'autoroute…", 'Chargement de la ville…', 'Construction de la ville libre…'][n]);
 }
 /** Reconstruit le jeu dans la même page. */
@@ -10284,7 +10347,6 @@ catch (e) {
 choisirVoiture(prefs.voiture);
 majOptions();
 quitter();
-if (!post.actif) $('#message').hidden = true;
 preparation.then(() => { if (fini.signal.aborted) return; $('#message').hidden = true; dernier = performance.now(); if (relance?.note) prevenir(relance.note); if (ESSAI) setTimeout(essai.lever, 9000); }).catch(() => { if (!fini.signal.aborted) secourir('Élevée n\'a pas pu démarrer'); });
 if (relance || location.hash.includes('jouer')) {                     // on arrive d'un changement de carte : la partie démarre
   try { history.replaceState(null, '', location.hash.replace('-jouer', '')); } catch { /* sans importance */ }
