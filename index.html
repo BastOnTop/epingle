@@ -8061,7 +8061,7 @@ const libre = !LIBRE ? null : (() => {
     if (p.gang) { p.alerte = true; for (const q of passants) if (q.gang) q.alerte = true; } p.parH = true; if (!p.gang) crime(p.agent ? 'agentCoup' : poing ? 'coup' : 'blesse');
   }
   function aTerre(p) {                                       // appelé quand quelqu'un tombe
-    if (p.depouille || (!p.parH && !p.gang)) return; p.depouille = true; if (p.gang) { if (!p.fatal) p.agent = p.arme = false; lacher(p.x, p.z, Math.round(entre(6, 14)) * 10); if (mission?.type === 'gang') { mission.reste--; } return; }
+    if (p.depouille || (!p.parH && !p.gang)) return; p.depouille = true; if (p.gang) { if (!p.fatal) p.agent = p.arme = false; lacher(p.x, p.z, Math.round(entre(6, 14)) * 10); if (mission?.type === 'gang' || mission?.type === 'defense') { mission.reste--; } return; }
     if (p.fatal) crime(p.agent ? 'agent' : 'civil'); if (p.agent) { sac.resPm += sac.pm ? 15 : 0; sale = true; } lacher(p.x, p.z, Math.round(entre(8, 60)));
   }
 
@@ -8085,6 +8085,7 @@ const libre = !LIBRE ? null : (() => {
     else if (s === 'habit') P([[-9, -24], [-27, -15], [-21, -2], [-14, -5], [-14, 24], [14, 24], [14, -5], [21, -2], [27, -15], [9, -24], [0, -17]], 1); else if (s === 'maison') { P([[-27, -2], [0, -25], [27, -2]]); P([[-19, -6], [-19, 24], [19, 24], [19, -6]]); } else if (s === 'lit') { P([[-27, 20], [-27, -18]]); P([[-27, 8], [27, 8], [27, 20]]); P([[-8, 7], [-8, -5], [18, -5], [26, 6]]); x.beginPath(); x.arc(-17 * k, -3 * k, 6 * k, 0, 7); x.fill(); }
     else if (s === 'vue') { x.beginPath(); x.moveTo(-27 * k, 0); x.quadraticCurveTo(0, -32 * k, 27 * k, 0); x.quadraticCurveTo(0, 32 * k, -27 * k, 0); x.stroke(); x.beginPath(); x.arc(0, 0, 8 * k, 0, 7); x.fill(); } else if (s === 'auto') { P([[-27, 12], [-27, 0], [-18, -3], [-10, -15], [10, -15], [18, -3], [27, 0], [27, 12]], 1); x.beginPath(); x.arc(-14 * k, 13 * k, 7 * k, 0, 7); x.arc(14 * k, 13 * k, 7 * k, 0, 7); x.fill(); } else if (s === 'mission') { x.font = `800 ${58 * k}px Arial`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('M', 0, 3 * k); } else { x.beginPath(); x.arc(0, 0, 13 * k, 0, 7); x.fill(); }
   }
+  SIGNES.euro = (x, k) => { x.lineWidth = 6 * k; x.beginPath(); x.arc(4 * k, 0, 21 * k, .75, 5.53); x.stroke(); for (const y of [-6, 6]) { x.beginPath(); x.moveTo(-27 * k, y * k); x.lineTo(8 * k, y * k); x.stroke(); } };
   Object.assign(SIGNES, {                                    // pictogrammes des commerces à braquer
     bijou(x, k, P) { P([[-26, -8], [-14, -22], [14, -22], [26, -8], [0, 24], [-26, -8], [26, -8]]); P([[-10, -8], [0, 22], [10, -8]]); }, banque(x, k, P) { P([[-28, -9], [0, -26], [28, -9]], 1); for (const a of [-20, -4, 12]) x.fillRect(a * k, -4 * k, 8 * k, 18 * k); x.fillRect(-28 * k, 17 * k, 56 * k, 8 * k); },
     gelule(x, k) { x.save(); x.rotate(-.785); x.beginPath(); x.roundRect(-28 * k, -12 * k, 56 * k, 24 * k, 12 * k); x.stroke(); x.beginPath(); x.roundRect(0, -12 * k, 28 * k, 24 * k, [0, 12 * k, 12 * k, 0]); x.fill(); x.restore(); }, pizza(x, k, P) { P([[-25, -16], [25, -16], [0, 27], [-25, -16]]); x.beginPath(); for (const [a, b] of [[-8, -4], [9, -5], [0, 9]]) { x.moveTo(a * k, b * k); x.arc(a * k, b * k, 5 * k, 0, 7); } x.fill(); },
@@ -8151,6 +8152,7 @@ const libre = !LIBRE ? null : (() => {
   const rangerGang = () => { for (const p of passants) if (p.gang && actif(p)) { p.agent = p.gang = p.arme = false; p.vise = 0; fuir(p, H.x, H.z, 10); } };
   function majMission(dt) {
     const m = mission, c = centre(); if (!m) return; if (m.type !== 'gang' || m.pose) m.temps -= dt; if (m.temps <= 0) { echouer('Temps écoulé'); return; }
+    if (m.type === 'defense') { majDefense(m, c); return; }
     if (m.type === 'livraison') { if (m.phase === 0) { m.but = m.auto; if (volant === m.auto) { m.phase = 1; const l = al() < .35 ? lieuPays(250, 1300) : null; m.lieu = l ?? rueAuHasard(140, 300); if (l) { m.temps += l.m / 10; m.prime += Math.round(l.m / 60) * 10; } m.but = m.lieu; m.texte = 'Livre-la au repère jaune'; crime('vol'); planRoute(); } } else { m.but = volant === m.auto ? m.lieu : m.auto; m.texte = volant === m.auto ? 'Livre-la au repère jaune' : 'Remonte dans la voiture'; if (volant === m.auto && dist(m.lieu, c) < 6 && Math.hypot(auto.vx, auto.vz) < 5) { reussir(); return; } } }
     else if (m.type === 'tour') { if (!m.parti) { m.temps = 45; if (volant) { m.parti = true; m.texte = 'Passe tous les repères'; } } else if (dist(m.but, c) < 7.5) { if (--m.reste <= 0) { reussir(); return; } m.temps += 14; const v = m.but; for (let k = 0; k < 20; k++) { m.but = rueAuHasard(80, 180); if (m.but.x !== v.x || m.but.z !== v.z) break; } son.bip(1400, .12); planRoute(); } }
     else if (m.type === 'gang') { if (!m.pose && dist(m.but, c) < 85) { m.pose = true; for (let k = 0; k < m.N; k++) { const a = k / m.N * 6.28, p = agent(m.but.x + Math.sin(a) * entre(2, 6), m.but.z + Math.cos(a) * entre(2, 6), true); degager(p, .4); p.cap = al() * 6; } } if (m.pose && m.reste <= 0) { reussir(); return; } if (m.pose && dist(m.but, c) > 170) echouer('Tu es parti'); }
@@ -8184,7 +8186,7 @@ const libre = !LIBRE ? null : (() => {
     if ((tPol += dt) > .22) { tPol = 0; surveiller(); for (const e of mobiles) if (e.etat === 'chasse') viser(e); if (PO.etoiles && !etatH.fin) { if ((PO.attente -= .22) < 0) { PO.attente = 9.5 - PO.etoiles * 1.1; envoyerPolice(); if (PO.etoiles >= 3) barrage(); } } }
     tireurs = 0; PO.pied = 99; { const c = centre(); for (const p of passants) if (p.agent && !p.gang && actif(p)) PO.pied = Math.min(PO.pied, dist(p, c)); } majAppel(dt); majRecherche();
     for (const e of mobiles) if (e.etat === 'chasse') chasser(e, dt); for (let i = passants.length - 1; i >= 0; i--) if (passants[i].parti) passants.splice(i, 1);
-    majDegats(dt); majBillets(dt); majPlus(dt); majEvenements(dt); if (!etatH.fin) { majLieux(); majMission(dt); } majMagasins(dt); if ((tRoute += dt) > .7) { tRoute = 0; planRoute(); }
+    majDegats(dt); majBillets(dt); majPlus(dt); majEvenements(dt); if (!etatH.fin) { majLieux(); majMission(dt); } majBiens(dt); majMagasins(dt); if ((tRoute += dt) > .7) { tRoute = 0; planRoute(); }
     if (tGain > 0 && (tGain -= dt) <= 0) uiv.gain.style.opacity = 0; if ((tSauve += dt) > 4) { tSauve = 0; sac.heure = CYCLE.heure; if (sale || (horsSauve = (horsSauve + 1) % 8) === 0) { sale = false; sauver(); } }
     const b = mission?.but; gBut.visible = !!b && mission.type !== 'gang' && b !== mission.auto && !(mission.type === 'braquage'); if (gBut.visible) { gBut.position.set(b.x, CITE.sol(b.x, b.z) + .03, b.z); gBut.cyl.scale.set(1.6, 3, 1.6); } fleche.visible = !!b && (b === mission.auto || (!!b.mag && !ici)); if (fleche.visible) { fleche.position.set(b.x, (b.mag ? CITE.sol(b.x, b.z) + .3 : b.y ?? 0) + 3 + Math.sin(horloge * 4) * .15, b.z); fleche.rotation.y = horloge * 2; }
   }
@@ -8207,7 +8209,7 @@ const libre = !LIBRE ? null : (() => {
     if (!mission && !PO.etoiles) P.push({ ...DONNEURS[sac.reussies % DONNEURS.length], coul: '#ffd23c', signe: 'mission', bord: PAYS.dedans(c.x, c.z) ? 0 : 1 }); for (const v of VUES) if (!sac.vues.includes(v.id)) P.push(v); if ((mission?.but ?? dest)) P.push({ x: (mission?.but ?? dest).x, z: (mission?.but ?? dest).z, coul: '#ffd23c', signe: 'point', bord: 1 });
     for (const l of P) { const dx = l.x - c.x, dz = l.z - c.z, d = Math.hypot(dx, dz), R = 78 / e; if (d > R && !l.bord) continue; const k = d > R ? R / d : 1; x.save(); x.translate(c.x + dx * k, c.z + dz * k); x.rotate(-lac - Math.PI); x.scale(1 / e, 1 / e); const g = l.petit ?? 1; x.beginPath(); x.arc(0, 0, 9.5 * g, 0, 7); x.fillStyle = 'rgba(8,12,18,.92)'; x.fill(); x.fillStyle = x.strokeStyle = l.coul; x.lineWidth = 1.5 * g; x.stroke(); signer(x, l.signe, .21 * g); x.restore(); }
   }
-  function remettreVie() { fermer(); quitterPiece(); rangerEvenements(); mission = null; dest = null; chemin = []; for (const g of grenades) scene.remove(g.m); grenades.length = 0; rouvrir(); billets.length = 0; Object.assign(etatH, { vie: 100, gilet: 0, fin: null, tFin: 0, arret: 0, contact: -9, paye: false, immun: 0, touche: -99 }); blanchir(); uiv.rideau.hidden = true; uiv.rouge.style.opacity = 0; for (const p of noirF) { p.vie = 0; p.s.visible = false; } for (const b of boules) { b.vie = 0; b.h.visible = false; } perso.sante = 100; for (const e of gares) if (e !== perso) { e.sante = 100; e.feu = 0; if (e.etat === 'epave') e.sante = 0; } for (let i = gares.length - 1; i >= 0; i--) if (gares[i].etat === 'epave' || gares[i].type === 'police') gares.splice(i, 1); ARMES.forEach((a) => { if (a) { a.charge = a.capacite; a.recharge = 0; } }); }
+  function remettreVie() { fermer(); quitterPiece(); rangerEvenements(); attaque = mission = null; dest = null; chemin = []; for (const g of grenades) scene.remove(g.m); grenades.length = 0; rouvrir(); billets.length = 0; Object.assign(etatH, { vie: 100, gilet: 0, fin: null, tFin: 0, arret: 0, contact: -9, paye: false, immun: 0, touche: -99 }); blanchir(); uiv.rideau.hidden = true; uiv.rouge.style.opacity = 0; for (const p of noirF) { p.vie = 0; p.s.visible = false; } for (const b of boules) { b.vie = 0; b.h.visible = false; } perso.sante = 100; for (const e of gares) if (e !== perso) { e.sante = 100; e.feu = 0; if (e.etat === 'epave') e.sante = 0; } for (let i = gares.length - 1; i >= 0; i--) if (gares[i].etat === 'epave' || gares[i].type === 'police') gares.splice(i, 1); ARMES.forEach((a) => { if (a) { a.charge = a.capacite; a.recharge = 0; } }); }
 
   /* =====================================================================
      PLUS DE VILLE : grande carte et GPS, garage, taxi, braquage, grenades, paquets cachés
@@ -8218,7 +8220,7 @@ const libre = !LIBRE ? null : (() => {
     euro: '<path d="M37 12a15 15 0 1 0 0 24M7 21h20M7 28h20"/>', cle: '<path d="M30 6a11 11 0 0 0-10 15L6 35l7 7 14-14A11 11 0 0 0 42 15l-7 6-7-1-1-7z"/>', moteur: '<path d="M10 18h6v-5h14v5h5l4 5v13H20l-5-5h-5zM5 20v10M23 8v5M19 8h8"/>', masque: '<path d="M6 16q18-8 36 0v8q-3 12-13 9l-5-4-5 4Q9 36 6 24zM13 22h7M28 22h7"/>', taxi: '<path d="M7 34v-8l5-3 5-8h14l5 8 5 3v8zM19 15V9h10v6M15 23h18"/>', drapeau: '<path d="M11 43V6h26l-5 9 5 9H11"/>', cible: '<circle cx="24" cy="24" r="14"/><path d="M24 4v12M24 32v12M4 24h12M32 24h12"/>', etoile: '<path d="M24 5l6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 20l14-2z"/>',
   };
   const svg = (n) => `<svg viewBox="0 0 48 48" aria-hidden="true">${ICO[n]}</svg>`;
-  const SIGNE_M = { livraison: 'auto', taxi: 'taxi', gang: 'cible', tour: 'drapeau', braquage: 'masque', semer: 'etoile' };
+  const SIGNE_M = { livraison: 'auto', taxi: 'taxi', gang: 'cible', tour: 'drapeau', braquage: 'masque', semer: 'etoile', defense: 'cible' };
 
   /* ---------- Grand bandeau de résultat ---------- */
   const uiB = $('#banniere'); let tBan = 0;
@@ -8259,6 +8261,49 @@ const libre = !LIBRE ? null : (() => {
     epicerie: () => [manger('Pomme du jour', 2, 8), manger('Panier de fruits', 10, 38), manger('Soupe du jardin', 15, 55)],
     epiceriefine: () => [manger('Olives et pain grillé', 7, 25), manger('Assiette de l\'affineur', 18, 68), { nom: 'Panier garni pour le quartier', detail: 'les habitants t\'apprécient un peu plus', ico: 'etoile', prix: 40, acheter: bonusCoeur }],
   });
+
+  /* =====================================================================
+     COMMERCES À SOI : on les achète au comptoir, ils remplissent une caisse à venir vider, des bandits s'y attaquent parfois
+     sac.biens[nom] = { niv: 1 à 3, caisse: euros, casse: pillé, à remettre en état }
+     ===================================================================== */
+  sac.biens ??= {}; sac.tAttaque ??= 300;
+  const BIENS = { fleuriste: [900, 70], boulangerie: [1200, 90], epicerie: [1500, 110], superette: [1800, 130], tabac: [2400, 170], pizzeria: [2800, 200], pharmacie: [3200, 220], epiceriefine: [3500, 240], bar: [4000, 280], electro: [4800, 320], garagePied: [6000, 380] };      // prix, euros par minute
+  const NIV = [0, 1, 1.5, 2.2], MINUTES = 6, OR = '#ffe14a', genreB = (n) => BIENS[n.replace(/\d/, '')], gainB = (n) => Math.round(genreB(n)[1] * NIV[sac.biens[n].niv]), pleinB = (n) => gainB(n) * MINUTES, dorer = (n) => { LIEUX[n].coul = OR; if (n === 'garagePied') LIEUX.garage.coul = OR; };
+  for (const [n, L] of Object.entries(LIEUX)) L.cle = n; for (const n of Object.keys(sac.biens)) if (!genreB(n) || !LIEUX[n]) delete sac.biens[n]; else dorer(n);
+  /** Lignes de gestion au comptoir : à vendre, ou à lui. */
+  function rayonBien(n) {
+    const G = genreB(n), b = sac.biens[n]; if (!G) return [];
+    if (!b) return [{ nom: n === 'garagePied' ? 'Acheter le garage' : 'Acheter ce commerce', detail: `rapporte ${EURO(G[1])} par minute`, ico: 'cle', prix: G[0], acheter() { sac.biens[n] = { niv: 1, caisse: 0, casse: false }; dorer(n); carteSale = true; bandeau('Il est à toi !', LIEUX[n].nom); son.bip(1500, .3); } }];
+    if (b.casse) return [{ nom: 'Remettre en état', detail: 'pillé : il ne rapporte plus rien', ico: 'cle', prix: Math.round(G[0] * .15 / 10) * 10, acheter() { b.casse = false; annoncer('Le commerce rouvre'); } }];
+    const c = Math.floor(b.caisse), L = [{ nom: 'Vider la caisse', detail: `${EURO(gainB(n))} par minute, pleine à ${EURO(pleinB(n))}`, ico: 'euro', mot: '+ ' + EURO(c), prix: 0, bloque: () => c < 1, acheter() { b.caisse = 0; b.dit = false; gagner(c); son.effet('caisse', .7); } }];
+    L.push({ nom: b.niv < 3 ? 'Agrandir' : 'Au maximum', detail: b.niv < 3 ? `${EURO(Math.round(G[1] * NIV[b.niv + 1]))} par minute` : 'niveau 3 sur 3', ico: 'etoile', prix: b.niv < 3 ? Math.round(G[0] * (b.niv === 1 ? .6 : 1) / 10) * 10 : 0, pris: () => b.niv >= 3, acheter() { b.niv++; annoncer(`Niveau ${b.niv} sur 3`); } }); return L;
+  }
+  const offert = (L) => L.map((a) => a.ico === 'croix' ? { ...a, prix: 0, mot: 'Offert' } : a);
+  for (const g of Object.keys(BIENS)) { const F = RAYONS[g]; RAYONS[g] = (n) => { const L = F(n); return sac.biens[n] ? [...rayonBien(n), ...offert(L)] : [...L, ...rayonBien(n)]; }; }
+  { const F = RAYONS.garage; RAYONS.garage = (n) => sac.biens.garagePied && !sac.biens.garagePied.casse ? F(n).map((a) => /^(Réparer|Repeindre)$/.test(a.nom) ? { ...a, prix: 0, mot: 'Offert' } : a) : F(n); }
+
+  /* ---------- Attaques : une à la fois, seulement quand le héros est libre et en ville ---------- */
+  let attaque = null; const ZB = { x: 0, z: 0 };
+  function attaquer(n) {
+    const L = LIEUX[n], b = sac.biens[n], N = Math.min(6, 2 + b.niv + (sac.repousses > 4 ? 1 : 0)); fermer();
+    attaque = mission = { type: 'defense', titre: `Attaque : ${L.nom}`, n, N, reste: N, pose: false, prime: 60 * N + 40 * b.niv, temps: Math.round(75 + dist(L, centre()) / 7), but: { x: L.x, z: L.z }, texte: 'Va défendre ton commerce' }; bandeau('Ton commerce est attaqué', L.nom, '#ff6a55'); son.bip(520, .5); planRoute();
+  }
+  function majDefense(m, c) {
+    if (!m.pose && dist(m.but, c) < 85) {
+      const L = LIEUX[m.n], s = Math.sin(L.cap ?? 0), q = Math.cos(L.cap ?? 0); m.pose = true;
+      for (let k = 0; k < m.N; k++) { const u = (k - (m.N - 1) / 2) * 2.1, p = agent(L.x + q * u + s * entre(0, .8), L.z - s * u + q * entre(0, .8), true); degager(p, .4); p.cap = Math.atan2(-s, -q) + entre(-.7, .7); }
+    }
+    m.texte = m.pose ? `Repousse les bandits (reste ${Math.max(0, m.reste)})` : 'Va défendre ton commerce';
+    if (m.pose && m.reste <= 0) { mission = attaque = null; sac.repousses = (sac.repousses ?? 0) + 1; gagner(m.prime); bandeau('Commerce sauvé', `+ ${EURO(m.prime)}`); son.bip(1500, .3); planRoute(); }
+  }
+  function piller(n) { const b = sac.biens[n]; if (!b) return; b.caisse = 0; b.casse = true; b.dit = false; sale = true; bandeau('Commerce pillé', 'Remets-le en état au comptoir', '#ff6a55'); }
+  function majBiens(dt) {
+    if (attaque && mission !== attaque) { const n = attaque.n; attaque = null; piller(n); }
+    const L = Object.keys(sac.biens); if (!L.length || etat !== 'jeu') return;
+    for (const n of L) { const b = sac.biens[n]; if (b.casse || attaque?.n === n) continue; const m = pleinB(n); b.caisse = Math.min(m, b.caisse + gainB(n) / 60 * dt); if (b.caisse >= m && !b.dit) { b.dit = true; annoncer(`${LIEUX[n].nom} : la caisse est pleine`); } }
+    if (mission || PO.etoiles || etatH.fin || ouverte || piece || ici || centre().z > 700) return;
+    if ((sac.tAttaque -= dt) < 0) { sac.tAttaque = entre(300, 480); const C = L.filter((n) => !sac.biens[n].casse && LIEUX[n].z < 700 && dist(LIEUX[n], centre()) > 45); if (C.length) attaquer(choix(C)); }
+  }
 
   /* ---------- Grenades ---------- */
   const grenades = [], gGren = new THREE.SphereGeometry(.055, 10, 8), mGren = new THREE.MeshStandardMaterial({ color: '#3d4a2c', roughness: .55, metalness: .3, emissive: '#200000' });
@@ -8439,7 +8484,7 @@ const libre = !LIBRE ? null : (() => {
   function zoomer(k, X = K_.X, Y = K_.Y, doux = true) { const w = versMonde(X, Y), e = borne((doux ? but_.e : K_.e) * k, K_.min, K_.max), v = { x: w.x + (X - K_.X) / e, z: w.z + (Y - K_.Y) / e, e }; elan.x = elan.z = 0; if (doux) { borner(v); Object.assign(but_, v); } else deplacer(v.x, v.z, v.e); }
   function allerA(p, e = Math.max(but_.e, .6)) { elan.x = elan.z = 0; const v = { x: p.x, z: p.z, e }; borner(v); Object.assign(but_, v); }
 
-  const LEG = [['arme', '#ff5a5a', 'Armurerie'], ['caisse', '#ff9d3c', 'Supérette'], ['croix', '#39e08a', 'Hôpital'], ['peinture', '#38b6ff', 'Peinture'], ['garage', '#b48cff', 'Garage'], ['mission', '#ffd23c', 'Mission'], ['habit', '#4ad0c0', 'Mode'], ['bourse', '#ffc46b', 'À braquer'], ['maison', '#ffe08a', 'Chez toi'], ['vue', '#5fe3d0', 'À visiter'], ['auto', '#4db4ff', 'Ta voiture']];
+  const LEG = [['arme', '#ff5a5a', 'Armurerie'], ['caisse', '#ff9d3c', 'Supérette'], ['croix', '#39e08a', 'Hôpital'], ['peinture', '#38b6ff', 'Peinture'], ['garage', '#b48cff', 'Garage'], ['euro', '#ffe14a', 'À toi'], ['mission', '#ffd23c', 'Mission'], ['habit', '#4ad0c0', 'Mode'], ['bourse', '#ffc46b', 'À braquer'], ['maison', '#ffe08a', 'Chez toi'], ['vue', '#5fe3d0', 'À visiter'], ['auto', '#4db4ff', 'Ta voiture']];
   const donneur = () => DONNEURS[sac.reussies % DONNEURS.length];
   /** Tout ce qui se touche sur la carte, du plus au moins important. */
   function reperesCarte() {
@@ -8450,9 +8495,9 @@ const libre = !LIBRE ? null : (() => {
     if (ouverte || etatH.fin || etat !== 'jeu') return; relacher(); ouverte = 'carte'; if (document.pointerLockElement) { verrou = false; document.exitPointerLock(); } uiC.hidden = false; doigtsC.clear(); elan.x = elan.z = 0;
     const li = $('#c-legende'); if (!li.children.length) for (const [s, coul, nom] of LEG) {
       const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span'); c.width = c.height = 66; pastille(c.getContext('2d'), 33, 33, 30, coul, s); t.textContent = nom; b.type = 'button'; b.append(c, t); li.append(b);
-      b.onclick = () => { const o = centre(), L = reperesCarte().filter((q) => (s === 'bourse' ? q.braq : q.signe === s) && !q.connu).sort((p, q) => dist(p, o) - dist(q, o)); if (!L.length) { noteCarte(s === 'mission' ? 'Une mission est déjà en cours.' : s === 'vue' ? 'Tu as tout découvert, bravo.' : s === 'auto' ? 'Tu es au volant de ta voiture.' : 'Aucun lieu de ce genre pour l\'instant.'); return; } son.bip(1200, .05); if (!mission) viserDest(L[0]); allerA(L[0]); };
+      b.onclick = () => { const o = centre(), L = reperesCarte().filter((q) => (s === 'bourse' ? q.braq && !sac.biens[q.cle] : s === 'euro' ? sac.biens[q.cle === 'garage' ? 'garagePied' : q.cle] : q.signe === s) && !q.connu).sort((p, q) => dist(p, o) - dist(q, o)); if (!L.length) { noteCarte(s === 'mission' ? 'Une mission est déjà en cours.' : s === 'vue' ? 'Tu as tout découvert, bravo.' : s === 'euro' ? 'Achète ton premier commerce au comptoir.' : s === 'auto' ? 'Tu es au volant de ta voiture.' : 'Aucun lieu de ce genre pour l\'instant.'); return; } son.bip(1200, .05); if (!mission) viserDest(L[0]); allerA(L[0]); };
     }
-    const T = [['Missions', sac.reussies], ['Paquets', `${sac.paquets.length} / ${PAQUETS.length}`], ['Lieux', `${sac.vues.length} / ${VUES.length}`], ['Garage', `${sac.garage.length} / 6`]]; $('#c-progres').innerHTML = T.map(([a, b]) => `<span>${a}<b>${b}</b></span>`).join('');
+    const T = [['Missions', sac.reussies], ['Paquets', `${sac.paquets.length} / ${PAQUETS.length}`], ['Lieux', `${sac.vues.length} / ${VUES.length}`], ['Garage', `${sac.garage.length} / 6`], ['À toi', Object.keys(sac.biens).length], ['Par minute', EURO(Object.keys(sac.biens).reduce((t, n) => t + (sac.biens[n].casse ? 0 : gainB(n)), 0))]]; $('#c-progres').innerHTML = T.map(([a, b]) => `<span>${a}<b>${b}</b></span>`).join('');
     $('#c-zone').textContent = zoneDe(centre()); planRoute(); noteCarte(); mesurerCarte(); const c = centre(); deplacer(c.x, c.z, Math.max(K_.min, K_.H < 500 ? .42 : .5)); dessinerCarte();
   }
   const KM = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
@@ -9073,7 +9118,7 @@ const libre = !LIBRE ? null : (() => {
   function choisirAction() {
     if (etatH.fin || volant || H.entree || H.chute > 0 || etat !== 'jeu' || ouverte) return null; const M = ici ?? (cible?.vendeur ? cible.mag : null); if (!ici && M?.vise && (M.phase === 'calme' || M.phase === 'vide')) return ['Crier', crierDessus]; if (!ici) { if (!sac.appart) { const A = LIEUX.appart; if (dist(A, H) < 2.3) return ['Acheter', () => ouvrir('appart')]; } return null; }
     const h = enLocal(M, H), v = M.qui, C = M.coffre, mal = M.panique || M.phase !== 'calme' || M.denonce; if (C && mal && !C.force && Math.hypot(h.x - C.x, h.z - C.z) < C.r) return [C.petit ? 'Forcer le coffre' : 'Ouvrir le coffre', () => { C.force = true; son.effet('poignee', .8); annoncer('Reste devant le coffre'); }];
-    if (M.vitrines.length && (H.arme || mal) && !(M.vise && M.phase === 'calme')) { let q = null, m = 9; for (const V of M.vitrines) { const d = Math.hypot(h.x - V.x, h.z - V.z); if (!V.casse && d < V.r && d < m) { m = d; q = V; } } if (q) return [q.mot, () => casser(M, q)]; }
+    if (M.vitrines.length && !sac.biens[M.nom] && (H.arme || mal) && !(M.vise && M.phase === 'calme')) { let q = null, m = 9; for (const V of M.vitrines) { const d = Math.hypot(h.x - V.x, h.z - V.z); if (!V.casse && d < V.r && d < m) { m = d; q = V; } } if (q) return [q.mot, () => casser(M, q)]; }
     if (M.vise && (M.phase === 'calme' || M.phase === 'vide')) return ['Crier', crierDessus]; if (M.sacL && !M.emporte && (v ? v.chute > .5 : M.parti || M.phase === 'fini') && Math.hypot(h.x - M.sacL[0], h.z - M.sacL[2]) < 2.2 && !M.sacPose) return ['Vider la caisse', () => { M.butin ||= butinM(M); M.sacPose = 1; prendreSac(M); son.effet('caisse', .6); sonnerAlarme(M); }];
     if (genreM(M) !== 'appart' && (!v || M.phase !== 'calme' || M.peur > .1 || v.chute > 0)) return null; if (PO.vu) return null;
     for (const P of M.points) if (P.boite ? h.x > P.boite[0] && h.x < P.boite[2] && h.z > P.boite[1] && h.z < P.boite[3] : Math.hypot(h.x - P.x, h.z - P.z) < P.r) return [P.mot, () => { if (P.pose) { const [x, z] = P.cible ?? [P.x, P.z], Q_ = enMonde(M, x, z); Object.assign(H, { x: Q_.x, z: Q_.z, cap: M.ry, v: 0, arme: false }); casier = 0; majMode(); } M.menu = { x: H.x, z: H.z }; P.faire(); }]; return null;
@@ -9094,7 +9139,7 @@ const libre = !LIBRE ? null : (() => {
       let ouvre = false; if (!clos && M.rideau < .2 && (G !== 'appart' || sac.appart)) { const D = (p) => { const a = M.c * (p.x - M.x) - M.s * (p.z - M.z), e = M.s * (p.x - M.x) + M.c * (p.z - M.z); return Math.abs(a) < 1.7 && Math.abs(e + .15) < 2.3; }; ouvre = !volant && D(H) || M.gens.some((p) => D(p) && p.chemin) || !!M.qui?.chemin && D(M.qui) || PO.etoiles > 0 && passants.some((p) => p.agent && D(p)); }
       if (ouvre && M.porte === 0 && d < 25) son.effet('air', .25); M.porte = versCible(M.porte, ouvre ? 1 : 0, dt * 2.6); M.porteMur.auto = M.porte > .45;
       if (M.alarme > 0) { M.alarme -= dt; if ((M.bip -= dt) < 0) { M.bip = .62; son.effet('alarme', borne(1.1 - d / 70, 0, .8)); } } if (M.panique && !M.vise && M !== ici && M.phase === 'calme' && d > 6 && !M.denonce) { M.panique = false; if (M.qui) M.qui.mode = 'debout'; M.peur = 0; }
-      if (G === 'appart') continue; if (M.tAuto > 0 && (M.tAuto -= dt) <= 0) { sonnerAlarme(M); if (M === ici) annoncer('Alarme silencieuse : la police arrive'); } veiller(M, dt); majCoffre(M, dt); braquer(M, dt); if (M.sacPose && M === ici && !etatH.fin) { const h = enLocal(M, H); if ((M.phase !== 'vide' || M.lache > 1.2 && M.pris > .15) && Math.hypot(h.x - M.sacL[0], h.z - M.sacL[2]) < 1.12) prendreSac(M); }
+      if (G === 'appart') continue; if (M.tAuto > 0 && (M.tAuto -= dt) <= 0) { sonnerAlarme(M); if (M === ici) annoncer('Alarme silencieuse : la police arrive'); } if (!sac.biens[M.nom]) { veiller(M, dt); majCoffre(M, dt); braquer(M, dt); } if (M.sacPose && M === ici && !etatH.fin) { const h = enLocal(M, H); if ((M.phase !== 'vide' || M.lache > 1.2 && M.pris > .15) && Math.hypot(h.x - M.sacL[0], h.z - M.sacL[2]) < 1.12) prendreSac(M); }
       if ((M.tVenue -= dt) < 0) { M.tVenue = entre(5, 12); if (!clos && !M.panique && M.phase === 'calme' && M.qui && M.gens.length < (FAIBLE ? 2 : ficheM(M).max ?? 4)) { let p = M.ville && passants.find((p) => p.etat === 'marche' && !p.mag && !p.chien && !p.fixe && dist(p, M) < 11 && enLocal(M, p).z > M.zf + .6); const L = M.places.filter((q) => !M.gens.some((g) => g.place === q)); if (!p && M.gens.length < 2 && L.length) { const k = al() < .5 ? 11 : -11, P = enMonde(M, k, M.zf + 1.6); if (invisible(P.x, P.z)) { p = nouveau(P.x, P.z); Object.assign(p, { app: foule.apparence('client'), il: ilots[0], sens: 1, k: 0 }); passants.push(p); } }      // un client arrive du coin de la rue
         if (p && L.length && al() < .7 || p?.etat === 'marche' && !M.ville) { p.place = choix(L); Object.assign(p, { mag: M, etat: 'magasin', tache: 'rayon', courses: 1 + Math.floor(al() * 2), vite: false, sonne_: false, chemin: aller(M, p, p.place.x, p.place.z) }); M.gens.push(p); } } }
     }
@@ -9664,7 +9709,7 @@ const libre = !LIBRE ? null : (() => {
   }
   return {
     bord, rueAuHasard, auBord, reputation, noter: noterLieu, phraseVendeur, prixPour, tarifer, refuse, delaiAlarme, accueillir, EV, RU, declencher, finirEv: clore, figurants, repl,
-    get dedans() { return !!ici; }, MAGS, get ici() { return ici; }, magasinDe, enMonde, enLocal, agirMag, get actMag() { return actMag; }, texteBraquage, rouvrir, PO, tempo, roue, ouvrirRoue, viserRoue, fermerRoue, montre, get casier() { return casier; }, get carteOuverte() { return ouverte === 'carte'; }, itineraireMonde, planRoute, VUES, placeLibre, zoneDe, lieuPays, vueCarte: K_, versEcran, HABITS, habiller, porter, dormir, POSTES, H, passants, mobiles, gares, perso, vue, get arme() { return arme; }, ARMES, sac, etatH, police: PO, LIEUX, DONNEURS, delit: (p) => { decrire(); const n = [18, 65, 140, 240, 370].filter((v) => p >= v).length; tMonte = -99; rechercher(Math.max(1, n), 'vu', 2.5); PO.etoiles = Math.max(PO.etoiles, n); if (n > 1) PO.tire = horloge; }, crime, rayon, aborder, interlocuteur, caractere, CONNU, seRendre, get appel() { return appel; }, get chaud() { return chaud; }, exploser, abimer, agent, lancerMission, ouvrir, fermer, blesserHeros, get mission() { return mission; }, get chemin() { return chemin; }, get dest() { return dest; }, grenades, ouvrirCarte, lancerGrenade, PAQUETS, bandeau, rayonAtelier, rayonGarage, RAYONS, cmd, maj, touche, installer, collisions: collisionsAuto, majInterface, dessinerPlan, monter, descendre, tirer, frapper, choisirCase, danger, afficherTout, repere, recharger, blesser, get pres() { return pres; }, get volant() { return volant; }, get cible() { return cible; }, gerer,
+    get dedans() { return !!ici; }, MAGS, get ici() { return ici; }, magasinDe, enMonde, enLocal, agirMag, get actMag() { return actMag; }, texteBraquage, rouvrir, PO, tempo, roue, ouvrirRoue, viserRoue, fermerRoue, montre, get casier() { return casier; }, get carteOuverte() { return ouverte === 'carte'; }, itineraireMonde, planRoute, VUES, placeLibre, zoneDe, lieuPays, vueCarte: K_, versEcran, HABITS, habiller, porter, dormir, POSTES, H, passants, mobiles, gares, perso, vue, get arme() { return arme; }, ARMES, sac, etatH, police: PO, LIEUX, DONNEURS, delit: (p) => { decrire(); const n = [18, 65, 140, 240, 370].filter((v) => p >= v).length; tMonte = -99; rechercher(Math.max(1, n), 'vu', 2.5); PO.etoiles = Math.max(PO.etoiles, n); if (n > 1) PO.tire = horloge; }, crime, rayon, aborder, interlocuteur, caractere, CONNU, seRendre, get appel() { return appel; }, get chaud() { return chaud; }, exploser, abimer, agent, lancerMission, ouvrir, fermer, blesserHeros, get mission() { return mission; }, get attaque() { return attaque; }, attaquer, piller, get chemin() { return chemin; }, get dest() { return dest; }, grenades, ouvrirCarte, lancerGrenade, PAQUETS, bandeau, rayonAtelier, rayonGarage, RAYONS, cmd, maj, touche, installer, collisions: collisionsAuto, majInterface, dessinerPlan, monter, descendre, tirer, frapper, choisirCase, danger, afficherTout, repere, recharger, blesser, get pres() { return pres; }, get volant() { return volant; }, get cible() { return cible; }, gerer,
     /** Le joystick de conduite sert aussi à marcher. */
     joystick(x, y) { cmd.x = x; cmd.y = -y; },
     relacher() { fermerRoue(false); cmd.x = cmd.y = 0; cmd.coup = cmd.courir = false; if (document.pointerLockElement && etat !== 'jeu') document.exitPointerLock(); },
