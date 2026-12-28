@@ -853,6 +853,13 @@
     .tactile #hud.libre #tel:not([hidden]) { left: 18px; right: 18px; width: auto; } #menus .ambiance { grid-template-columns: 1fr 1fr 1fr; } #menus #palmares { bottom: 176px; } #hud:has(#tel:not([hidden])) #but { max-width: calc(100vw - var(--g) - var(--d) - 106px); }
   }
   @media (prefers-reduced-motion: reduce) { #hud *, #c-image.prete { animation-duration: .01s; } #lieu div { animation-duration: var(--dure, 3s); } #hud #nom-lieu.vu { animation-duration: 4s; } #hud .jauge em.bas { animation: none; } }
+  /* Options > Partie */
+  #menus #volet-partie { gap: 10px; } #s-choix, #s-confirmer { display: grid; gap: 14px; } #menus :is(#s-choix, #s-confirmer)[hidden], #s-avant[hidden] { display: none; }
+  #s-choix .reglage { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center; } #menus #s-choix .reglage > :is(span, label) { grid-column: 1 / 3; margin: 0; } #s-resume { margin: 0; font-size: 16px; color: var(--doux); }
+  #menus #volet-partie .bouton { min-height: 46px; padding: 0 18px; font-size: 17px; } #s-choix .reglage .bouton { min-width: 172px; }
+  #s-code { box-sizing: border-box; width: 100%; height: 46px; padding: 11px 12px; border: 0; border-radius: 4px; background: rgba(6, 9, 12, .72); color: var(--blanc); font: 500 16px/24px var(--police); resize: none; touch-action: auto; -webkit-user-select: text; user-select: text; } #s-code::placeholder { color: var(--doux); opacity: 1; } #s-code:focus-visible { outline: 3px solid var(--jaune); outline-offset: 2px; }
+  #s-confirmer dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 4px 0 0; font-size: 16px; } #s-confirmer dt { color: var(--doux); } #s-confirmer dd { margin: 0; font-weight: 700; } #s-reponses { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #s-note { margin: 0; min-height: 21px; font-size: 15px; line-height: 1.4; } #s-note.rate { color: #ff8a78; }
 </style>
 </head>
 <body>
@@ -966,7 +973,7 @@
 
   <section class="ecran" id="ecran-options" hidden>
     <header class="tete"><button class="fleche-retour" data-retour aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><h2>Options</h2></header>
-    <div class="onglets" role="tablist"><button role="tab" data-volet="image" data-defaut>Image</button><button role="tab" data-volet="conduite">Conduite</button><button role="tab" data-volet="son">Son</button><button role="tab" data-volet="affichage">Affichage</button></div>
+    <div class="onglets" role="tablist"><button role="tab" data-volet="image" data-defaut>Image</button><button role="tab" data-volet="conduite">Conduite</button><button role="tab" data-volet="son">Son</button><button role="tab" data-volet="affichage">Affichage</button><button role="tab" data-volet="partie">Partie</button></div>
     <div class="volet" id="volet-image" role="tabpanel"><div class="reglage">
       <span id="lib-qualite">Qualité graphique</span>
       <div class="segments" id="qualite" role="group" aria-labelledby="lib-qualite">
@@ -992,6 +999,16 @@
       </div>
       <small id="desc-boite"></small>
     </div></div>
+    <div class="volet" id="volet-partie" role="tabpanel" hidden>
+      <div id="s-choix">
+        <div class="reglage"><span>Ma partie</span><p id="s-resume"></p><button class="bouton" id="s-copier">Copier mon code</button></div>
+        <div class="reglage"><label for="s-code">Charger une partie</label><textarea id="s-code" rows="2" placeholder="Colle ton code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><button class="bouton" id="s-charger">Charger ce code</button></div>
+        <button class="bouton" id="s-avant" hidden>Reprendre ma partie d'avant</button>
+      </div>
+      <div id="s-confirmer" hidden><div class="reglage"><span>Remplacer ta partie ?</span><dl><dt>Partie à charger</dt><dd id="s-nouvelle"></dd><dt>Partie actuelle</dt><dd id="s-actuelle"></dd></dl><small>Ta partie actuelle reste gardée sur cet appareil : tu pourras la reprendre ici.</small></div>
+        <div id="s-reponses"><button class="bouton" id="s-oui">Remplacer</button><button class="bouton" id="s-non">Annuler</button></div></div>
+      <p id="s-note" role="status"></p>
+    </div>
     <div class="volet" id="volet-son" role="tabpanel" hidden>
     <div class="reglage">
       <label for="volume">Volume</label>
@@ -1149,7 +1166,8 @@ if (MOBILE) prefs.qualite = 'elevee';                      // premier lancement 
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('epingle') || '{}')); } catch { /* stockage indisponible */ }
 /** Petit message en haut de l'écran, qui s'efface tout seul. */
 const prevenir = (t) => { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:50;max-width:86vw;padding:11px 18px;border-radius:12px;background:rgba(12,17,23,.94);color:#fff;font:600 15px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none'; document.body.append(d); setTimeout(() => d.remove(), 6500); };
-const sauver = () => { try { localStorage.setItem('epingle', JSON.stringify(prefs)); } catch { /* idem */ } };
+let gele = false, majPartie = () => {};                    // gele : une autre partie vient d'être chargée, celle-ci ne doit plus s'enregistrer
+const sauver = () => { if (gele) return; try { localStorage.setItem('epingle', JSON.stringify(prefs)); } catch { /* idem */ } };
 
 // Si le téléphone a manqué de mémoire au dernier lancement en Élevée (page tuée par Safari), on repart en Moyenne
 try { if (!relance && prefs.qualite === 'elevee' && localStorage.getItem('epingle-essai')) { prefs.qualite = 'moyenne'; localStorage.removeItem('epingle-essai'); setTimeout(() => prevenir('Élevée n\'avait pas pu s\'ouvrir : le jeu est en qualité Moyenne.'), 1500); } } catch { /* idem */ }
@@ -11729,8 +11747,54 @@ $('#p-liste').onclick = (e) => {
   G.addEventListener('pointerup', (e) => { if (x0 === null || e.pointerId !== id) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) defiler(dx < 0 ? 1 : -1); }); G.addEventListener('pointercancel', () => { x0 = null; }); }
 
 /* ---------- Options : onglets ---------- */
-function ouvrirVolet(n) { document.querySelectorAll('.onglets button').forEach((b) => { const o = b.dataset.volet === n; b.setAttribute('aria-selected', o); b.tabIndex = o ? 0 : -1; }); document.querySelectorAll('.volet').forEach((v) => { v.hidden = v.id !== 'volet-' + n; }); }
+function ouvrirVolet(n) { document.querySelectorAll('.onglets button').forEach((b) => { const o = b.dataset.volet === n; b.setAttribute('aria-selected', o); b.tabIndex = o ? 0 : -1; }); document.querySelectorAll('.volet').forEach((v) => { v.hidden = v.id !== 'volet-' + n; }); if (n === 'partie') majPartie(); }
 $('.onglets').onclick = (e) => { const n = e.target.dataset.volet; if (n) ouvrirVolet(n); }; ouvrirVolet('image');
+/* ---------- Code de sauvegarde (Options > Partie) ----------
+   Le code contient toute la progression : EPINGLE1-<longueur>-<contrôle>-<données>. La longueur et le contrôle repèrent un code coupé ou abîmé.
+   Les réglages propres à l'appareil (qualité, son…) ne voyagent pas. La partie remplacée est gardée sous « epingle-avant ». */
+{
+  const LOCAUX = ['qualite', 'volume', 'muet', 'epure', 'manuel', 'carte', 'vuConduite'], AVANT = 'epingle-avant', dire = $('#s-note'), zone = $('#s-code');
+  const controle = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
+  const coder = () => {
+    const p = { ...prefs }; for (const k of LOCAUX) delete p[k];
+    let b = ''; for (const o of new TextEncoder().encode(JSON.stringify(p))) b += String.fromCharCode(o);
+    const d = btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return `EPINGLE1-${d.length.toString(36)}-${controle(d)}-${d}`;
+  };
+  const objet = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+  /** Partie contenue dans un texte collé ; lève une erreur dont le message est affiché au joueur. */
+  const lire = (texte) => {
+    const m = /EPINGLE1-([0-9a-z]+)-([0-9a-z]+)-([\w-]+)/.exec(texte.replace(/\s+/g, '')); if (!m) throw Error(texte.trim() ? "Ce texte n'est pas un code du jeu." : "Colle d'abord ton code dans le cadre.");
+    const n = parseInt(m[1], 36), d = m[3].slice(0, n); if (d.length < n || controle(d) !== m[2]) throw Error('Ce code est incomplet ou abîmé. Copie-le à nouveau en entier.');
+    let p; try { const t = new TextDecoder().decode(Uint8Array.from(atob(d.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))); if (t.includes('<')) throw 0; p = JSON.parse(t); } catch { p = null; }
+    if (!objet(p) || (p.libre !== undefined && !(objet(p.libre) && Number.isFinite(p.libre.argent)))) throw Error("Ce code n'est pas lisible.");
+    for (const k of LOCAUX) delete p[k]; if (!VOITURES[p.voiture]) delete p.voiture; if (!AMBIANCES[p.heure]) delete p.heure; return p;
+  };
+  const resume = (p) => {
+    const l = p.libre ?? {}, M = l.reussies || 0, B = objet(l.biens) ? Object.keys(l.biens).length : 0;
+    return `${Math.round(l.argent || 0).toLocaleString('fr-FR')} €, chapitre ${l.histoire || 0}, ${M} mission${M > 1 ? 's' : ''}, ${B} commerce${B > 1 ? 's' : ''}`;
+  };
+  const avant = () => { try { const p = JSON.parse(localStorage.getItem(AVANT)); return objet(p) ? p : null; } catch { return null; } };
+  let prete = null;                                          // partie lue, en attente de confirmation
+  const demander = (p) => { prete = p; $('#s-choix').hidden = !!p; $('#s-confirmer').hidden = !p; if (p) { $('#s-nouvelle').textContent = resume(p); $('#s-actuelle').textContent = resume(prefs); $('#s-non').focus({ focusVisible: false }); } };
+  const noter = (t, rate = false) => { dire.textContent = t; dire.classList.toggle('rate', rate); };
+  majPartie = () => { demander(null); noter(''); zone.value = ''; $('#s-resume').textContent = resume(prefs); $('#s-avant').hidden = !avant(); };
+  $('#s-copier').onclick = async () => {
+    sauver(); const code = coder(), fait = () => noter('Code copié. Colle-le dans une note ou un message pour le garder.'); let ok = false;
+    try { await navigator.clipboard.writeText(code); ok = true; } catch { /* presse-papiers refusé dans certains cadres : on passe par le cadre de texte */ }
+    if (!ok) { zone.value = code; zone.focus({ preventScroll: true }); zone.setSelectionRange(0, code.length); try { ok = document.execCommand('copy'); } catch { /* idem */ } if (ok) { zone.value = ''; zone.blur(); } }
+    if (ok) fait(); else noter('Ton code est dans le cadre, déjà sélectionné : choisis « Copier ».', true);
+  };
+  $('#s-charger').onclick = () => { try { noter(''); demander(lire(zone.value)); } catch (e) { noter(e.message, true); } };
+  $('#s-avant').onclick = () => { const p = avant(); if (p) { noter(''); demander(p); } };
+  $('#s-non').onclick = () => demander(null);
+  $('#s-oui').onclick = () => {
+    if (!prete) return; const p = { ...prete }; for (const k of LOCAUX) p[k] = prefs[k];
+    sauver(); try {
+      const ici = JSON.stringify(prefs), neuve = JSON.stringify(p); localStorage.setItem(AVANT, ici); localStorage.setItem('epingle', neuve); if (localStorage.getItem('epingle') !== neuve) throw 0;
+    } catch { sauver(); demander(null); noter("L'appareil a refusé d'enregistrer. Ta partie n'a pas changé.", true); return; }
+    gele = true; prete = null; relancer({ carte: CARTE, epreuve: { ...epreuve.choix }, note: 'Partie chargée.' }, 'Chargement de ta partie…');
+  };
+}
 
 // Tracé du circuit sur chaque carte
 [['col', '#plan'], ['autoroute', '#plan2'], ['ville', '#plan3']].forEach(([n, id]) => { const t = document.createElement('span'); t.className = 'trace'; t.setAttribute('aria-hidden', 'true'); const s = $(id).cloneNode(true); s.removeAttribute('id'); t.append(s); $('#carte-' + n).append(t); });
@@ -11856,7 +11920,7 @@ $('#btn-replacer').onclick = replacer;
 // Écran tactile d'un PC portable : les commandes apparaissent au premier appui du doigt
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') document.documentElement.classList.add('tactile'); }, { capture: true });
 // Safari : ni zoom à deux doigts, ni défilement, ni loupe pendant la conduite
-for (const ev of ['gesturestart', 'dblclick', 'contextmenu']) addEventListener(ev, (e) => { if (ev !== 'contextmenu' || document.documentElement.classList.contains('tactile')) e.preventDefault(); }, { passive: false });
+for (const ev of ['gesturestart', 'dblclick', 'contextmenu']) addEventListener(ev, (e) => { if (e.target.id !== 's-code' && (ev !== 'contextmenu' || document.documentElement.classList.contains('tactile'))) e.preventDefault(); }, { passive: false });
 for (const ev of ['touchstart', 'touchmove']) $('#tactile').addEventListener(ev, (e) => e.preventDefault(), { passive: false });
 
 addEventListener('keydown', (e) => {
@@ -11870,7 +11934,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyF' || e.code === 'PageDown') { e.preventDefault(); if (!e.repeat) changerRapport(-1); return; }
     const act = PAR_CODE[e.code] || PAR_LETTRE[e.key.toLowerCase()];
     if (act) { e.preventDefault(); document.documentElement.classList.remove('tactile'); enfoncees.set(e.code, act); lireTouches(); }
-  } else if (/^Arrow/.test(e.key)) naviguer(e);             // navigation au clavier dans les menus
+  } else if (/^Arrow/.test(e.key) && e.target.id !== 's-code') naviguer(e);             // navigation au clavier dans les menus
 });
 addEventListener('keyup', (e) => { if (enfoncees.delete(e.code)) lireTouches(); });
 addEventListener('blur', () => { enfoncees.clear(); lireTouches(); });
