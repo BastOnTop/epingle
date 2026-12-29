@@ -947,6 +947,10 @@
   @keyframes impact0 { 0% { opacity: 1; transform: scale(1.35); } 60% { opacity: 1; transform: none; } 100% { opacity: 0; } } @keyframes impact1 { 0% { opacity: 1; transform: scale(1.35); } 60% { opacity: 1; transform: none; } 100% { opacity: 0; } }
   #viseur span { position: absolute; left: -17px; top: 21px; width: 34px; height: 4px; background: rgba(0, 0, 0, .6); } #viseur span[hidden] { display: none; } #viseur span em { display: block; height: 100%; background: #fff; } #viseur:not(.sur) span { display: none; }
   #coups-recus { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; } #coups-recus i { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; } #coups-recus i::before { content: ''; position: absolute; left: -34px; top: calc(-1 * min(34vh, 34vw)); width: 68px; height: 10px; background: linear-gradient(90deg, transparent, #ff4a30 30% 70%, transparent); clip-path: polygon(0 100%, 50% 0, 100% 100%, 50% 62%); }
+  #hud #btn-vue { position: absolute; left: 146px; top: 18px; height: 38px; padding: 0 12px; display: flex; align-items: center; gap: 8px; pointer-events: auto; border-radius: 6px; background: var(--verre-c); box-shadow: inset 0 0 0 1.5px var(--trait-c); color: var(--blanc); font-size: 14px; font-weight: 700; white-space: nowrap; }
+  #hud #btn-vue[hidden] { display: none; } #btn-vue svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; } #btn-vue:active { background: rgba(247, 246, 241, .9); color: #0b1016; } .tactile #btn-vue kbd { display: none; }
+  .tactile #hud #btn-vue { left: calc(var(--g) + 108px); top: var(--h); height: 44px; }
+  @media (max-width: 760px) and (orientation: portrait) { .tactile #hud #btn-vue { left: var(--g); top: calc(var(--h) + 54px); } }
 </style>
 </head>
 <body>
@@ -1164,6 +1168,7 @@
     </div>
   </div>
   <button id="btn-pause" tabindex="-1" aria-label="Pause"><span class="long">Pause (Échap)</span><span class="court"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></span></button>
+  <button id="btn-vue" type="button" tabindex="-1" aria-label="Changer de vue" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M3.4 10.5l6.3.8M20.6 10.5l-6.3.8M12 14.4V21"/></svg><span>Au volant</span><kbd>V</kbd></button>
   <button id="btn-replacer" tabindex="-1" aria-label="Replacer la voiture sur la route"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L6 6l6 5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
   <div id="progression">
     <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
@@ -12690,7 +12695,7 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
       f.t.value = src; f.tProf.value = prof; f.tAO.value = c.ao.texture; f.tB.value = c.b[0].texture; f.tR.value = c.rayons.texture;
       f.uPx.value.set(1 / c.w, 1 / c.h); f.uAOe.value.set(1 / c.ao.width, 1 / c.ao.height); f.uEff.value = allege ? 0 : 1; f.uT.value = (f.uT.value + 5.588) % 64;
       // Obturateur ouvert 1/150 s quelle que soit la cadence ; plus discret dans le trafic, qui avance avec nous
-      f.uFlou.value = roule && dt > 0 && !premier && !allege ? Math.min(1, .0065 / dt) * (trafic ? .16 : LIBRE && libre.volant ? .42 : .3) : 0; f.uPres.value = cam.dist + 3.4; if (LIBRE && (!libre.volant || libre.vue.fondu < 1)) f.uFlou.value *= .25;
+      f.uFlou.value = roule && dt > 0 && !premier && !allege ? Math.min(1, .0065 / dt) * (trafic ? .16 : LIBRE && libre.volant ? .42 : .3) : 0; f.uPres.value = auVolant?.G.visible ? 5 : cam.dist + 3.4; if (LIBRE && (!libre.volant || libre.vue.fondu < 1)) f.uFlou.value *= .25;
       if (MOUILLE) { f.uHaut.value.copy(visuel.normale ?? vHaut).transformDirection(camera.matrixWorldInverse); f.uGoutte.value += Math.min(dt, .05); if (LIBRE) f.uPlV.value = libre.dedans ? 0 : CYCLE.U.uPl.value; }
       premier = !roule;
       tracer(mFinal, null); rendu.autoClear = autoC;
@@ -12810,7 +12815,7 @@ function majModele() {
 const CALME = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function majCamera(dt, instantane) {
   const a = auto, p = visuel, v = Math.hypot(a.vx, a.vz);
-  if (cam.recaler) { instantane = true; cam.recaler = false; }
+  auVolant?.accorder(); if (cam.recaler) { instantane = true; cam.recaler = false; }
   // Direction visée : mélange du cap et du vecteur vitesse, pour montrer le dérapage
   vTmp.copy(vAvant);
   if (a.vLong > 4 && v > .5) vTmp.lerp(vVitesse.set(a.vx / v, vAvant.y, a.vz / v), .45 * lisse(4, 12, v)).normalize();
@@ -12825,6 +12830,7 @@ function majCamera(dt, instantane) {
     cam.y += p.vy * dt; cam.y += (hCam - cam.y) * amorti(8, dt);
     cam.yCible += p.vy * dt; cam.yCible += (hCible - cam.yCible) * amorti(11, dt);
   }
+  if (auVolant?.camera(dt, instantane)) return;
   camera.position.set(p.x - cam.dir.x * cam.dist, cam.y + Math.sin(performance.now() * .07) * cam.secousse * .05, p.z - cam.dir.z * cam.dist);
   vTmp.set(p.x + cam.dir.x * 5, cam.yCible, p.z + cam.dir.z * 5);
   camera.lookAt(vTmp); if (!LIBRE) bougerCamera(dt, v, instantane);
@@ -12834,6 +12840,81 @@ function majCamera(dt, instantane) {
   camera.clearViewOffset();                                 // met aussi à jour la projection
   camera.updateProjectionMatrix();
 }
+
+/* ---------- Au volant : vue à la première personne, Ville de nuit en conduite libre ----------
+   Un habitacle simple, à la couleur de la voiture, remplace la carrosserie. Repère : +x à gauche, +z devant. */
+const auVolant = !VILLE || LIBRE ? null : (() => {
+  const G = new THREE.Group(), OEIL = new THREE.Vector3(.36, 1.19, -.04), bouton = $('#btn-vue'); G.visible = false; scene.add(G);
+  const mat = (color, roughness, emissive = '#000000', plus = {}) => matiere(new THREE.MeshStandardMaterial({ color, roughness, emissive, envMapIntensity: .5, side: THREE.DoubleSide, ...plus }));
+  const M = { cuir: mat('#24282d', .7, '#0e1115'), sombre: mat('#121417', .85, '#06080a'), garni: mat('#3a302a', .75, '#120e0c'), alu: mat('#8f959b', .35, '#07090b', { metalness: .8 }), gant: mat('#33363b', .7, '#14161a'), manche: mat('#34405a', .9, '#0f141d'), glace: mat('#1b2734', .08, '#0a1119', { metalness: .9, envMapIntensity: 1.3 }) };
+  const laque = matiere(new THREE.MeshPhysicalMaterial({ metalness: .5, roughness: .32, clearcoat: 1, clearcoatRoughness: .05, side: THREE.DoubleSide }));
+  const pose = (g, m, x = 0, y = 0, z = 0, p = G) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); p.add(o); return o; };
+  const boite = (l, h, p, r = .02) => { const s = new THREE.Shape(), a = l / 2 - r, b = h / 2 - r; s.absarc(a, b, r, 0, 1.571).absarc(-a, b, r, 1.571, 3.142).absarc(-a, -b, r, 3.142, 4.712).absarc(a, -b, r, 4.712, 6.283); return new THREE.ExtrudeGeometry(s, { depth: p, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -p / 2); };
+  const barre = (a, b, r, m, p = G) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), o = pose(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 10), m, 0, 0, 0, p); o.position.copy(A).add(B).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); return o; };
+  // Planche de bord : un profil tiré en largeur, un liseré, des aérateurs
+  const profil = (pts, l) => { const s = new THREE.Shape(); pts.forEach(([z, y], i) => (i ? s.lineTo(z, y) : s.moveTo(z, y))); return new THREE.ExtrudeGeometry(s, { depth: l, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(l / 2, 0, 0); };
+  pose(profil([[1.02, .93], [.72, .972], [.58, .968], [.535, .945], [.525, .90], [.56, .86], [.60, .10], [1.02, .10]], 1.64), M.cuir);
+  pose(new THREE.BoxGeometry(1.6, .012, .012), M.alu, 0, .872, .543);
+  for (const x of [.70, -.24, -.70]) { pose(boite(.17, .055, .02, .012), M.sombre, x, .918, .528); for (const k of [-1, 0, 1]) pose(new THREE.BoxGeometry(.15, .003, .006), M.alu, x, .918 + k * .014, .516); }
+  pose(new THREE.BoxGeometry(1.7, .02, 1.7), M.sombre, 0, .30, .1);                                       // plancher
+  pose(boite(.24, .34, .5, .03), M.garni, -.02, .52, .32);                                                    // console centrale
+  for (const c of [-1, 1]) {
+    pose(boite(.05, .46, 1.7, .02), M.garni, c * .80, .70, .1); pose(new THREE.BoxGeometry(.07, .02, 1.7), M.cuir, c * .79, .935, .1);      // portières
+    pose(boite(.12, .10, .55, .04), M.manche, c * .09 + .36, .50, .10);                                    // jambes
+    barre([c * .80, .93, .98], [c * .60, 1.43, .30], .032, M.sombre); barre([c * .60, 1.43, .30], [c * .62, 1.44, -.9], .035, M.sombre);     // montants
+    pose(boite(.22, .135, .07, .05), laque, c * 1.0, 1.02, .74); pose(boite(.20, .115, .004, .045), M.glace, c * 1.0, 1.02, .703); barre([c * .80, .95, .80], [c * .95, .99, .75], .018, M.sombre);
+  }
+  pose(new THREE.BoxGeometry(1.26, .02, 1.2), M.sombre, 0, 1.455, -.28); pose(boite(1.24, .05, .05, .02), M.sombre, 0, 1.435, .30);         // pavillon
+  pose(boite(.25, .07, .03, .025), M.sombre, 0, 1.36, .36); pose(new THREE.PlaneGeometry(.23, .055).rotateY(Math.PI), M.glace, 0, 1.36, .343); barre([0, 1.39, .37], [0, 1.44, .33], .008, M.sombre);
+  // Capot, à la couleur de la voiture
+  { const g = new THREE.PlaneGeometry(1, 1, 24, 20), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) * 2, t = p.getY(i) + .5, l = .80 - .14 * t ** 3; p.setXYZ(i, u * l, .955 - .15 * t ** 1.9 - .05 * u * u - .10 * Math.abs(u) ** 7 + .012 * Math.exp(-(((Math.abs(u) - .55) / .09) ** 2)), .96 + t * 1.22 - .16 * u * u * t); } g.computeVertexNormals(); pose(g, laque); }
+  for (const x of [.42, -.34]) barre([x, .955, 1.0], [x + .46, .968, .94], .007, M.sombre);                  // essuie-glaces
+  // Compteurs et écran central
+  const ecran = (l, h, L, H, x, y, z, inc) => { const c = document.createElement('canvas'); c.width = L; c.height = H; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const o = pose(new THREE.PlaneGeometry(l, h).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: t, color: '#c9c9c9' }), x, y, z); o.rotation.x = inc; return { x: c.getContext('2d'), t, L, H }; };
+  pose(boite(.37, .135, .13, .035), M.sombre, .36, .985, .585); const cadran = ecran(.34, .115, 512, 173, .36, .985, .518, 0);
+  pose(boite(.27, .16, .018, .012), M.sombre, -.02, 1.0, .535); const plan = ecran(.25, .14, 320, 180, -.02, 1.0, .524, 0);
+  // Volant, gants et avant-bras
+  const col = new THREE.Group(), roue = new THREE.Group(); col.position.set(.36, .925, .37); col.rotation.x = .42; col.add(roue); G.add(col);
+  pose(new THREE.TorusGeometry(.172, .0155, 12, 48), M.cuir, 0, 0, 0, roue); pose(new THREE.CylinderGeometry(.052, .058, .035, 24).rotateX(1.571), M.sombre, 0, 0, .004, roue); pose(new THREE.TorusGeometry(.034, .003, 6, 24), M.alu, 0, 0, -.016, roue);
+  for (const a of [0, Math.PI, -Math.PI / 2]) { const o = pose(new THREE.BoxGeometry(.125, .03, .012), M.alu, Math.cos(a) * .105, Math.sin(a) * .105, .006, roue); o.rotation.z = a; }
+  const mains = [1, -1].map((c) => { const h = new THREE.Group(); h.position.set(c * .172, .02, 0); h.rotation.z = c * .1; roue.add(h);
+    pose(new THREE.SphereGeometry(.036, 14, 10).scale(.95, 1.2, .8), M.gant, c * .016, -.004, -.026, h); for (let k = 0; k < 4; k++) { const d = pose(new THREE.CapsuleGeometry(.0105, .034, 4, 8), M.gant, -c * .004, .032 - k * .021, -.021, h); d.rotation.set(0, 0, 1.571); } const p = pose(new THREE.CapsuleGeometry(.011, .035, 4, 8), M.gant, -c * .018, .042, -.012, h); p.rotation.z = c * .5; return h; });
+  const bras = [1, -1].map(() => pose(new THREE.CylinderGeometry(.034, .05, 1, 14), M.manche)), coude = [new THREE.Vector3(.70, .66, -.02), new THREE.Vector3(.04, .66, -.02)];
+  const carte = $('#carte-route canvas'), A = new THREE.Vector3(), B = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), E = new THREE.Euler(), O = { rot: 0, x: 0, z: 0, regard: 0, t: 0 };
+  function dessiner() {
+    const { x, L, H } = cadran, v = Math.round(Math.abs(auto.vLong) * 3.6), r = borne(auto.regime || 0, 0, 1); x.fillStyle = '#05080b'; x.fillRect(0, 0, L, H);
+    const arc = (cx, f, teinte, sous) => { x.lineWidth = 9; x.lineCap = 'butt'; x.strokeStyle = '#26303a'; x.beginPath(); x.arc(cx, 96, 62, 2.5, 6.92); x.stroke(); x.strokeStyle = teinte; x.beginPath(); x.arc(cx, 96, 62, 2.5, 2.5 + 4.42 * f); x.stroke(); x.strokeStyle = '#8d99a5'; x.lineWidth = 2; for (let k = 0; k <= 8; k++) { const a = 2.5 + 4.42 * k / 8; x.beginPath(); x.moveTo(cx + Math.cos(a) * 50, 96 + Math.sin(a) * 50); x.lineTo(cx + Math.cos(a) * 55, 96 + Math.sin(a) * 55); x.stroke(); } x.fillStyle = '#93a0ad'; x.font = '600 17px system-ui, sans-serif'; x.fillText(sous, cx, 148); };
+    x.textAlign = 'center'; arc(96, r, r > .88 ? '#ff4a36' : '#f2f5f7', 'tr/min'); arc(L - 96, borne(v / 320, 0, 1), '#6fc3ff', 'km/h'); x.fillStyle = '#fff'; x.font = '700 40px system-ui, sans-serif'; x.fillText(auto.vLong < -.5 ? 'R' : v < 1 && !commandes.gaz ? 'N' : String((auto.rapport ?? 0) + 1), 96, 111); x.fillText(String(v), L - 96, 111);
+    x.fillStyle = '#ffc64d'; x.font = '600 22px system-ui, sans-serif'; x.fillText(commandes.main ? 'FREIN' : prefs.manuel ? 'MANUEL' : 'AUTO', L / 2, 64); x.fillStyle = '#7ee08a'; x.fillText('PHARES', L / 2, 104); cadran.t.needsUpdate = true;
+    if (carte?.width) { const p = plan.x, k = Math.max(plan.L / carte.width, plan.H / carte.height), l = carte.width * k, h = carte.height * k; p.fillStyle = '#0c1a26'; p.fillRect(0, 0, plan.L, plan.H); p.drawImage(carte, (plan.L - l) / 2, (plan.H - h) / 2, l, h); plan.t.needsUpdate = true; }
+  }
+  const S = {
+    get possible() { return etat === 'jeu' && epreuve.E.type === 'libre'; },
+    get actif() { return S.possible && !!prefs.interieur; },
+    basculer() { if (!S.possible) return; prefs.interieur = !prefs.interieur; sauver(); bip('survol'); cam.recaler = true; O.t = 0; S.accorder(); },
+    /** Carrosserie ou habitacle, et bouton : à chaque image, sans rien laisser derrière soi. */
+    accorder() {
+      const on = S.actif || G.visible && etat === 'pause'; if (G.visible !== on) { G.visible = on; modeles[prefs.voiture].groupe.visible = !on; if (!on) cam.recaler = true; }
+      if (bouton.hidden === S.possible) bouton.hidden = !S.possible; if (S.possible && bouton.dataset.dedans !== String(on)) { bouton.dataset.dedans = on; bouton.querySelector('span').textContent = on ? 'Dehors' : 'Au volant'; }
+    },
+    /** Remplace la caméra de poursuite. Rend vrai si la vue intérieure a pris la main. */
+    camera(dt, net) {
+      if (!G.visible) return false; const a = auto, V = Math.hypot(a.vx, a.vz), k = (n) => (net ? 1 : amorti(n, dt));
+      mBase.makeBasis(vGauche, vHaut, vAvant); Q.setFromRotationMatrix(mBase); G.position.set(visuel.x, visuel.y, visuel.z); G.quaternion.copy(Q).multiply(new THREE.Quaternion().setFromEuler(E.set(visuel.tangage * .5, 0, visuel.roulis * .5)));
+      O.rot += (borne(-visuel.braquage * 3.6, -1.7, 1.7) - O.rot) * k(16); roue.rotation.z = O.rot; laque.color.set(a.spec.couleur);
+      O.x += (borne(a.ayl, -10, 10) * .0035 - O.x) * k(5); O.z += (borne(-a.axl, -10, 10) * .005 - O.z) * k(5);
+      const cote = V > 4 && a.vLong > 2 ? Math.asin(borne((a.vx * vGauche.x + a.vz * vGauche.z) / V, -1, 1)) : 0; O.regard += (borne(visuel.braquage * .3 * lisse(1, 8, V) + cote * .45, -.38, .38) - O.regard) * k(5);
+      const tr = CALME ? 0 : .0012 * lisse(22, 60, V) + .004 * cam.secousse; A.copy(OEIL); if (!CALME) { A.x += O.x; A.z += O.z; } A.y += Math.sin(sens.t * 61) * tr; A.x += Math.sin(sens.t * 47) * tr * .5;
+      camera.position.copy(A).applyQuaternion(Q).add(G.position); camera.quaternion.copy(Q); camera.rotateY(Math.PI + O.regard); camera.rotateX(camera.aspect < 1 ? -.13 : -.055);
+      G.updateMatrixWorld(true); mains.forEach((h, i) => { G.worldToLocal(h.getWorldPosition(A)); A.z -= .03; const b = bras[i]; b.position.copy(A).add(coude[i]).multiplyScalar(.5); B.copy(A).sub(coude[i]); b.scale.y = B.length(); b.quaternion.setFromUnitVectors(Y, B.normalize()); });
+      if ((O.t -= dt) <= 0) { O.t = .09; dessiner(); }
+      sens.t = (sens.t + dt) % 1000; let fov = 62 + (CALME ? 0 : 4 * lisse(12, 62, V)); if (camera.aspect < 1) fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(1.5, .72 / camera.aspect)) * 180 / Math.PI;
+      camera.fov += (fov - camera.fov) * k(4); camera.clearViewOffset(); camera.updateProjectionMatrix(); return true;
+    },
+    G,
+  };
+  bouton.onclick = () => S.basculer(); return S;
+})();
 
 /* ---------- Sons d'interface : courts, synthétisés, dans le contexte audio du jeu ----------
    types : survol, valider, retour, depart, top, medaille. Muets tant que le joueur n'a rien touché. */
@@ -13776,6 +13857,7 @@ addEventListener('keydown', (e) => {
     if (LIBRE && !e.metaKey && !e.altKey && libre.touche(e)) { e.preventDefault(); document.documentElement.classList.remove('tactile'); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key.toLowerCase() === 'r') { if (!e.repeat) replacer(); return; }
+    if (e.code === 'KeyV' && auVolant) { if (!e.repeat) auVolant.basculer(); return; }
     if (e.code === 'KeyM') { if (!e.repeat) basculerBoite(); return; }
     if (e.code === 'KeyE' || e.code === 'PageUp') { e.preventDefault(); if (!e.repeat) changerRapport(1); return; }
     if (e.code === 'KeyF' || e.code === 'PageDown') { e.preventDefault(); if (!e.repeat) changerRapport(-1); return; }
@@ -14044,7 +14126,7 @@ function image(t) {
     majCamera(dt); epreuve.image(dt);
     if (etat === 'jeu') { suivreConduite(dt); majHud(); minimap.maj(dt); if (auto.sol.s >= S_ARRIVEE) terminer(); }
     }
-  } else if (!enPartie()) { majModele(); majCameraMenu(dt); if (LIBRE) libre.afficherTout(dt); }
+  } else if (!enPartie()) { auVolant?.accorder(); majModele(); majCameraMenu(dt); if (LIBRE) libre.afficherTout(dt); }
   if (etat !== 'pause') degats.maj(dt);
   son.maj((etat === 'jeu' || etat === 'fin') && (!LIBRE || !!libre.volant)); if (LIBRE && etat !== 'jeu') son.taire();
   if (LIBRE) { CYCLE.maj(dt, etat === 'jeu'); ADHERENCE = MAITRISE * CYCLE.adherence; } majOmbre(); phares?.maj(); averse?.maj();
