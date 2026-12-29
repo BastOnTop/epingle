@@ -1273,13 +1273,14 @@ const avancee = (p) => { $('#chargement').dataset.avance = p; };
 avancee(.08);
 /** Préférences conservées entre deux visites (ignorées si le stockage est bloqué). */
 const prefs = { qualite: 'moyenne', volume: 60, muet: false, voiture: 0, vuConduite: false, record: null, recordAutoroute: null, recordVille: null, carte: 0, manuel: false, heure: 'jour', pluie: false, police: true, epure: true, degats: true };
-if (MOBILE) prefs.qualite = 'elevee';                      // premier lancement sur téléphone
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('epingle') || '{}')); } catch { /* stockage indisponible */ }
 /** Petit message en haut de l'écran, qui s'efface tout seul. */
 const prevenir = (t) => { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:50;max-width:86vw;padding:11px 18px;border-radius:12px;background:rgba(12,17,23,.94);color:#fff;font:600 15px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none'; document.body.append(d); setTimeout(() => d.remove(), 6500); };
 let gele = false, majPartie = () => {};                    // gele : une autre partie vient d'être chargée, celle-ci ne doit plus s'enregistrer
 const sauver = () => { if (gele) return; try { localStorage.setItem('epingle', JSON.stringify(prefs)); } catch { /* idem */ } };
 
+// Moyenne est le réglage de départ : une ancienne Élevée y repasse une seule fois, ensuite le choix du joueur est gardé
+if (!prefs.baseMoyenne) { prefs.baseMoyenne = true; if (prefs.qualite === 'elevee') { prefs.qualite = 'moyenne'; try { localStorage.removeItem('epingle-essai'); } catch { /* idem */ } } sauver(); }
 // Si le téléphone a manqué de mémoire au dernier lancement en Élevée (page tuée par Safari), on repart en Moyenne
 try { if (!relance && prefs.qualite === 'elevee' && localStorage.getItem('epingle-essai')) { prefs.qualite = 'moyenne'; localStorage.removeItem('epingle-essai'); setTimeout(() => prevenir('Élevée n\'avait pas pu s\'ouvrir : le jeu est en qualité Moyenne.'), 1500); } } catch { /* idem */ }
 /** Qualité Élevée : le décor lui-même est construit plus finement (maillages, planches végétales, herbe en brins). */
@@ -13681,7 +13682,7 @@ $('.onglets').onclick = (e) => { const n = e.target.dataset.volet; if (n) ouvrir
    Le code contient toute la progression : EPINGLE1-<longueur>-<contrôle>-<données>. La longueur et le contrôle repèrent un code coupé ou abîmé.
    Les réglages propres à l'appareil (qualité, son…) ne voyagent pas. La partie remplacée est gardée sous « epingle-avant ». */
 {
-  const LOCAUX = ['difficulte', 'hud', 'sensib', 'inverse', 'fluide', 'fps', 'musiqueP', 'foule', 'qualite', 'volume', 'muet', 'epure', 'manuel', 'carte', 'vuConduite'], AVANT = 'epingle-avant', dire = $('#s-note'), zone = $('#s-code');
+  const LOCAUX = ['baseMoyenne', 'difficulte', 'hud', 'sensib', 'inverse', 'fluide', 'fps', 'musiqueP', 'foule', 'qualite', 'volume', 'muet', 'epure', 'manuel', 'carte', 'vuConduite'], AVANT = 'epingle-avant', dire = $('#s-note'), zone = $('#s-code');
   const controle = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
   const coder = () => {
     const p = { ...prefs }; for (const k of LOCAUX) delete p[k];
