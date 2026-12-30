@@ -3396,7 +3396,7 @@ const CITE = !LIBRE ? null : (() => {
     muret(ax, az, bx, bz, e, o) { const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz); if (l < .05) return; const nx = dz / l, nz = -dx / l; return this.mur((ax + bx) / 2 + nx * e / 2, (az + bz) / 2 + nz * e / 2, l, e, Math.atan2(nx, nz), o); },
     magasins, XS, ZS, nx, nz, X0, X1, Z0, Z1, BORD, ilots, troncons, lampes, feux, parcs: PARCS,
     /** Obstacle rond (poteau, tronc), donné sur le plan. */
-    poteau(x, z, r) { ({ x, z } = PLI.vers(x, z, G)); const k = cle(x, z); (cases.get(k) ?? cases.set(k, []).get(k)).push({ x, z, r }); },
+    poteau(x, z, r, leger) { ({ x, z } = PLI.vers(x, z, G)); const k = cle(x, z), o = { x, z, r }; if (leger) o.leger = true; (cases.get(k) ?? cases.set(k, []).get(k)).push(o); },      // leger : arrête les piétons, pas les voitures
     *poteaux(x, z, m = 2) { for (let a = Math.floor((x - m) / CASE); a <= Math.floor((x + m) / CASE); a++) for (let b = Math.floor((z - m) / CASE); b <= Math.floor((z + m) / CASE); b++) { const l = cases.get(a * 4099 + b); if (l) yield* l; } },
     /** Îlot où se trouve un point du monde. */
     ilotDe(x, z) { ({ x, z } = PLI.inv(x, z, G)); let i = 0, j = 0; while (i < nx - 2 && x > XS[i + 1]) i++; while (j < nz - 2 && z > ZS[j + 1]) j++; return ilots[i * (nz - 1) + j]; },
@@ -3738,6 +3738,130 @@ ${!VILLEPH ? '' : `      { vec2 ca = floor(vec2(vT.x, vT.y) / vec2(1.15, .9)), f
   CITE.ceinture.push(...QR.murs.filter((w) => !CITE.ceinture.includes(w))); O.apres();
 }
 
+/* =====================================================================
+   3 quinquies. VIE DE RUE (v25.2) : objets des trottoirs, lieux où l'on se retrouve
+   Rien sur la chaussée. Tous les objets d'un même carré de rue ne font qu'un seul maillage, donc un seul dessin, quel que soit leur nombre.
+   Repère d'un objet : x le long de la rue, +z vers les façades, y = 0 au niveau du trottoir.
+   ===================================================================== */
+/** Affluence selon l'heure : [heure, part présente], reliés par des droites ; la journée se referme sur elle-même. */
+const RYTHMES = {
+  passants: [[0, .8], [1.5, .5], [3, .28], [5, .28], [7, .75], [8.5, 1.05], [10, .9], [12.5, 1.1], [15, 1], [17.5, 1.15], [20, 1.12], [23, 1.05]],
+  voitures: [[0, .8], [2, .5], [5, .5], [7, 1], [22, 1]],
+  terrasse: [[0, .5], [1.5, .12], [2.5, 0], [7, 0], [8.2, .4], [10.5, .4], [12.2, .95], [14, .85], [15.5, .5], [17.5, .7], [19, 1], [22.8, 1]],
+  nuit: [[0, 1], [3, .7], [4.5, .15], [5.5, 0], [17, 0], [19, .45], [21, .9], [22, 1]],
+  commerce: [[0, 0], [8, 0], [9.5, .6], [11, .9], [18, 1], [20.5, .55], [22, .1]],
+  chantier: [[0, 0], [7, 0], [8, 1], [12, 1], [12.4, .3], [13.4, 1], [17, 1], [18, 0]],
+  arret: [[0, .3], [1, .05], [5, .05], [7, .9], [9, 1], [11, .5], [16, .6], [18, 1], [20, .65], [23, .4]],
+  chariot: [[0, .75], [1.5, .3], [2.5, 0], [10, 0], [11.5, 1], [14, 1], [15, .6], [18, .9], [23, 1]],
+  journee: [[0, .3], [1, 0], [9, 0], [10, .7], [12, 1], [21, 1], [23, .8]],
+  matin: [[0, 0], [5, 0], [6, 1], [10.5, 1], [12, .1], [13, 0]],
+};
+const affluence = (nom, h) => { const K = RYTHMES[nom]; let i = K.length - 1; while (i > 0 && K[i][0] > h) i--; const a = K[i], b = K[i + 1] ?? [24 + K[0][0], K[0][1]]; return a[1] + (b[1] - a[1]) * Math.min(1, (h - a[0]) / (b[0] - a[0])); };
+/** Lieux sonores de la rue : { x, z, genre, quand } ; joués par sonner() quand on s'approche. */
+const SONS_RUE = [];
+function decorVieDeRue({ B, C, lots, enseignes }) {
+  const al = hasard(4242), en = (a, b) => a + (b - a) * al(), un = (t) => t[Math.floor(al() * t.length)], FAIBLE = prefs.qualite === 'faible', PI = Math.PI, W = { x: 0, z: 0 }, cyl = (a, b, h, n, x, y, z) => new THREE.CylinderGeometry(a, b, h, n).translate(x, y, z), boule = (r, x, y, z, n = 5) => new THREE.IcosahedronGeometry(r, n > 5 ? 1 : 0).translate(x, y, z), penche = (g, a, x, y, z) => g.rotateX(a).translate(x, y, z);
+  const FER = '#2a2e33', GRIS = '#8f959b', BOIS = '#8a6442', CARTON = '#b98a50', VIFS = ['#d8372e', '#1f7fc4', '#f2b21c', '#22a06a', '#e07b2c', '#d9669a'];
+  // La nuit, la lumière chaude des réverbères est ajoutée dans la matière : aucune lampe de plus à calculer
+  const nuitee = (s) => { s.fragmentShader = greffe(s.fragmentShader, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(.62, .44, .30) * uNuit;'); }; nuitee.cle = 'vieDeRue'; const mat = matiere(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), {}, nuitee);
+  /* ---------- Modèles : [formes colorées], [formes lumineuses] ---------- */
+  const roue = (x, y, z, r = .33) => [new THREE.TorusGeometry(r, .028, 3, FAIBLE ? 8 : 12).translate(x, y, z), '#1a1c1f'];
+  const barre = (x0, y0, x1, y1, z, e, c) => { const l = Math.hypot(x1 - x0, y1 - y0); return [new THREE.BoxGeometry(l, e, e).rotateZ(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2, (y0 + y1) / 2, z), c]; };
+  const velo = (x, z, c, s = 1) => [roue(x - .52 * s, .33, z), roue(x + .52 * s, .33, z), barre(x - .52 * s, .33, x - .16 * s, .80, z, .035, c), barre(x - .16 * s, .76, x + .38 * s, .80, z, .04, c), barre(x - .05 * s, .30, x + .38 * s, .80, z, .04, c), barre(x - .05 * s, .30, x - .18 * s, .90, z, .035, c), barre(x + .52 * s, .33, x + .36 * s, .98, z, .035, c), barre(x - .52 * s, .33, x - .05 * s, .30, z, .03, GRIS), [B(.25, .06, .13, x - .19 * s, .93, z), '#17181b'], [B(.05, .04, .52, x + .34 * s, .99, z), FER]];
+  const cone = (x, z) => [[new THREE.ConeGeometry(.15, .5, 7).translate(x, .29, z), '#f0641e'], [cyl(.085, .105, .10, 7, x, .32, z), '#f4f1ea'], [B(.36, .05, .36, x, .025, z), '#d9541a']];
+  const barriere = (x, z, l = 1.5) => [...[-.5, .5].map((k) => [B(.05, 1, .3, x + k * (l - .2), .5, z), GRIS]), ...[.55, .88].flatMap((y) => Array.from({ length: 5 }, (_, i) => [B(l / 5, .2, .05, x + (i - 2) * l / 5, y, z), i % 2 ? '#f4f1ea' : '#d8372e'])) ];
+  const caisse = (x, y, z, c, F) => [[B(.52, .2, .4, x, y, z), BOIS], ...[-.15, 0, .15].map((u) => [boule(.105, x + u, y + .11, z + (u ? .06 : -.08)), F ?? c])];
+  const colis = (x, y, z, l, h, p) => [[B(l, h, p, x, y + h / 2, z), un([CARTON, '#a87a44', '#c79a62'])], [B(.07, h + .006, p + .008, x, y + h / 2, z), '#dcc08c']];
+  const M = {
+    journaux: () => [VIFS.slice().sort(() => al() - .5).slice(0, 3).flatMap((c, i) => { const x = (i - 1) * .56; return [[B(.46, .78, .42, x, .62, 0), c], [B(.36, .26, .02, x, .78, .215), '#e9e6dc'], [B(.08, .26, .08, x, .13, 0), FER], [B(.46, .05, .46, x, 1.03, -.01), FER]]; }), [], .5, .8],
+    velos: () => [[...[-.75, 0, .75].flatMap((x) => [[B(.05, .8, .05, x, .4, -.16), GRIS], [B(.05, .8, .05, x, .4, .30), GRIS], [B(.05, .05, .51, x, .8, .07), GRIS]]), ...velo(-.15, -.05, un(VIFS)), ...(al() < .7 ? velo(.2, .24, un(['#e9e6dc', '#17181b', ...VIFS]), -1) : [])], [], .55, 1.1],
+    trottinettes: () => [[-.5, 0, .5].filter(() => al() < .8).flatMap((x) => [[B(.13, .05, .8, x, .13, 0), '#17181b'], [B(.05, 1.05, .05, x, .62, .40), un(['#22a06a', '#17181b'])], [B(.42, .04, .04, x, 1.13, .40), FER], [new THREE.TorusGeometry(.1, .035, 3, 7).rotateY(PI / 2).translate(x, .1, .42), '#111214'], [new THREE.TorusGeometry(.1, .035, 3, 7).rotateY(PI / 2).translate(x, .1, -.38), '#111214']]), [], .4, .7],
+    incendie: () => [[[cyl(.13, .16, .55, 8, 0, .32, 0), '#c62f26'], [cyl(.18, .18, .06, 8, 0, .05, 0), '#8e211b'], [cyl(.06, .15, .16, 8, 0, .67, 0), '#c62f26'], [B(.44, .12, .12, 0, .46, 0), '#d8a62a'], [B(.12, .12, .36, 0, .44, 0), '#d8a62a']], [], .18, .2],
+    horodateur: () => [[[B(.34, 1.45, .26, 0, .73, 0), '#33404e'], [B(.38, .22, .30, 0, 1.54, 0), '#1f7fc4'], [B(.24, .2, .02, 0, 1.2, .135), '#cfe0e6'], [B(.2, .08, .02, 0, .92, .135), '#f2b21c']], [], .22, .25],
+    lettres: () => [[[B(.62, .95, .48, 0, .8, 0), '#f2b81c'], [B(.1, .34, .1, -.2, .17, 0), FER], [B(.1, .34, .1, .2, .17, 0), FER], [B(.44, .05, .02, 0, 1.06, .245), '#1b1d22'], [B(.40, .22, .02, 0, .76, .245), '#f4f1ea'], [B(.66, .06, .52, 0, 1.3, 0), '#c98f12']], [], .32, .4],
+    jardiniere: () => { const f = un(['#e0568a', '#f2b21c', '#d8372e', '#f4efe4', '#9a5ad0']); return [[[B(1.7, .5, .62, 0, .25, 0), un(['#a99a86', '#8b8f94', '#7a5a3e'])], ...[-.55, -.1, .35, .6].map((x, i) => [boule(.30, x, .58 + (i % 2) * .08, en(-.06, .06)), i % 2 ? '#4c7a35' : '#5f8c42']), ...Array.from({ length: 9 }, () => [boule(.07, en(-.75, .75), en(.76, .9), en(-.24, .24)), f])], [], .55, .85]; },
+    bacs: () => [[-.36, .36].flatMap((x, i) => [[B(.58, .92, .62, x, .56, 0), '#33474a'], [penche(new THREE.BoxGeometry(.62, .07, .70), al() < .25 ? -.5 : -.08, x, 1.07, 0), i ? '#e0b81f' : '#3f7a45']]).concat(al() < .6 ? [[boule(.26, .95, .22, .05, 6), '#1c1e22'], [boule(.2, 1.2, .18, -.1, 6), '#26282d']] : []), [], .45, .75],
+    livraison: () => [[...colis(-.35, .05, 0, .6, .45, .5), ...colis(-.32, .5, .02, .5, .35, .42), ...colis(.3, .05, .05, .5, .55, .5), ...(al() < .6 ? colis(.28, .6, .04, .4, .3, .36) : []), [B(.5, .04, .4, .95, .06, 0), '#c62f26'], [B(.04, 1.2, .04, 1.18, .62, -.18), '#c62f26'], [B(.04, 1.2, .04, 1.18, .62, .18), '#c62f26'], [B(.04, .04, .40, 1.18, 1.2, 0), '#17181b']], [], .5, 1],
+    chantier: () => [[...barriere(-.95, -.42), ...barriere(.75, -.42), ...barriere(-.95, .46), ...barriere(.75, .46), ...cone(-2.05, 0), ...cone(1.9, .1), ...cone(2.2, -.35), [new THREE.ConeGeometry(.55, .5, 7).translate(-.9, .25, 0), '#b59a68'], [B(1.1, .02, .55, .55, .012, 0), '#15130f'], [B(.7, .3, .32, 1.05, .16, .08), '#f0641e'], [B(.05, .9, .05, -.4, .45, -.05), BOIS]], [[B(.12, .12, .12, -1.6, 1.06, -.42), '#ffab2e'], [B(.12, .12, .12, 1.4, 1.06, -.42), '#ffab2e']], .5, 2],
+    chariot: () => { const c = un(VIFS); return [[[B(1.9, .72, .82, 0, .72, 0), c], [B(1.96, .06, .9, 0, 1.1, 0), '#d5d8da'], [B(1.92, .16, .02, 0, .82, .42), '#f4f1ea'], roue(-.55, .3, .44, .28), roue(.55, .3, .44, .28), ...[[-.9, -.38], [.9, -.38], [-.9, .38], [.9, .38]].map(([x, z]) => [B(.04, 1.2, .04, x, 1.7, z), '#d5d8da']), ...Array.from({ length: 6 }, (_, i) => [B(2.3 / 6, .10, 1.35, (i - 2.5) * 2.3 / 6, 2.36, 0), i % 2 ? '#f4f1ea' : c]), [B(.4, .3, .4, -.55, 1.28, -.05), '#9aa0a5'], ...[.1, .3, .5].map((x) => [cyl(.05, .05, .2, 6, x, 1.23, .18), un(VIFS)])], [[B(1.7, .05, .05, 0, 2.27, .3), '#ffd9a0']], .8, 1.2, { lueur: '#ffb668' }]; },
+    kiosque: () => { const c = un(['#1f4a3a', '#22344a', '#5a2024']); return [[[B(2.5, 2.3, .16, 0, 1.15, -.5), c], [B(.14, 2.3, 1, -1.2, 1.15, -.05), c], [B(.14, 2.3, 1, 1.2, 1.15, -.05), c], [B(2.8, .16, 1.5, 0, 2.38, .05), c], [B(2.0, .3, 1, 0, 2.6, -.05), c], [B(2.3, .85, .34, 0, .43, .26), '#7a5a3e'], ...Array.from({ length: 14 }, (_, i) => [B(.27, .34, .02, -.96 + (i % 7) * .32, 1.28 + (i > 6 ? .42 : 0), -.40), un(['#e9e6dc', ...VIFS])]), ...Array.from({ length: 6 }, (_, i) => [penche(new THREE.BoxGeometry(.32, .02, .28), .3, -.92 + i * .37, .88, .27), un(['#e9e6dc', '#d8372e', '#1f7fc4', '#f2b21c'])])], [[B(.95, 1.45, .03, -.58, 1.3, -.60), un(['#ffb3c8', '#a8d8ff', '#ffe08a'])], [B(.95, 1.45, .03, .58, 1.3, -.60), un(['#c8b0ff', '#a8f0d8', '#ffc09a'])], [B(.6, .28, .02, -.58, 1.68, -.625), '#7a1f3a'], [B(.6, .5, .02, .58, 1.2, -.625), '#1f3a5a'], [B(2.1, .06, .10, 0, 2.25, .2), '#ffe2b0'], [B(1.9, .22, .03, 0, 2.6, .47), '#ffd27a']], .85, 1.6, { lueur: '#ffc988' }]; },
+    arret: () => [[[B(3.5, .08, 1.35, 0, 2.5, 0), FER], ...[-1.65, 1.65].flatMap((x) => [[B(.07, 2.5, .07, x, 1.25, .55), FER]]), [B(3.3, .06, .05, 0, 1.75, .56), FER], [B(3.3, .06, .05, 0, .5, .56), FER], [B(2, .06, .36, -.35, .5, .3), BOIS], [B(.07, .5, .3, -1.2, .25, .3), FER], [B(.07, .5, .3, .5, .25, .3), FER], [B(.08, 2.1, 1.1, 1.65, 1.2, 0), FER], [B(.05, 2.9, .05, -2.05, 1.45, 0), FER], [B(.42, .42, .05, -2.05, 2.75, 0), '#1f7fc4'], [B(.26, .16, .06, -2.05, 2.77, 0), '#f4f1ea']], [[B(.02, 1.7, .9, 1.60, 1.25, 0), '#a8d4ff'], [B(3, .03, .10, 0, 2.44, 0), '#e8f0ff']], .55, 1.9, { lueur: '#b9d4ff' }],
+    // Contre les façades
+    chevalet: () => { const c = un(['#2a2320', '#1f4a3a', '#22344a']); return [[[penche(new THREE.BoxGeometry(.6, 1, .04), .2, 0, .5, -.12), c], [penche(new THREE.BoxGeometry(.6, 1, .04), -.2, 0, .5, .12), c], ...[.78, .62, .5, .38].map((y, i) => [penche(new THREE.BoxGeometry(i ? .34 : .42, i ? .03 : .07, .01), .2, 0, y, -.075 - y * .08 - .03), i ? '#e9e6dc' : '#f2b21c'])], [], .1, .35]; },
+    etal: () => [[-.62, 0, .62].flatMap((x, i) => { const F = [['#d8372e', '#e2622a'], ['#6fa03a', '#a6c34a'], ['#f2a21c', '#f2d21c']][i]; return [...caisse(x, .62, .12, F[0]), ...caisse(x, .82, -.24, F[1])]; }).concat([[B(1.9, .5, .5, 0, .26, .1), '#5c4630'], [B(1.9, .7, .3, 0, .36, .32), '#5c4630']]), [], .5, 1],
+    pots: () => [[-.35, .35].flatMap((x) => [[cyl(.2, .15, .42, 8, x, .21, 0), un(['#a5552f', '#3a3f45', '#d8d2c4'])], [cyl(.03, .035, .5, 5, x, .62, 0), '#5c4630'], [boule(.27, x, 1.02, 0, 6), x < 0 ? '#4c7a35' : '#5f8c42']]), [], .2, .55],
+    distributeur: () => { const c = un(['#c62f26', '#1f5fa8', '#e9e6dc']); return [[[B(1, 1.9, .72, 0, .97, 0), c], [B(.18, .7, .02, .36, 1.1, -.365), '#17181b'], [B(.7, .16, .02, -.1, .3, -.365), '#17181b']], [[B(.62, 1.15, .02, -.12, 1.25, -.37), '#d9f0ff']], .45, .6, { lueur: '#a8d8ff' }]; },
+    tapis: () => [[[B(1.7, .025, 2.1, 0, .012, -.75), '#8e1b2a'], ...[-.95, .95].flatMap((x) => [-1.7, -.75, .1].map((z) => [cyl(.035, .035, .95, 6, x, .48, z), '#d8b048'])), ...[-.95, .95].flatMap((x) => [-1.7, -.75, .1].map((z) => [cyl(.16, .18, .04, 8, x, .02, z), '#d8b048'])), ...[-.95, .95].flatMap((x) => [-1.22, -.32].map((z) => [B(.05, .05, .92, x, .78, z), '#7a1420']))], [], .2, 1, { lueur: '#ff78b0' }],
+  };
+  /* ---------- Un maillage par carré de 60 m, un pour toutes les lumières, un pour les ombres et les lueurs au sol ---------- */
+  const TU = 60, tuiles = new Map(), feux = { p: [], n: [], c: [] }, sols = { ombre: [], lueur: [] }, cache = new Map(), v = new THREE.Vector3(), co = new THREE.Color();
+  const plat = (L) => { const P = [], N = [], K = []; for (let [g, c] of L) { if (g.index) g = g.toNonIndexed(); co.set(c); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) K.push(co.r, co.g, co.b); } return { P, N, K }; };
+  const modele = (nom) => { let L = cache.get(nom); if (!L) cache.set(nom, L = Array.from({ length: 3 }, () => { const [a, b, r, l, o = {}] = M[nom](); return { a: plat(a), b: b.length ? plat(b) : null, r, l, ...o }; })); return L[Math.floor(al() * 3)]; };
+  const verser = (T, G, x, y, z, s, k, t = 1) => { for (let i = 0; i < G.P.length; i += 3) { const a = G.P[i], b = G.P[i + 2], n = G.N[i], m = G.N[i + 2]; T.p.push(x + k * a + s * b, y + G.P[i + 1], z - s * a + k * b); T.n.push(k * n + s * m, G.N[i + 1], -s * n + k * m); T.c.push(G.K[i] * t, G.K[i + 1] * t, G.K[i + 2] * t); } };
+  /** Pose un modèle en un point du monde. solide : arrête aussi les voitures ; les autres ne font que gêner les piétons. */
+  const poser = (nom, x, z, ry, solide = false) => {
+    const m = modele(nom), s = Math.sin(ry), k = Math.cos(ry), c = Math.floor(x / TU) + ':' + Math.floor(z / TU), T = tuiles.get(c) ?? tuiles.set(c, { p: [], n: [], c: [] }).get(c); verser(T, m.a, x, .165, z, s, k, en(.9, 1.06)); if (m.b) verser(feux, m.b, x, .165, z, s, k);
+    sols.ombre.push([x, z, ry, m.l * 2 + .35, m.r * 2 + .45]); if (m.lueur) sols.lueur.push([x + s * (nom === 'distributeur' || nom === 'tapis' ? -1 : 1), z + k * (nom === 'distributeur' || nom === 'tapis' ? -1 : 1), ry, 6, 4.4, m.lueur]);
+    const g = PLI.inv(x, z, W); const n = Math.max(1, Math.round(m.l / Math.max(m.r, .3))); if (nom !== 'tapis') for (let i = 0; i < n; i++) { const u = n > 1 ? (i / (n - 1) * 2 - 1) * (m.l - m.r * .7) : 0, q = PLI.inv(x + k * u, z - s * u, W); CITE.poteau(q.x, q.z, Math.max(.2, m.r * .8), !solide); }
+  };
+  const place = (x, z, cap, role, quand, h, o) => QR.places.push({ x, z, cap, role, quand, h, monde: true, ...o });
+  /** Un petit groupe qui discute en rond. */
+  const cercle = (x, z, n, quand, h, r = .62) => { const a0 = al() * 6.28; for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.2832 + en(-.2, .2); place(x + Math.sin(a) * r, z + Math.cos(a) * r, a + PI, 'bavard', quand, h, { rang: i }); } };
+  const loinDe = (L, x, z, d) => !L.some((o) => Math.hypot(o.x - x, o.z - z) < d), degage = (x, z, r) => { for (const o of CITE.poteaux(x, z, r + 1.2)) if (Math.hypot(o.x - x, o.z - z) < o.r + r) return false; return true; };
+  const devant = (x, z, l) => CITE.magasins.some((m) => { const X = x - m.x, Z = z - m.z, d = m.s * X + m.c * Z; return d > -.5 && d < 7 && Math.abs(m.c * X - m.s * Z) < l; }), poses = [];
+
+  /* ---------- Enseignes de nuit : tapis, file d'attente, groupes, musique ---------- */
+  const SORTES = { 1: 'bar', 4: 'club', 8: 'club', 7: 'jazz', 2: 'cinema', 6: 'cinema', 5: 'table', 11: 'table' }, sorties = [];
+  for (const e of enseignes) {
+    const g = SORTES[e.n]; if (!g || !e.mx || !loinDe(sorties, e.mx, e.mz, g === 'table' ? 20 : 24) || devant(e.mx, e.mz, 5.5)) continue; const nx = e.x - e.mx, nz = e.z - e.mz, l = Math.hypot(nx, nz), s = nx / l, k = nz / l, ry = Math.atan2(-s, -k), P = (u, d) => ({ x: e.mx + s * d - k * u, z: e.mz + k * d + s * u }), h = al(), q = PLI.inv(e.mx + s * 2, e.mz + k * 2, W), il = CITE.ilotDe(e.mx, e.mz);
+    if (q.x < CITE.X0 - DR || q.x > CITE.X1 + DR || q.z < CITE.Z0 - DR || q.z > CITE.Z1 + DR || PLACES.reserve(q.x, q.z) || il.type !== 'bati') continue; if (!degage(P(0, 1).x, P(0, 1).z, 1.1)) continue;
+    sorties.push({ x: e.mx, z: e.mz }); const cap = Math.atan2(s, k), vers_ = (A, D) => Math.atan2(D.x - A.x, D.z - A.z);
+    if (g === 'club' || g === 'cinema') {
+      const T = P(0, .35); poser('tapis', T.x, T.z, ry); const V = P(1.35, .7); if (g === 'club') place(V.x, V.z, cap, 'videur', 'nuit', h * .5, {}); const n = g === 'club' ? 5 : 3; for (let i = 0; i < n; i++) { const A = P(-1.5 - i * .95, .75 + en(-.15, .15)), D = P(0, .75); if (degage(A.x, A.z, .3)) place(A.x, A.z, vers_(A, D) + en(-.3, .3), 'attente', 'nuit', Math.min(.98, h * .4 + i * .13)); }
+      const Q = P(3.6, 1.5); if (degage(Q.x, Q.z, .8)) cercle(Q.x, Q.z, 3, 'nuit', h * .8);
+    } else if (g !== 'table') { for (const [u, d, n] of [[-1.9, 1.4, 3], [1.7, 1.6, 4]]) { const Q = P(u, d); if (degage(Q.x, Q.z, .8)) cercle(Q.x, Q.z, n, 'nuit', al() * .7); } const V = P(0, .5); place(V.x, V.z, cap, 'fete', 'nuit', .5 + h * .4, {}); }
+    else { for (const u of [-1, 0, 1]) { const A = P(u * .8, 1.3 + Math.abs(u) * .2), D = P(0, 0); if (degage(A.x, A.z, .3)) place(A.x, A.z, vers_(A, D), 'attente', 'terrasse', .25 + al() * .7); } const T = P(1.9, .55); if (degage(T.x, T.z, .3)) poser('chevalet', T.x, T.z, ry); }
+    if (g !== 'table') SONS_RUE.push({ ...P(0, 0), genre: g === 'cinema' ? 'latin' : g === 'bar' ? 'latin' : g, quand: 'nuit' });
+  }
+
+  /* ---------- Trottoirs : une place entre chaque arbre et chaque réverbère ---------- */
+  const BORD = [['jardiniere', 5], ['velos', 5], ['journaux', 3], ['trottinettes', 2.5], ['bacs', 3], ['horodateur', 2.5], ['incendie', 2], ['lettres', 1.5], ['livraison', 2.5], ['chariot', 3], ['kiosque', 2.4], ['arret', 2.6], ['chantier', 2]], MUR = [['chevalet', 3], ['pots', 4], ['etal', 2.6], ['distributeur', 2], ['livraison', 1.4]], RARES = { chariot: 95, kiosque: 120, arret: 130, chantier: 150, lettres: 90, incendie: 40, etal: 60, distributeur: 60, livraison: 45 };
+  const tirer = (L, x, z) => { const D = L.filter(([n]) => !RARES[n] || loinDe(poses.filter((o) => o.n === n), x, z, RARES[n])); let s = al() * D.reduce((t, o) => t + o[1], 0); for (const o of D) if ((s -= o[1]) <= 0) return o[0]; return D[0][0]; }, taux = FAIBLE ? .3 : .62;
+  for (const t of CITE.troncons) for (const c of [1, -1]) {
+    const i = t.axe === 'z' ? (c > 0 ? t.i : t.i - 1) : t.i, j = t.axe === 'z' ? t.j : (c > 0 ? t.j : t.j - 1), il = CITE.ilots.find((b) => b.i === i && b.j === j); if (!il) continue; const bati = il.type === 'bati', calme = il.type === 'villas' || il.type === 'parking', ry = t.axe === 'z' ? (c > 0 ? PI / 2 : -PI / 2) : (c > 0 ? 0 : PI), A = (d, u) => t.axe === 'z' ? [t.c + c * (DR + d), u] : [u, t.c + c * (DR + d)];
+    for (let q = 0; q < t.n * 4; q++) {
+      const u = t.a + ((q >> 1) + (q % 2 ? .68 : .32)) * t.pas / 2 + en(-.4, .4); if (u < t.a + 11 || u > t.b - 11) continue;
+      if (!t.ferme && al() < taux * (calme ? .45 : 1)) {
+        const [px, pz] = A(.92, u), o = PLI.droit({ x: px, z: pz, ry }); let n = tirer(calme ? BORD.slice(0, 8) : BORD, o.x, o.z); const m = modele(n), k = Math.cos(o.ry), s = Math.sin(o.ry);
+        if (!PLACES.reserve(px, pz) && !devant(o.x, o.z, 2.2 + m.l) && [-1, 0, 1].every((e) => degage(o.x + k * m.l * e, o.z - s * m.l * e, .5)) && [-1, 1].every((e) => { const a = o.x + k * m.l * e - s * (m.r - .02), b = o.z - s * m.l * e - k * (m.r - .02); return !CITE.surChaussee(a, b); })) {
+          poser(n, o.x, o.z, o.ry, ['kiosque', 'arret', 'chantier', 'jardiniere'].includes(n)); poses.push({ x: o.x, z: o.z, n }); const L = (a, d) => [o.x + k * a + s * d, o.z - s * a + k * d], h = al();
+          if (n === 'chariot') { place(...L(-1.45, .1), o.ry + .5, 'vendeur', 'chariot', h * .3); [[-.45, 1.15], [.35, 1.2], [1.0, 1.45]].forEach(([a, d], e) => place(...L(a, d), o.ry + PI, 'attente', 'chariot', .2 + e * .22 + h * .2)); SONS_RUE.push({ x: o.x, z: o.z, genre: 'friture', quand: 'chariot' }); }
+          else if (n === 'kiosque') { place(...L(0, -.12), o.ry, 'vendeur', 'commerce', h * .3); place(...L(-.6, 1.25), o.ry + PI, 'attente', 'commerce', .35 + h * .3); place(...L(.7, 1.3), o.ry + PI, 'attente', 'commerce', .55 + h * .3); }
+          else if (n === 'arret') { [[-1.0, 'assise'], [-.2, 'assise'], [.95, 'attente'], [-1.75, 'attente']].forEach(([a, r], e) => place(...L(a, r === 'assise' ? .28 : -.05), o.ry + PI, r, 'arret', (e * .24 + h * .25) % 1)); cercle(...L(2.8, .5), 2, 'arret', .5 + h * .3); }
+          else if (n === 'chantier') { place(...L(-.3, -.05), o.ry + PI / 2, 'ouvrier', 'chantier', .1); place(...L(1.5, 1.1), o.ry - 2.2, 'ouvrier', 'chantier', .3 + h * .3); SONS_RUE.push({ x: o.x, z: o.z, genre: 'travaux', quand: 'chantier' }); }
+          else if (n === 'livraison') place(...L(1.75, .3), o.ry - PI / 2, 'livreur', 'matin', h * .6);
+        }
+      }
+      if (bati && al() < taux * .45) {
+        const w = u + t.pas * .08, [px, pz] = A(4.08, w), o = PLI.droit({ x: px, z: pz, ry }); if (w > t.b - 9) continue; const n = tirer(MUR, o.x, o.z), m = modele(n), k = Math.cos(o.ry), s = Math.sin(o.ry);
+        if (PLACES.reserve(px, pz) || devant(o.x, o.z, 3 + m.l) || ![-1, 0, 1].every((e) => degage(o.x + k * m.l * e, o.z - s * m.l * e, .45))) continue; poser(n, o.x, o.z, o.ry); poses.push({ x: o.x, z: o.z, n });
+        if (n === 'etal') { place(o.x - s * 1.1 + k * .5, o.z - k * 1.1 - s * .5, o.ry, 'attente', 'commerce', .2 + al() * .7); if (al() < .5) place(o.x + k * 1.35, o.z - s * 1.35, o.ry + PI, 'vendeur', 'commerce', al() * .5); }
+      }
+    }
+  }
+  /* ---------- Devant les vrais magasins : on discute à côté de la porte, jamais dedans ---------- */
+  for (const m of CITE.magasins) for (const e of [-1, 1]) { const u = e * (m.l / 2 + .4), d = 1.5, x = m.x + m.c * u + m.s * d, z = m.z - m.s * u + m.c * d; if (degage(x, z, .75) && al() < .8) cercle(x, z, al() < .4 ? 3 : 2, m.nom === 'bar' ? 'nuit' : /pizz|boul/.test(m.nom) ? 'terrasse' : 'commerce', al() * .85); if (m.nom === 'bar' && e > 0) SONS_RUE.push({ x: m.x, z: m.z, genre: 'jazz', quand: 'nuit' }); }
+
+  /* ---------- Mise en scène ---------- */
+  const geo = (T) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(T.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(T.n, (q) => q * 127), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(T.c, (q) => Math.min(255, q * 255)), 3, true)); return g; };
+  let triangles = 0; for (const T of tuiles.values()) { const g = geo(T), m = new THREE.Mesh(g, mat); g.computeBoundingSphere(); m.receiveShadow = true; scene.add(m); triangles += T.p.length / 9; const { center: q } = g.boundingSphere; lots.push({ m, geo: {}, ombre: false, taille: TU, n: 1, type: 'menu', x: q.x, y: q.y, z: q.z }); }
+  if (feux.p.length) { const m = new THREE.Mesh(geo(feux), CYCLE.lampe(new THREE.MeshBasicMaterial({ vertexColors: true, color: C('#ffffff').multiplyScalar(BEAU ? 2.4 : 1.25) }), .42)); scene.add(m); }
+  const nappe = (L, o, y, teinte) => { const p = [], t = [], c = [], id = []; L.forEach(([x, z, ry, l, h, k], n) => { const s = Math.sin(ry), q = Math.cos(ry); co.set(k ?? '#ffffff'); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x + q * a * l / 2 + s * b * h / 2, y, z - s * a * l / 2 + q * b * h / 2); t.push(a / 2 + .5, b / 2 + .5); c.push(co.r, co.g, co.b); } const i = n * 4; id.push(i, i + 2, i + 1, i, i + 3, i + 2); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(id); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, ...o })); m.renderOrder = 1; scene.add(m); return m; };
+  { const c = nouvelleToile(); c.width = c.height = 64; const x = c.getContext('2d'), d = x.createImageData(64, 64); for (let i = 0; i < 4096; i++) { const a = Math.abs(i % 64 - 31.5) / 32, b = Math.abs((i >> 6) - 31.5) / 32; d.data[i * 4 + 3] = 120 * lisse(1, .55, a) * lisse(1, .45, b); } x.putImageData(d, 0, 0); nappe(sols.ombre, { map: new THREE.CanvasTexture(c) }, .172); }
+  if (sols.lueur.length) { const m = nappe(sols.lueur, { map: texHalo, blending: THREE.AdditiveBlending, color: C('#ffffff').multiplyScalar(.55) }, .176); CYCLE.lampe(m.material, 0); }
+  return CITE.vieDeRue = { poses, sorties, triangles: Math.round(triangles), tuiles: tuiles.size };
+}
+
 /** La ville : trottoirs, îlots d'immeubles, enseignes, réverbères, métro aérien et silhouette des tours au loin. */
 function decorVille() {
   const rnd = hasard(2077), entre = (a, b) => a + (b - a) * rnd(), C = (c) => new THREE.Color(c), pt = (s) => route.pts[borne(Math.round(s / PAS), 0, route.n - 1)], fin = route.longueur - 10;
@@ -3818,10 +3942,11 @@ function decorVille() {
   const drapeaux = [], plats = [], ecrans = [];
   for (const f of facades) {
     const A = f.A ?? pt(f.s), l0 = f.A ? 0 : f.c > 0 ? 14.8 : -33.4, vers = -f.c, cap = Math.atan2(A.tx, A.tz), poser = A.at ?? ((ds, l) => ({ x: A.x + A.tx * ds + A.rx * l, z: A.z + A.tz * ds + A.rz * l, cap }));
-    for (let k = 0; k < 2; k++) if (rnd() < (k ? .45 : .85)) { const h = Math.min(entre(5, 9.5), f.H - 7), l = h / 4 * 1.05; const dsE = (k ? entre(.2, .42) : entre(-.42, .05)) * f.L, qE = poser(dsE, l0 + vers * (l / 2 + .35)), mE = poser(dsE, l0), aE = qE.cap + Math.PI; drapeaux.push({ ...qE, mur: Math.sign((mE.x - qE.x) * Math.cos(aE) - (mE.z - qE.z) * Math.sin(aE)), get ry() { return this.cap + Math.PI; }, y: 6 + h / 2 + entre(0, 2.5), l, h, n: Math.floor(rnd() * 16) }); }
+    for (let k = 0; k < 2; k++) if (rnd() < (k ? .45 : .85)) { const h = Math.min(entre(5, 9.5), f.H - 7), l = h / 4 * 1.05; const dsE = (k ? entre(.2, .42) : entre(-.42, .05)) * f.L, qE = poser(dsE, l0 + vers * (l / 2 + .35)), mE = poser(dsE, l0), aE = qE.cap + Math.PI; drapeaux.push({ ...qE, mx: mE.x, mz: mE.z, mur: Math.sign((mE.x - qE.x) * Math.cos(aE) - (mE.z - qE.z) * Math.sin(aE)), get ry() { return this.cap + Math.PI; }, y: 6 + h / 2 + entre(0, 2.5), l, h, n: Math.floor(rnd() * 16) }); }
     if (rnd() < .7) { const l = entre(5, 9); plats.push({ ...(A.plaquer ? A.plaquer(entre(-.2, .2) * f.L, l, .22) : poser(entre(-.2, .2) * f.L, l0 + vers * .22)), y: 5.2 + l / 4 + entre(.2, 2), get ry() { return this.cap + f.c * 1.5708; }, l, h: l / 2, n: Math.floor(rnd() * 16) }); }
     if (f.H > 38 && rnd() < .5) ecrans.push({ ...(A.plaquer ? A.plaquer(0, f.L * .7, .3) : poser(0, l0 + vers * .3)), y: entre(16, 24), get ry() { return this.cap + f.c * 1.5708; }, l: f.L * .7, h: entre(8, 13), n: rnd() });
   }
+  if (LIBRE) decorVieDeRue({ B, C, lots, enseignes: drapeaux });
   /* ---------- Ornements d'Élevée : balcons, stores, climatiseurs, cadres d'enseignes, câbles, affiches, déchets ---------- */
   if (LIBRE && BEAU) {
     const al = hasard(7331), en = (a, b) => a + (b - a) * al(), un = (t) => t[Math.floor(al() * t.length)], W1 = C('#ffffff'), P = Math.PI, tube = (r, h, x, y, z, n = 6) => new THREE.CylinderGeometry(r, r, h, n).translate(x, y, z), FER = '#24272b';
@@ -6342,6 +6467,24 @@ const son = (() => {
     const gBas = gain(), hache = gain(.55, gBas), fBas = filtre('bandpass', 230, .8, hache), fBas2 = filtre('bandpass', 760, .9, gain(.5, hache)); bruit(fBas); bruit(fBas2); const oBas = osc('sine', gain(.45, hache.gain));
     n = { gDuck, gAir, fAir, gBas, oBas, gMot, fMot, gTur, oTur, fTur, gSir, oSir, oSir2, gPneu, fP1, c1, c2, gVent, fVent, buf };
   }
+  /* ---------- Boucles de musique de la rue ---------- */
+  const boucles = {}, SR = 22050;
+  function composer(genre) {
+    const Z = boucles[genre] ??= (() => {
+      const [bpm, mes] = { club: [124, 4], jazz: [104, 4], latin: [102, 4] }[genre], t = 60 / bpm, N = [], R = Math.random, hz = (m) => 440 * 2 ** ((m - 69) / 12), note = (type, b, l, m, v) => N.push([type, b * t, l * t, m === null ? 0 : hz(m), v]);
+      for (let k = 0; k < mes; k++) { const b = k * 4;
+        if (genre === 'club') { const A = [[45, 57, 60, 64], [41, 57, 60, 65], [48, 55, 60, 64], [43, 55, 59, 62]][k]; for (let i = 0; i < 4; i++) { note('kick', b + i, .5, null, .85); note('hat', b + i + .5, .12, null, .22); note('basse', b + i + .5, .42, A[0] - 12, .42); note('basse', b + i + .75, .2, A[0], .26); if (i % 2) note('clap', b + i, .2, null, .28); } for (const i of [0, .75, 1.5, 2.5, 3.25]) for (const m of A.slice(1)) note('accord', b + i, .3, m + 12, .07); }
+        else if (genre === 'jazz') { const A = [[50, 53, 57, 60], [55, 59, 62, 65], [48, 52, 55, 59], [45, 49, 52, 55]][k], W_ = [A[0], A[1], A[2], A[0] + (k % 2 ? 11 : 6)]; W_.forEach((m, i) => note('contre', b + i, .85, m - 12, .5)); for (const i of [0, 1, 1.67, 2, 3, 3.67]) note('ride', b + i, .3, null, .10); for (const i of [1, 3]) note('hat', b + i, .08, null, .12); for (const i of [.67, 2.67]) for (const m of A) note('piano', b + i, .5, m + 12, .09); let m = 72; for (let i = 0; i < 4; i += .67) if (R() < .7) { m = Math.max(67, Math.min(84, m + [-3, -2, 2, 3, 5][Math.floor(R() * 5)])); note('cuivre', b + i, .6, m, .13); } }
+        else { const A = [[45, 57, 60, 64], [50, 57, 62, 65], [43, 55, 59, 62], [48, 55, 60, 64]][k]; for (const i of [0, 1.5, 2, 3]) note('contre', b + i, .5, A[0] - (i === 2 ? 5 : 12), .5); for (const i of [0, .5, 1, 1.5, 2, 2.5, 3, 3.5]) note('hat', b + i, .07, null, i % 1 ? .12 : .06); for (const i of [0, 1.5, 3]) note('conga', b + i, .18, 55, .3); for (const i of [2.5, 3.5]) note('conga', b + i, .16, 62, .26); for (const i of [.5, 1, 2.5, 3]) for (const m of A.slice(1)) note('piano', b + i, .35, m + 12, .09); }
+      }
+      return { N, i: 0, d: new Float32Array(Math.round(mes * 4 * t * SR)), b: null };
+    })(); if (Z.b) return Z.b;
+    const fin = performance.now() + 1.6, D = Z.d, L = D.length, P2 = 6.28318; while (Z.i < Z.N.length && performance.now() < fin) {
+      const [type, t0, l, f, v] = Z.N[Z.i++], a = Math.round(t0 * SR), n_ = Math.round(Math.min(l * (type === 'accord' ? 1.4 : 1.2), 1) * SR); let br = 0, y = 0;
+      for (let i = 0; i < n_; i++) { const t = i / SR, e = Math.min(1, i / 60) * Math.min(1, (n_ - i) / 200), w = Math.random() * 2 - 1; if (type === 'kick') y = Math.sin(P2 * (46 * t + 8 * (1 - Math.exp(-t * 26)) / 2)) * Math.exp(-t * 9); else if (type === 'hat') { y = (w - br) * Math.exp(-t * 60); br = w; } else if (type === 'ride') { y = (w - br) * Math.exp(-t * 14); br = w; } else if (type === 'clap') { br += (w - br) * .5; y = (w - br) * Math.exp(-t * 24); } else if (type === 'basse') y = (Math.sin(P2 * f * t) + .35 * Math.sin(P2 * 2 * f * t)) * Math.exp(-t * 4); else if (type === 'contre') y = (Math.sin(P2 * f * t) + .5 * Math.sin(P2 * 2 * f * t) * Math.exp(-t * 7) + .2 * Math.sin(P2 * 3 * f * t) * Math.exp(-t * 14)) * Math.exp(-t * 3.4); else if (type === 'conga') y = Math.sin(P2 * f * t * (1 + .35 * Math.exp(-t * 40))) * Math.exp(-t * 19); else if (type === 'cuivre') { const p = P2 * f * t + .12 * Math.sin(P2 * 5.2 * t) * Math.min(1, t * 4); y = (Math.sin(p) + .5 * Math.sin(2 * p) + .3 * Math.sin(3 * p)) * Math.min(1, t * 26) * Math.exp(-t * 2.2); } else y = (Math.sin(P2 * f * t) + .4 * Math.sin(P2 * 2 * f * t) * Math.exp(-t * 6) + .15 * Math.sin(P2 * 4 * f * t) * Math.exp(-t * 16)) * Math.exp(-t * 5); D[(a + i) % L] += y * e * v; }
+    }
+    if (Z.i >= Z.N.length) { let m = 0; for (const x of D) m = Math.max(m, Math.abs(x)); for (let i = 0; i < L; i++) D[i] *= .8 / m; Z.b = ctx.createBuffer(1, L, SR); Z.b.copyToChannel(D, 0); Z.d = null; } return Z.b;
+  }
   let bord = 0;
   /** Passage d'un rapport : petit coup sec dans la transmission. */
   function claquer(force) {
@@ -6491,7 +6634,7 @@ const son = (() => {
     demarreur(v = 1) {
       if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), gl = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(88, t); o.frequency.linearRampToValueAtTime(112, t + .34); o.frequency.exponentialRampToValueAtTime(58, t + .75); l.type = 'square'; l.frequency.value = 13; gl.gain.setValueAtTime(.05 * v, t); gl.gain.setValueAtTime(0, t + .36); l.connect(gl); gl.connect(g.gain); f.type = 'lowpass'; f.frequency.setValueAtTime(1100, t); f.frequency.exponentialRampToValueAtTime(320, t + .75); g.gain.setValueAtTime(.09 * v, t); g.gain.setValueAtTime(.09 * v, t + .34); g.gain.linearRampToValueAtTime(.2 * v, t + .42); g.gain.exponentialRampToValueAtTime(.001, t + .8); o.connect(f); f.connect(g); g.connect(maitre); o.start(t); l.start(t); o.stop(t + .82); l.stop(t + .82);
     },
-    taire() { this.passages([]); const A = n?.amb; if (ctx && A) for (const k of ['trafic', 'mer', 'pluie', 'foule']) vers(A[k].gain, 0, .1); this.radio(-1); },
+    taire() { this.passages([]); this.musiques([]); const A = n?.amb; if (ctx && A) for (const k of ['trafic', 'mer', 'pluie', 'foule']) vers(A[k].gain, 0, .1); this.radio(-1); },
     /** Un passant parle : syllabes chantonnées à travers deux résonances, sans mots. genre 1 = voix aiguë. */
     voix(genre, v, pan = 0, humeur = 0) {
       if (!ctx || v < .02 || (n.parle ?? 0) > ctx.currentTime + .1) return 0; const t0 = ctx.currentTime + .02, R = Math.random, w = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner?.() ?? ctx.createGain(), F1 = ctx.createBiquadFilter(), F2 = ctx.createBiquadFilter(), base = (genre ? 205 : 116) * (.88 + R() * .3), m = 3 + Math.floor(R() * 6); w.type = 'sawtooth'; F1.type = F2.type = 'bandpass'; F1.Q.value = 5; F2.Q.value = 8; if (p.pan) p.pan.value = pan; g.gain.value = 0; w.connect(F1); w.connect(F2); F1.connect(g); const g2 = ctx.createGain(); g2.gain.value = .55; F2.connect(g2); g2.connect(g); g.connect(p); p.connect(maitre);
@@ -6510,10 +6653,22 @@ const son = (() => {
         else { if (p % 8 === 0) kick(t, .45); if (p === 4 || p === 12) bat(t, 'bandpass', 3200, .16, .16); if ([0, 4, 6, 8, 12, 14].includes(p)) bat(t, 'highpass', 6000, .08, .12); if (p % 4 === 0) note('triangle', [A[0], A[2], A[1], A[0] - 1][p / 4] - 12, t, d * 3.6, .32, 500); if (p === 2 || p === 10) for (const m of A) note('sine', m + 12, t, d * 6, .06); if (R() < (phrase % 8 > 3 ? .42 : .16)) note('triangle', A[Math.floor(R() * A.length)] + 24 - (R() < .4 ? 12 : 0), t, d * (1 + R() * 3), .10, 2200); }
         E.t += d; E.pas++; }
     },
+    /** Musique qui sort des bars et des clubs : deux au plus, étouffée par les murs, plus claire tout près. L = [{ genre, d, pan }].
+        Chaque genre est une boucle composée une seule fois, par petites tranches pour ne jamais retenir l'image. */
+    musiques(L) {
+      if (!ctx || !n) return; const V_ = n.mus ??= [0, 1].map(() => { const f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner?.() ?? ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 300; f.Q.value = .6; g.gain.value = 0; f.connect(g); g.connect(p); p.connect(maitre); return { f, g, p, s: null, genre: '' }; });
+      V_.forEach((q, i) => { const e = L[i], b = e && composer(e.genre); if (!e || !b) { if (q.s) { vers(q.g.gain, 0, .25); if ((q.vide = (q.vide ?? 0) + 1) > 12) { q.s.stop(); q.s.disconnect(); q.s = null; q.genre = ''; } } return; } q.vide = 0;
+        if (q.genre !== e.genre) { if (q.s) { q.s.stop(); q.s.disconnect(); } const s = q.s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(q.f); s.start(0, Math.random() * b.duration); q.genre = e.genre; q.g.gain.value = 0; }
+        const k = 1 / (1 + (e.d / 9) ** 2); vers(q.g.gain, .55 * k * (e.vol ?? 1), .2); vers(q.f.frequency, (e.genre === 'club' ? 170 : 420) + 3200 * k ** 1.6, .2); if (q.p.pan) vers(q.p.pan, e.pan, .15); });
+    },
     /** Petits sons de la rue. */
     rue(nom, v, pan = 0) {
       if (!ctx || v < .02) return; const t0 = ctx.currentTime, p = ctx.createStereoPanner?.() ?? ctx.createGain(); if (p.pan) p.pan.value = pan; p.connect(maitre); const ton = (type, f, l, a, d = 0) => { const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + d; o.type = type; o.frequency.setValueAtTime(f[0], t); f.slice(1).forEach((h, i) => o.frequency.exponentialRampToValueAtTime(h, t + l * (i + 1) / (f.length - 1))); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(a * v, t + Math.min(.02, l * .2)); g.gain.setValueAtTime(a * v * .8, t + l * .6); g.gain.exponentialRampToValueAtTime(.0006, t + l); o.connect(g); g.connect(p); o.start(t); o.stop(t + l + .02); }, br = (type, f0, l, a, d = 0) => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = t0 + d; s.buffer = n.buf; f.type = type; f.frequency.value = f0; f.Q.value = 1.2; g.gain.setValueAtTime(a * v, t); g.gain.exponentialRampToValueAtTime(.0006, t + l); s.connect(f); f.connect(g); g.connect(p); s.start(t, Math.random()); s.stop(t + l + .02); };
-      if (nom === 'mouette') for (let k = 0, m = 2 + Math.random() * 3; k < m; k++) ton('sawtooth', [1050, 1750, 1250], .24, .045, k * .3); else if (nom === 'chien') for (let k = 0; k < 2; k++) { ton('sawtooth', [420, 620, 260], .12, .16, k * .26); br('bandpass', 900, .1, .3, k * .26); } else if (nom === 'klaxon') { ton('square', [392, 392], .35, .04); ton('square', [494, 494], .35, .04); } else if (nom === 'guitare') { const G = [[52, 59, 64, 67], [48, 55, 60, 64], [55, 59, 62, 67], [50, 57, 62, 66]][Math.floor(t0 / 2) % 4]; G.forEach((m, i) => ton('triangle', [440 * 2 ** ((m - 69) / 12), 440 * 2 ** ((m - 69) / 12)], .85, .09, i * .045)); }
+      if (nom === 'mouette') for (let k = 0, m = 2 + Math.random() * 3; k < m; k++) ton('sawtooth', [1050, 1750, 1250], .24, .045, k * .3); else if (nom === 'chien') for (let k = 0; k < 2; k++) { ton('sawtooth', [420, 620, 260], .12, .16, k * .26); br('bandpass', 900, .1, .3, k * .26); } else if (nom === 'verres') { const h = 2100 + Math.random() * 900; ton('sine', [h, h * .995], .35, .05); ton('sine', [h * 1.52, h * 1.5], .22, .035, .012); if (Math.random() < .5) ton('sine', [h * 1.1, h * 1.09], .3, .04, .13); } else if (nom === 'couverts') for (let k = 0, m = 2 + Math.random() * 3; k < m; k++) br('bandpass', 3200 + Math.random() * 1800, .05, .22, k * (.09 + Math.random() * .08));
+      else if (nom === 'rire') { const h = 190 + Math.random() * 190, m = 4 + Math.random() * 4; for (let k = 0; k < m; k++) { const q = h * (1.25 - .05 * k); ton('triangle', [q * 1.12, q * .86], .1, .11 * (1 - k * .08), k * .145); br('bandpass', 1300, .07, .10, k * .145); } }
+      else if (nom === 'marteau') for (let k = 0, m = 3 + Math.random() * 4; k < m; k++) { br('bandpass', 2300, .06, .42, k * .34); ton('square', [880, 690], .05, .045, k * .34); } else if (nom === 'perceuse') { ton('sawtooth', [70, 118, 122, 64], .95, .06); br('bandpass', 1500, .95, .10); } else if (nom === 'friture') { br('highpass', 3600, .9, .10); br('highpass', 5200, .5, .12, .3); }
+      else if (nom === 'sonnetteVelo') for (const d of [0, .13]) { ton('sine', [2640, 2630], .4, .05, d); ton('sine', [3520, 3510], .3, .03, d); } else if (nom === 'sirene') { const h = Math.random() < .5; for (let k = 0; k < 5; k++) ton('triangle', h ? [435, 435] : [580, 580], .52, .012 + .004 * k, k * 1.1); for (let k = 0; k < 5; k++) ton('triangle', h ? [580, 580] : [435, 435], .52, .012 + .004 * k, k * 1.1 + .55); }
+      else if (nom === 'klaxon') { ton('square', [392, 392], .35, .04); ton('square', [494, 494], .35, .04); } else if (nom === 'guitare') { const G = [[52, 59, 64, 67], [48, 55, 60, 64], [55, 59, 62, 67], [50, 57, 62, 66]][Math.floor(t0 / 2) % 4]; G.forEach((m, i) => ton('triangle', [440 * 2 ** ((m - 69) / 12), 440 * 2 ** ((m - 69) / 12)], .85, .09, i * .045)); }
     },
     /** Bip de la radio ou du radar. */
     bip(h = 900, l = .12) { if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = h; g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + l); o.connect(g); g.connect(maitre); o.start(t); o.stop(t + l); },
@@ -6779,8 +6934,8 @@ const foule = !LIBRE ? null : (() => {
     const femme = al() < .5, age = al() < .2 ? entre(.6, 1) : entre(0, .35), gris = age > .6; let haut = choix(femme ? ['tshirt', 'pull', 'manteau', 'veste', 'debardeur', 'tshirt'] : ['tshirt', 'pull', 'pull', 'veste', 'manteau', 'tshirt']), bas = femme && al() < .4 ? 'jupe' : al() < .14 ? 'short' : 'pantalon', tete = choix(femme ? ['long', 'long', 'chignon', 'queue', 'queue', 'boucles', 'court', 'bonnet'] : ['court', 'court', 'court', 'casquette', 'bonnet', 'boucles', null]), cH = choix(al() < .4 ? CLAIRS : HAUTS), cB = choix(BAS), cS = choix([...CLAIRS, ...HAUTS]), cu = choix(CUIRS), mH = haut === 'veste' ? 4 : haut === 'manteau' ? 0 : choix([0, 0, 0, 1, 2, 3, 6]), mB = 0, sac = al() < .16, lun = al() < .2, barbe = femme ? 0 : choix([0, 0, .25, .5, 1]);
     const plage = role === 'bronze' || role === 'transat' || role === 'volley' || role === 'baigneur'; if (plage) { haut = femme ? 'debardeur' : 'torse'; bas = 'short'; cH = cB = choix(VIFS); mB = al() < .4 ? 5 : 0; mH = mB; cS = '#f4efe4'; tete = choix(femme ? ['long', 'chignon', 'queue', 'paille'] : ['court', 'court', 'paille', 'casquette']); lun = al() < .55; sac = false; }
     else if (role === 'jogging') { haut = femme ? 'debardeur' : 'tshirt'; bas = al() < .6 ? 'short' : 'pantalon'; cH = choix(VIFS); cB = '#16181c'; mH = 3; mB = 7; cS = '#f0f0ee'; cu = choix(VIFS); tete = femme ? 'queue' : choix(['court', 'casquette']); sac = false; }
-    else if (role === 'docker') { haut = 'veste'; mH = 1; cH = '#f07a1a'; cS = '#e9e6a0'; bas = 'pantalon'; cB = '#27303c'; tete = 'casque'; cu = '#e3b21e'; sac = lun = false; }
-    else if (role === 'vendeur' || role === 'serveur') { haut = 'tshirt'; mH = 0; cH = role === 'serveur' ? '#15171b' : '#f1eee6'; bas = 'pantalon'; cB = '#1b1d22'; tete = role === 'serveur' ? (femme ? 'chignon' : 'court') : 'casquette'; cu = '#b62d28'; sac = lun = false; }
+    else if (role === 'docker' || role === 'ouvrier') { haut = 'veste'; mH = role === 'ouvrier' ? 0 : 1; cH = '#f07a1a'; cS = '#e9e6a0'; bas = 'pantalon'; cB = '#27303c'; tete = 'casque'; cu = '#e3b21e'; sac = lun = false; }
+    else if (role === 'vendeur' || role === 'serveur' || role === 'livreur') { haut = 'tshirt'; mH = 0; cH = role === 'serveur' ? '#15171b' : '#f1eee6'; bas = 'pantalon'; cB = '#1b1d22'; tete = role === 'serveur' ? (femme ? 'chignon' : 'court') : 'casquette'; cu = '#b62d28'; sac = lun = false; }
     else if (role === 'jardin') { haut = 'tshirt'; cH = '#5d7a4a'; bas = 'pantalon'; cB = '#5a4c39'; tete = 'paille'; cu = '#d8bf86'; sac = false; mH = 0; } else if (role === 'musicien') { haut = choix(['veste', 'tshirt']); mH = haut === 'veste' ? 4 : 2; tete = choix(['bonnet', 'boucles', 'long']); lun = al() < .6; sac = false; }
     if (tete === 'paille') cu = '#d8bf86';
     return { femme, taille: femme ? entre(.90, .97) : entre(.96, 1.05), carrure: femme ? entre(.84, .90) : entre(.94, 1.12), pieces: { haut, bas, tete, sac, lunettes: lun }, age, barbe, mH, mB, cSec: coul(cS), cVer: coul(choix(['#050607', '#050607', '#2a1a10', '#101a26'])), cSac: coul(choix(HAUTS)),
@@ -7131,6 +7286,8 @@ const libre = !LIBRE ? null : (() => {
     coins(ax, az, as, aC, al_, aw, bx, bz, bs, bC, bl, bw); coins(bx, bz, bs, bC, bl, bw, ax, az, as, aC, al_, aw); if (!n) { cx = ax - X * aw; cz = az - Z * aw; n = 1; }
     return { nx: X, nz: Z, p, cx: cx / n, cz: cz / n };
   }
+  /** Objet léger du trottoir : la voiture passe sans être freinée, avec un petit choc. */
+  function renverserObjet(o, a) { if (horloge - (o.t ?? -9) < 1.5) return; o.t = horloge; if (Math.hypot(a.vx, a.vz) < 2) return; son.choc(1.6); for (let k = 0; k < 3; k++) pouf(o.x + entre(-.4, .4), .5, o.z + entre(-.4, .4), entre(-1, 1), entre(-1, 1), '#8d8478', 1.1, .7); }
   /** Collisions de la voiture du héros (appelée à chaque pas de physique). */
   function collisionsAuto(a, S) {
     const dl = S.demiLong || DEMI_LONG, dw = S.demiLarg || DEMI_LARG;
@@ -7141,7 +7298,7 @@ const libre = !LIBRE ? null : (() => {
       if (e) { if (e.etat === 'route' && vn > -1.6) return; if (e.etat === 'route') { e.vx = Math.sin(e.cap) * e.v; e.vz = Math.cos(e.cap) * e.v; e.etat = 'choc'; e.choc = 1.6; danger(e.x, e.z, 16, 'accident'); } else if (e.etat === 'gare') e.etat = 'libre'; e.vx -= ix / m; e.vz -= iz / m; const cx = q.cx - e.x, cz = q.cz - e.z; e.vr -= borne((cz * ix - cx * iz) / m / 1.9, -2.5, 2.5); }
     };
     for (const w of mursPres(a.x, a.z, 3.2)) { const q = contact(a.x, a.z, a.lacet, dl, dw, ...rectangle(w)); if (q) reagir(q); }
-    for (const o of CITE.poteaux(a.x, a.z, 3.2)) { const s = Math.sin(a.lacet), c = Math.cos(a.lacet), dx = o.x - a.x, dz = o.z - a.z, f = dx * s + dz * c, g = dx * c - dz * s, u = f - borne(f, -dl, dl), v = g - borne(g, -dw, dw), d = Math.hypot(u, v); if (d >= o.r) continue; let nu, nv, p; if (d > 1e-4) { nu = -u / d; nv = -v / d; p = o.r - d; } else if (dl - Math.abs(f) < dw - Math.abs(g)) { nu = -Math.sign(f); nv = 0; p = dl - Math.abs(f) + o.r; } else { nu = 0; nv = -Math.sign(g); p = dw - Math.abs(g) + o.r; } reagir({ nx: nu * s + nv * c, nz: nu * c - nv * s, p, cx: o.x, cz: o.z, fin: 1 }); }
+    for (const o of CITE.poteaux(a.x, a.z, 3.2)) { const s = Math.sin(a.lacet), c = Math.cos(a.lacet), dx = o.x - a.x, dz = o.z - a.z, f = dx * s + dz * c, g = dx * c - dz * s, u = f - borne(f, -dl, dl), v = g - borne(g, -dw, dw), d = Math.hypot(u, v); if (d >= o.r) continue; if (o.leger) { renverserObjet(o, a); continue; } let nu, nv, p; if (d > 1e-4) { nu = -u / d; nv = -v / d; p = o.r - d; } else if (dl - Math.abs(f) < dw - Math.abs(g)) { nu = -Math.sign(f); nv = 0; p = dl - Math.abs(f) + o.r; } else { nu = 0; nv = -Math.sign(g); p = dw - Math.abs(g) + o.r; } reagir({ nx: nu * s + nv * c, nz: nu * c - nv * s, p, cx: o.x, cz: o.z, fin: 1 }); }
     for (const e of pres) { if (e === volant || Math.abs(e.x - a.x) + Math.abs(e.z - a.z) > 9) continue; const q = contact(a.x, a.z, a.lacet, dl, dw, e.x, e.z, e.cap, e.L / 2, e.W / 2); if (q) reagir(q, e); }
     retenirEau(a, .5, true); localiser(a.x, a.z, 0, a.sol); a.y = a.sol.y;
   }
@@ -8324,20 +8481,26 @@ const libre = !LIBRE ? null : (() => {
   /* =====================================================================
      UNE VILLE HABITÉE : terrasses, plage, port, musiciens, joggeurs, amis, chiens et oiseaux
      ===================================================================== */
-  const POSTES = QR.places.map((p) => ({ ...p, qui: null, libreA: 0 })), NB_POSTES = BEAU ? 54 : FAIBLE ? 14 : 34;
+  const POSTES = QR.places.map((p) => ({ ...p, qui: null, libreA: 0 })), NB_POSTES = BEAU ? 66 : FAIBLE ? 18 : 46;
   const FACONS = {                                          // pour chaque rôle : pose, objet tenu
     vendeur: () => ['sert'], client: () => [choix(['ecoute', 'texte', 'parle'])], bronze: () => ['bronze'], transat: () => ['transat'], volley: () => ['volley'], docker: () => [choix(['parle', 'ecoute', 'fouille', 'porte'])], jardin: () => [choix(['fouille', 'balai'])], vue: () => ['photo', 'telephone'],
     assis: () => al() < .4 ? ['texte2', 'telephone'] : [choix(['assis', 'cafe'])], cafe: () => ['cafe', 'gobelet'], serveur: () => ['sert'], musicien: () => ['guitare', 'guitare'], public: () => al() < .4 ? ['photo', 'telephone'] : [choix(['ecoute', 'danse', 'ecoute'])], danse: () => ['danse'], balai: () => ['balai', 'balai'],
+    bavard: () => ['ecoute', al() < .3 ? 'gobelet' : null], attente: () => al() < .35 ? ['texte', 'telephone'] : [choix(['ecoute', 'debout', 'debout'])], assise: () => al() < .5 ? ['texte2', 'telephone'] : ['assis'], videur: () => ['ecoute'], fete: () => [choix(['danse', 'parle']), al() < .5 ? 'gobelet' : null], ouvrier: () => [choix(['fouille', 'porte', 'parle'])], livreur: () => [choix(['porte', 'fouille'])],
   };
   foule.ROLES.texte2 = (B, t) => { foule.ROLES.assis(B, t); B[9] = -.55; B[12] = -1.45; B[18] = -.55; B[21] = -1.45; B[6] = .5; return 8; };
-  const dehors = (r) => (r === 'bronze' || r === 'transat' || r === 'volley' ? CYCLE.nuit < .45 && CYCLE.U.uPl.value < .15 : r === 'vendeur' || r === 'docker' ? true : CYCLE.U.uPl.value < .3 && (CYCLE.nuit < .9 || r !== 'jardin'));
+  let jourV = 0, heureV = 12;
+  const RYTHME_DE = { cafe: 'terrasse', serveur: 'terrasse', musicien: 'journee', public: 'journee', danse: 'journee', vendeur: 'commerce', client: 'commerce', balai: 'matin' };
+  /** Chacun a ses heures : P.h est son rang (0 : premier arrivé, dernier parti). Il change un peu chaque jour. */
+  const present = (P) => { const n = P.quand ??= RYTHME_DE[P.role] ?? '-'; if (n === '-') return true; P.h ??= Math.abs(Math.sin(Math.round(P.x) * 12.9898 + Math.round(P.z) * 78.233) * 43758.5453) % 1; return (P.h + jourV * .23) % 1 < affluence(n, CYCLE.heure); };
+  const dehors = (r, P) => (r === 'bronze' || r === 'transat' || r === 'volley' ? CYCLE.nuit < .45 && CYCLE.U.uPl.value < .15 : r === 'vendeur' || r === 'docker' || r === 'videur' ? true : CYCLE.U.uPl.value < .3 && (CYCLE.nuit < .9 || r !== 'jardin')) && (!P || present(P));
   function occuper(P) {
-    const p = nouveau(P.x, P.z), f = FACONS[P.role](); p.app = foule.apparence(P.role); Object.assign(p, { etat: 'poste', poste: P, mode: f[0], objet: f[0] === 'porte' ? 'caisse' : f[1] ?? null, cap: P.cap, sur: P.y ?? 0, ...(P.role === 'transat' || P.role === 'bronze' ? { x: P.x + Math.sin(P.cap) * .85, z: P.z + Math.cos(P.cap) * .85 } : {}), v: 0, t: 1e9, il: CITE.ilotDe(P.x, P.z), sens: 1, k: 0 }); p.y = p.solY = CITE.sol(p.x, p.z) + p.sur; P.qui = p; passants.push(p); return p;
+    const p = nouveau(P.x, P.z), f = FACONS[P.role](); p.app = foule.apparence(P.role); if (P.role === 'videur') Object.assign(p.app, { cHaut: foule.coul('#101114'), cBas: foule.coul('#101114'), carrure: 1.14, taille: 1.05, mH: 0 }); Object.assign(p, { etat: 'poste', poste: P, mode: f[0], objet: f[0] === 'porte' ? 'caisse' : f[1] ?? null, cap: P.cap, sur: P.y ?? 0, ...(P.role === 'transat' || P.role === 'bronze' ? { x: P.x + Math.sin(P.cap) * .85, z: P.z + Math.cos(P.cap) * .85 } : {}), v: 0, t: 1e9, il: CITE.ilotDe(P.x, P.z), sens: 1, k: 0 }); p.y = p.solY = CITE.sol(p.x, p.z) + p.sur; P.qui = p; passants.push(p); return p;
   }
   function majPostes(tout) {
+    if (CYCLE.heure < 6 && heureV > 18) jourV++; heureV = CYCLE.heure;
     const c = centre(); let n = 0; for (const P of POSTES) { if (P.qui && (P.qui.poste !== P || !passants.includes(P.qui))) { P.qui = null; P.libreA = horloge + 25; } if (P.qui) n++; }
     if (!tout && n > NB_POSTES * .7) for (let i = passants.length - 1, k = 0; i >= 0 && k < 6; i--) { const p = passants[i]; if (p.etat === 'poste' && !p.fixe && dist(p, c) > 78 && invisible(p.x, p.z)) { p.poste.qui = null; passants.splice(i, 1); n--; k++; } }   // ceux que l'on laisse derrière soi cèdent la place
-    if (n >= NB_POSTES) return; const L = POSTES.filter((P) => !P.qui && P.libreA < horloge && Math.abs(P.x - c.x) + Math.abs(P.z - c.z) < 98 && dehors(P.role) && (P.chance ?? 1) > al()).map((P) => [dist(P, c) - (P.role === 'vendeur' || P.role === 'musicien' ? 45 : 0), P]).sort((a, b) => a[0] - b[0]);
+    if (n >= NB_POSTES) return; const L = POSTES.filter((P) => !P.qui && P.libreA <= horloge && Math.abs(P.x - c.x) + Math.abs(P.z - c.z) < 98 && dehors(P.role, P) && (P.chance ?? 1) > al()).map((P) => [dist(P, c) - (P.role === 'vendeur' || P.role === 'musicien' ? 45 : 0), P]).sort((a, b) => a[0] - b[0]);
     let q = 0; for (const [, P] of L) { const d = dist(P, c); if (n >= NB_POSTES || q > (tout ? 99 : 5)) break; if (!tout && d < 48 && !invisible(P.x, P.z)) continue; occuper(P); n++; q++; }
   }
   /** Une balade avec un but : allers et retours sur une promenade. */
@@ -8356,7 +8519,7 @@ const libre = !LIBRE ? null : (() => {
   function vivreMonde(p, dt) {
     if (p.etat === 'scene' || p.etat === 'scenep') return jouer(p, dt);
     if (p.etat === 'echange') return echanger(p, dt);
-    if (p.etat === 'poste') { p.v = 0; if (!dehors(p.poste.role)) { p.poste = null; p.objet = null; p.mode = 'debout'; p.sur = 0; p.etat = 'marche'; p.d = entre(1.7, 2.9); p.k = Math.floor(al() * 4); return true; } p.cap += ecartAngle(p.poste.cap, p.cap) * amorti(3, dt); if (!volant && p.poste.role !== 'bronze' && dist(p, H) < 3.2 && H.v < .5 && p.mode === 'photo') p.cap += ecartAngle(Math.atan2(H.x - p.x, H.z - p.z), p.cap) * amorti(3, dt); return true; }
+    if (p.etat === 'poste') { p.v = 0; if (p.poste.role === 'bavard') p.mode = Math.sin(horloge * .45 + p.poste.rang * 2.1 + p.poste.x) > .25 ? 'parle' : 'ecoute'; if (!dehors(p.poste.role, p.poste)) { p.poste = null; p.objet = null; p.mode = 'debout'; p.sur = 0; p.etat = 'marche'; p.d = entre(1.7, 2.9); p.k = Math.floor(al() * 4); return true; } p.cap += ecartAngle(p.poste.cap, p.cap) * amorti(3, dt); if (!volant && p.poste.role !== 'bronze' && dist(p, H) < 3.2 && H.v < .5 && p.mode === 'photo') p.cap += ecartAngle(Math.atan2(H.x - p.x, H.z - p.z), p.cap) * amorti(3, dt); return true; }
     if (p.sur && p.etat !== 'poste') { p.sur = 0; p.objet = null; }
     if (p.etat === 'balade') { const B = p.bal, j = B.jet, v = j ? p.x : p.z, [a, b] = j ? B.x : B.z; if (v > b - 2) p.sensB = -1; else if (v < a + 2) p.sensB = 1; const C = j ? { x: p.x + p.sensB * 6, z: p.lat + Math.sin(horloge * .3 + p.souffle) } : { x: p.lat + Math.sin(horloge * .2 + p.souffle) * 1.2, z: p.z + p.sensB * 6 }; versPoint(p, C, p.allureM, dt); degager(p, .28, false); return true; }
     if (p.etat === 'suit') { const m = p.maitre, ok = m && passants.includes(m) && ['marche', 'attend', 'traverse', 'balade', 'flane'].includes(m.etat); if (!ok) { p.etat = 'marche'; if (m?.etat === 'fuit') fuir(p, m.cx, m.cz); return true; } const c = Math.cos(m.cap), s = Math.sin(m.cap), X = m.x + c * .74 * p.cote - s * .12, Z = m.z - s * .74 * p.cote - c * .12, k = amorti(5, dt), x0 = p.x, z0 = p.z; p.x += (X - p.x) * k; p.z += (Z - p.z) * k; p.v = melange(p.v, Math.min(6, Math.hypot(p.x - x0, p.z - z0) / Math.max(dt, .001)), amorti(8, dt)); p.cap += ecartAngle(m.cap, p.cap) * amorti(6, dt); p.il = m.il; p.k = m.k; p.sens = m.sens; return true; }
@@ -8438,12 +8601,21 @@ const libre = !LIBRE ? null : (() => {
     const c = centre(), P = CYCLE.U.uPl.value, oreille = c; if (!piece) son.radio(volant && sac.radio >= 0 && !etatH.fin && !son.tendu ? sac.radio : -1);
     if ((tAmb += dt) > .1) { tAmb = 0; let t = 0, f = 0; for (const e of mobiles) { const d = dist(e, c); if (d < 70) t += (1 - d / 70) * Math.min(1, e.v / 6); } for (const p of passants) { const d = dist(p, oreille); if (d < 22) f += 1 - d / 22; } son.ville({ trafic: Math.min(1, .25 + t * .16) * (c.x > QR.EST + 8 ? .5 : 1), mer: borne((c.x - 300) / 70, 0, 1), pluie: P * (1 - .85 * TUN.fond), foule: Math.min(1, f * .055) * (volant ? .3 : 1), ferme: !!ici || !!volant }); }
     const pan = (p) => { const a = Math.atan2(p.x - oreille.x, p.z - oreille.z) - (volant ? auto.lacet : vue.lacet); return borne(-Math.sin(a), -1, 1) * .7; };
-    if ((tPas3 += dt) > .06) { tPas3 = 0; PAS3.length = 0; if (!ici && !piece) { for (const e of mobiles) { if (e === volant || e.v < 1.5) continue; const d = dist(e, c); if (d > 42) continue; let i = 0; while (i < PAS3.length && PAS3[i].d < d) i++; if (i < 3) { const vx = Math.sin(e.cap) * e.v - (volant ? auto.vx : 0), vz = Math.cos(e.cap) * e.v - (volant ? auto.vz : 0); PAS3.splice(i, 0, { d: d * (volant ? 1.35 : 1), pan: pan(e), v: e.v, dv: (vx * (c.x - e.x) + vz * (c.z - e.z)) / (d || 1), t: TIMBRES[e.type], grave: e.type === 'livraison' || e.type === 'fourgon' || e.type === 'pickup' }); PAS3.length = Math.min(3, PAS3.length); } } } son.passages(PAS3); }
+    sonnerRue(dt, pan); if ((tPas3 += dt) > .06) { tPas3 = 0; PAS3.length = 0; if (!ici && !piece) { for (const e of mobiles) { if (e === volant || e.v < 1.5) continue; const d = dist(e, c); if (d > 42) continue; let i = 0; while (i < PAS3.length && PAS3[i].d < d) i++; if (i < 3) { const vx = Math.sin(e.cap) * e.v - (volant ? auto.vx : 0), vz = Math.cos(e.cap) * e.v - (volant ? auto.vz : 0); PAS3.splice(i, 0, { d: d * (volant ? 1.35 : 1), pan: pan(e), v: e.v, dv: (vx * (c.x - e.x) + vz * (c.z - e.z)) / (d || 1), t: TIMBRES[e.type], grave: e.type === 'livraison' || e.type === 'fourgon' || e.type === 'pickup' }); PAS3.length = Math.min(3, PAS3.length); } } } son.passages(PAS3); }
     if (!ici && !piece && (tNat -= dt) < 0) { const nuit = CYCLE.nuit > .6, vert = c.z > 660 || c.x < -100 || CITE.ilotDe(c.x, c.z)?.type === 'parc'; tNat = nuit ? entre(.5, 1.4) : entre(.9, 3.6); if (P < .3 && (vert || al() < .25)) son.nature(nuit ? 'grillon' : 'oiseau', (vert ? 1 : .45) * entre(.5, 1) * (volant ? .25 : 1), entre(-.8, .8)); }
     if ((tVoix -= dt) < 0) { tVoix = entre(.5, 1.8); let m = 13, q = null; for (const p of passants) { if (p.agent || p.chute > 0 || p.etat === 'mort' || !(p.mode === 'parle' || p.mode === 'telephone' || p.mode === 'sert' || p.etat === 'fuit' || p.etat === 'suit')) continue; const d = dist(p, oreille) * entre(.7, 1.3); if (d < m) { m = d; q = p; } } if (q) q.voixT = son.voix(q.app.femme ? 1 : 0, .62 * (1 - m / 14) * (volant ? .4 : 1), pan(q), q.etat === 'fuit' ? 1 : 0) || 0; }
     for (const p of passants) if (p.voixT > 0) p.voixT -= dt;
     if ((tSon -= dt) < 0) { tSon = 1; if (!ici) for (const p of passants) if (p.mode === 'guitare') { const d = dist(p, c); if (d < 30) son.rue('guitare', (1 - d / 30) * .9, pan(p)); break; } }
     if (!ici && (tRue -= dt) < 0) { tRue = entre(3, 9); const h = al(); if (c.x > 240 && CYCLE.nuit < .7 && h < .65) son.rue('mouette', entre(.4, 1), entre(-.8, .8)); else if (h < .8) { const L = passants.filter((p) => p.chien && dist(p, c) < 30); if (L.length) son.rue('chien', 1 - dist(L[0], c) / 32, pan(L[0])); } else son.rue('klaxon', entre(.25, .7), entre(-.8, .8)); }
+  }
+  /* ---------- Les bruits des lieux : musique des bars, verres et rires des terrasses, travaux, friture ---------- */
+  let tMus = 0, tVie = 2; const MUS = [];
+  function sonnerRue(dt, pan) {
+    const c = centre(), dehors_ = !piece && c.z < 700; if ((tMus += dt) > .12) { tMus = 0; MUS.length = 0; if (dehors_ && !ici && !(volant && sac.radio >= 0) && !son.tendu) for (const S of SONS_RUE) { if (S.genre === 'travaux' || S.genre === 'friture') continue; const d = dist(S, c); if (d > 48) continue; const a = affluence(S.quand, CYCLE.heure); if (a < .25) continue; let i = 0; while (i < MUS.length && MUS[i].d < d) i++; if (i < 2) { MUS.splice(i, 0, { genre: S.genre, d, pan: pan(S), vol: Math.min(1, a) * (volant ? .7 : 1) }); MUS.length = Math.min(2, MUS.length); } } if (MUS.length > 1 && MUS[0].genre === MUS[1].genre) MUS.length = 1; son.musiques(MUS); }
+    if (ici || !dehors_ || (tVie -= dt) > 0) return; tVie = entre(.7, 2.4) * (volant ? 1.8 : 1); const k = volant ? .4 : 1, h = al();
+    for (const S of SONS_RUE) if (S.genre === 'travaux' || S.genre === 'friture') { const d = dist(S, c); if (d < 34 && affluence(S.quand, CYCLE.heure) > .5 && al() < .6) { son.rue(S.genre === 'friture' ? 'friture' : al() < .6 ? 'marteau' : 'perceuse', (1 - d / 36) * k * .9, pan(S)); return; } }
+    let q = null, m = 22; for (const p of passants) { const r = p.poste?.role; if (r !== 'cafe' && r !== 'bavard' && r !== 'fete') continue; const d = dist(p, c) * entre(.6, 1.4); if (d < m) { m = d; q = p; } } if (q) { const v = (1 - m / 24) * k; son.rue(q.poste.role === 'cafe' ? h < .4 ? 'verres' : h < .8 ? 'couverts' : 'rire' : h < .55 ? 'rire' : 'verres', v * .8, pan(q)); return; }
+    if (h < .035) son.rue('sirene', entre(.5, 1) * k, entre(-.9, .9)); else if (h < .08 && CYCLE.nuit < .5) son.rue('sonnetteVelo', entre(.2, .6) * k, entre(-.8, .8));
   }
   CYCLE.annonce = (p) => { if (!ici) annoncer(p ? 'La pluie arrive' : 'Le ciel se dégage'); };
   const majHeure = () => { const h = CYCLE.heure; ecrire(uiH, `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h * 6 % 6) * 10).padStart(2, '0')}`); uiR.hidden = !volant; };
@@ -9019,7 +9191,7 @@ const libre = !LIBRE ? null : (() => {
   /* ---------- Où faire apparaître les voitures ---------- */
   const ECH = []; for (const B of BRINS) for (let s = 5; s < B.lg - 5; s += 14) { surBrin(B, s, latVoie(B.R, 0)); ECH.push({ B, s, x: PT.x, z: PT.z, w: rapide(B.R) ? .17 : B.R.tr > 0 ? .032 : .05 }); }
   const echPres = (c, a, b, L = ECH) => L.filter((q) => { const d = (q.x - c.x) ** 2 + (q.z - c.z) ** 2; return d > a * a && d < b * b; }), LOIN = 290;
-  const partPays = (c) => lisse(530, 700, c.z), budget = (c) => { const p = partPays(c); if (p <= 0) return NB_VOITURES; let t = 0; for (const q of ECH) if ((q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 285 ** 2) t += q.w; return Math.round(melange(NB_VOITURES, Math.min(NB_VOITURES, t * NB_VOITURES / 18), p)); };
+  const partPays = (c) => lisse(530, 700, c.z), budget = (c) => { const p = partPays(c); if (p <= 0) return Math.round(NB_VOITURES * affluence('voitures', CYCLE.heure)); let t = 0; for (const q of ECH) if ((q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 285 ** 2) t += q.w; return Math.round(melange(NB_VOITURES, Math.min(NB_VOITURES, t * NB_VOITURES / 18), p)); };
   /** Un relief entre la caméra et ce point ? */
   function derriereRelief(x, z) { const P = camera.position; if (z < 680 || P.z < 680) return false; const y = PAYS.terrain(x, z) + 1.5; for (let t = .15; t < .93; t += .13) if (PAYS.terrain(melange(P.x, x, t), melange(P.z, z, t)) > melange(P.y, y, t) + .3) return true; return false; }
   function apparaitrePays(tout) {
@@ -9095,14 +9267,14 @@ const libre = !LIBRE ? null : (() => {
      Une voiture de scène est une voiture du trafic : immobile en état « scene », rendue au trafic à la fin.
      ===================================================================== */
   /* ---------- Réputation : chaque commerce et chaque quartier s'en souvient ---------- */
-  sac.rep ??= {}; sac.jour ??= 0;
+  sac.rep ??= {}; sac.nuits ??= 0; for (const n in sac.rep) if (!Number.isFinite(sac.rep[n].j)) sac.rep[n].j = sac.nuits; // `sac.jour` est pris par les défis du jour
   const EFFETS_R = { achat: 6, aide: 12, bagarre: -14, menace: -10, vol: -12, braquage: -55, coup: -4, blesse: -5, tir: -5, casse: -2, civil: -11, explosion: -14, volPolice: -4, agentCoup: -3, tirAgent: -5, agent: -8 };
   const cleLieu = (l) => (l && typeof l === 'object' ? zoneDe(l) : l === 'garagePied' ? 'garage' : l);
   /** Souvenirs bruts d'un lieu : s score (−100 à 100), a achats, b braquage récent (0 à 1), j dernier jour vu. Tout s'estompe avec les jours. */
-  function souvenir(l) { const n = cleLieu(l), R = sac.rep[n]; if (!R) return null; const d = sac.jour - R.j; if (d > 0) { R.s *= .62 ** d; R.b = Math.max(0, R.b - .6 * d); R.j = sac.jour; } return R; }
+  function souvenir(l) { const n = cleLieu(l), R = sac.rep[n]; if (!R) return null; const d = sac.nuits - R.j; if (d > 0) { R.s *= .62 ** d; R.b = Math.max(0, R.b - .6 * d); R.j = sac.nuits; } return R; }
   /** Ce qu'un commerce (clé de LIEUX) ou un quartier (nom, ou point { x, z }) pense de lui. niveau : banni, mefiant, neutre, connu, fidele. */
   function reputation(l) { const R = souvenir(l), s = R?.s ?? 0, b = R?.b ?? 0; return { score: Math.round(s), achats: R?.a ?? 0, braquage: b, niveau: b > .5 ? 'banni' : s < -14 ? 'mefiant' : s >= 24 ? 'fidele' : s >= 8 ? 'connu' : 'neutre' }; }
-  function noterLieu(l, quoi) { const n = cleLieu(l), e = EFFETS_R[quoi] ?? 0; if (!n || !e) return; const R = souvenir(n) ?? (sac.rep[n] = { s: 0, a: 0, b: 0, j: sac.jour }); R.s = borne(R.s + e, -100, 100); if (quoi === 'achat') R.a++; if (quoi === 'braquage') R.b = 1; sale = true; }
+  function noterLieu(l, quoi) { const n = cleLieu(l), e = EFFETS_R[quoi] ?? 0; if (!n || !e) return; const R = souvenir(n) ?? (sac.rep[n] = { s: 0, a: 0, b: 0, j: sac.nuits }); R.s = borne(R.s + e, -100, 100); if (quoi === 'achat') R.a++; if (quoi === 'braquage') R.b = 1; sale = true; }
   const COMMERCE = /^(superette|armurerie|mode|restaurant|cafe|epicerie|boulangerie|bijouterie|banque|pharmacie|pizzeria|bar|electro|fleuriste|tabac)/, refuse = (l) => COMMERCE.test(l) && reputation(l).niveau === 'banni';
   /** Client fidèle : 10 % de remise. Client dont on se méfie : 20 % plus cher. */
   const prixPour = (l, prix) => { if (!(prix > 0) || !COMMERCE.test(l)) return prix; const n = reputation(l).niveau; return n === 'fidele' ? Math.round(prix * .9) : n === 'mefiant' || n === 'banni' ? Math.round(prix * 1.2) : prix; };
@@ -9119,7 +9291,7 @@ const libre = !LIBRE ? null : (() => {
   const accueillir = (l, p) => { if (p && p.etat !== 'mort') dire(p, phraseVendeur(l), 3.4, refuse(l) ? 1 : 0); };
   let heureVue = CYCLE.heure;
   function majMemoire(dt) {
-    if (CYCLE.heure < heureVue - 5) { sac.jour++; sale = true; } heureVue = CYCLE.heure;
+    if (CYCLE.heure < heureVue - 5) { sac.nuits++; sale = true; } heureVue = CYCLE.heure;
      
   }
 
@@ -11314,11 +11486,14 @@ const libre = !LIBRE ? null : (() => {
   vivantes.push((dt) => { majVisee(dt); majImpacts(dt); majCaisses_(dt); });
 
   let tic = 0, lent = 9;
+  const cibleP = () => Math.round(NB_PASSANTS * affluence('passants', CYCLE.heure));
+  /** Il y a trop de monde pour l'heure : un passant lointain, que personne ne voit, est rentré chez lui. */
+  function alleger(c) { for (let i = passants.length - 1, k = 0; i >= 0 && k < 2; i--) { const p = passants[i]; if (!DISPO.includes(p.etat) && p.etat !== 'suit' || p.sc || p.agent || p.fixe || p.client || p.ami || p.allie || p.membre || p === mission?.client || dist(p, c) < 45 || !invisible(p.x, p.z)) continue; passants.splice(i, 1); k++; } }
   function gerer() {                                        // deux fois par seconde : qui est près, qui part, qui arrive
     const c = centre(); pres = gares.filter((e) => Math.abs(e.x - c.x) < 175 && Math.abs(e.z - c.z) < 175); pres.push(...mobiles);
     for (let i = mobiles.length - 1; i >= 0; i--) { const e = mobiles[i], d = dist(e, c); if (e.etat === 'pris' || e.course) continue; if (d > (c.z > 560 ? LOIN + 8 : 235) || (e.bloque > 14 && d > 45 && invisible(e.x, e.z)) || (e.etat === 'libre' && d > 120) || (e.etat === 'chasse' && !e.sirene && d > 60 && invisible(e.x, e.z))) mobiles.splice(i, 1); }
     for (let i = passants.length - 1; i >= 0; i--) { const p = passants[i], d = dist(p, c); if (p.fixe) continue; if (d > 150 || (p.etat === 'mort' && (d > 60 || horloge - (p.mortA ??= horloge) > 25) && invisible(p.x, p.z))) passants.splice(i, 1); }
-    if (mobiles.filter((e) => e.type !== 'police').length < budget(c)) al() < partPays(c) ? apparaitrePays(false) : apparaitre(false); majPostes(false); let n = 0; for (const p of passants) if (p.etat !== 'poste' && !p.agent && !p.fixe) n++; const pays = c.z > 700, nb = (pays ? foulePays(c) : NB_PASSANTS) * (CYCLE.nuit > .9 ? .8 : 1); for (let k = 0; k < 4 && n < nb; k++, n++) { if (pays) { peuplerPays(false); continue; } const h = al(); if (h < (c.x > 270 ? .72 : .3) && promeneur(false)) continue; if (h > .86) bavards(false); else peupler(false); }
+    if (mobiles.filter((e) => e.type !== 'police').length < budget(c)) al() < partPays(c) ? apparaitrePays(false) : apparaitre(false); majPostes(false); let n = 0; for (const p of passants) if (p.etat !== 'poste' && !p.agent && !p.fixe) n++; const pays = c.z > 700, nb = pays ? foulePays(c) * (CYCLE.nuit > .9 ? .8 : 1) : cibleP(); if (!pays && n > nb * 1.12) alleger(c); for (let k = 0; k < 4 && n < nb; k++, n++) { if (pays) { peuplerPays(false); continue; } const h = al(); if (h < (c.x > 270 ? .72 : .3) && promeneur(false)) continue; if (h > .86) bavards(false); else peupler(false); }
   }
   function maj(dt) {
     if (ouverte === 'jeu') { VIEV.jeu(dt); return; }
@@ -11342,7 +11517,7 @@ const libre = !LIBRE ? null : (() => {
   function installer() {                                    // remet la ville dans son état de départ
     if (volant) { volant.etat = 'libre'; volant = null; } mobiles.length = passants.length = 0; Object.assign(perso, DEPART, { etat: 'gare', phase: -1, v: 0, vx: 0, vz: 0, vr: 0, braq: 0, y: 0 }); for (const g of gares) if (g.etat === 'gare') g.phase = -1;
     Object.assign(H, DEPART_H, { v: 0, chute: 0, etat: null, geste: null, entree: null, visible: true, air: false, arme: false, vise: 0, pret: false }); H.y = H.solY = CITE.sol(H.x, H.z); Object.assign(vue, { lacet: H.cap + .15, tang: -.10, x: H.x, y: H.y, z: H.z, fondu: 1, repos: 9 }); casier = 0; remettreVie(); VIEV?.installer(); finirCa(''); freiner = false; if (sac.depart && LIEUX[sac.depart]) { const P = LIEUX[sac.depart]; Object.assign(H, { x: P.x + 1.6, z: P.z + 1.6 }); degager(H, .4, false); H.y = H.solY = CITE.sol(H.x, H.z); Object.assign(vue, { x: H.x, y: H.y, z: H.z }); const Q = placeRoute(H); if (Q) Object.assign(perso, { x: Q.x, z: Q.z, cap: Q.cap, y: CITE.sol(Q.x, Q.z) }); }
-    cam.dir2 = null; for (let k = 0; k < NB_VOITURES * 2; k++) if (mobiles.length < NB_VOITURES) apparaitre(true); for (const P of POSTES) { P.qui = null; P.libreA = 0; } majPostes(true); const deja = passants.length; for (let k = 0; k < NB_PASSANTS * 3; k++) if (passants.length - deja < NB_PASSANTS) { const h = al(); if (h < (H.x > 270 ? .7 : .2) && promeneur(true)) continue; if (h > .88) bavards(true); else peupler(true); } lent = 9; gerer(); majFeux(); majMode();
+    cam.dir2 = null; for (let k = 0; k < NB_VOITURES * 2; k++) if (mobiles.length < budget(H)) apparaitre(true); for (const P of POSTES) { P.qui = null; P.libreA = 0; } majPostes(true); const deja = passants.length; for (let k = 0; k < NB_PASSANTS * 3; k++) if (passants.length - deja < cibleP()) { const h = al(); if (h < (H.x > 270 ? .7 : .2) && promeneur(true)) continue; if (h > .88) bavards(true); else peupler(true); } lent = 9; gerer(); majFeux(); majMode();
   }
   return {
     bord, rueAuHasard, auBord, reputation, noter: noterLieu, phraseVendeur, prixPour, tarifer, refuse, delaiAlarme, accueillir, EV, RU, declencher, finirEv: clore, figurants, repl,
