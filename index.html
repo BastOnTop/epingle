@@ -8456,7 +8456,7 @@ const libre = !LIBRE ? null : (() => {
   /* =====================================================================
      UNE VILLE HABITÉE : terrasses, plage, port, musiciens, joggeurs, amis, chiens et oiseaux
      ===================================================================== */
-  const POSTES = QR.places.map((p) => ({ ...p, qui: null, libreA: 0 })), NB_POSTES = BEAU ? 66 : FAIBLE ? 18 : 46;
+  const POSTES = QR.places.map((p) => ({ ...p, qui: null, libreA: 0 })), NB_POSTES = BEAU ? 66 : FAIBLE ? 14 : 46;
   const FACONS = {                                          // pour chaque rôle : pose, objet tenu
     vendeur: () => ['sert'], client: () => [choix(['ecoute', 'texte', 'parle'])], bronze: () => ['bronze'], transat: () => ['transat'], volley: () => ['volley'], docker: () => [choix(['parle', 'ecoute', 'fouille', 'porte'])], jardin: () => [choix(['fouille', 'balai'])], vue: () => ['photo', 'telephone'],
     assis: () => al() < .4 ? ['texte2', 'telephone'] : [choix(['assis', 'cafe'])], cafe: () => ['cafe', 'gobelet'], serveur: () => ['sert'], musicien: () => ['guitare', 'guitare'], public: () => al() < .4 ? ['photo', 'telephone'] : [choix(['ecoute', 'danse', 'ecoute'])], danse: () => ['danse'], balai: () => ['balai', 'balai'],
