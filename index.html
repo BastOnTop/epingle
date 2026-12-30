@@ -4126,7 +4126,7 @@ function decorVille() {
     g.setAttribute('graine', new THREE.InstancedBufferAttribute(a, 4)); if (LIBRE) for (let k = 0; k < 3; k++) { const c = new Float32Array(liste.length * 4); liste.forEach((b, i) => { const C = b.courbe ?? (b.courbe = [-1, 0, 1].flatMap((u) => [u * b.L / 2, b.P / 2]).concat([-1, 0, 1].flatMap((u) => [u * b.L / 2, -b.P / 2]))); c.set(C.slice(k * 4, k * 4 + 4), i * 4); }); g.setAttribute('aC' + k, new THREE.InstancedBufferAttribute(c, 4)); }
     m.computeBoundingSphere(); if (LIBRE) m.boundingSphere.radius += 6; parent.add(m); return m;
   };
-  if (LIBRE) CITE.relever([...blocs, ...CITE.blocs2]);
+  if (LIBRE) { CITE.relever([...blocs, ...CITE.blocs2]); CITE.pleins = blocs; }
   { const T = new Map(); for (const b of blocs) { if (b.trou) { poserBlocs([b], scene, matFacade, gPercee(b.trou)); continue; } const k = Math.floor(b.x / 170) + ':' + Math.floor(b.z / 170); T.has(k) ? T.get(k).push(b) : T.set(k, [b]); } for (const t of T.values()) poserBlocs(t, scene, matFacade); }
 
   /* ---------- Enseignes : planche de néons, en drapeau ou à plat ---------- */
@@ -8004,7 +8004,7 @@ const foule = !LIBRE ? null : (() => {
   function afficher(liste, dt, ox, oz) {
     tour++; for (const n in LOTS) LOTS[n].proche.n = LOTS[n].loin.n = LOTS[n].fin.n = 0; let r = 0;
     for (const p of liste) {
-      if (!p.visible || r >= MAXI) continue; const d = Math.hypot(p.x - ox, p.z - oz); animer(p, dt, r); const q = d < (BEAU ? 24 : 13) ? 'proche' : d < (BEAU ? 44 : 30) ? 'loin' : 'fin', X = p.app.pieces;
+      if (!p.visible || r >= MAXI) continue; const d = Math.hypot(p.x - ox, p.z - oz); if (d > 46 && CITE.derriere?.(p.x, p.z, 1.6, p.y + 2.6)) continue; animer(p, dt, r); const q = d < (BEAU ? 24 : 13) ? 'proche' : d < (BEAU ? 44 : 30) ? 'loin' : 'fin', X = p.app.pieces;
       const mettre = (n) => { const l = LOTS[n][q]; l.a.array[l.n++] = r; }; mettre('tete'); mettre('mains'); mettre(X.haut); if (X.haut === 'tshirt' || X.haut === 'debardeur' || X.haut === 'torse') mettre('bras'); if (X.haut === 'debardeur') mettre('torse'); if (X.sac) mettre('sacdos'); if (X.lunettes && d < 45) mettre('lunettes'); if (X.haut !== 'manteau' || X.bas !== 'jupe') mettre(X.bas); if (X.bas === 'jupe' || X.bas === 'short') mettre('jambes'); mettre('chaussures'); if (X.tete) mettre(X.tete);
       const large = 1 + Math.max(p.chute, p.lit ?? 0) * .9; mD.makeScale(large, 1, large); mD.setPosition(p.x, p.solY + .012, p.z); disque.setMatrixAt(r, mD); r++;
     }
@@ -8449,7 +8449,7 @@ const libre = !LIBRE ? null : (() => {
   function dessinerVoitures(dt = 0) {
     cacherHabits(); debutEngins(); equipements.debut(); for (const t of GENRES) for (const q in LOTV[t]) LOTV[t][q].n = 0; halos.n = halos.nf = 0; let no = 0; const cx = camera.position.x, cz = camera.position.z;
     for (const e of pres) {
-      if (e.engin) { dessinerEngin(e, dt); continue; } const d = Math.hypot(e.x - cx, e.z - cz), joueur = e === volant; if (joueur) { V.set(visuel.x, visuel.y, visuel.z); Q.copy(repere.quaternion); if (!e.perso) { E3.set(visuel.tangage * .6, 0, visuel.roulis * .6); Q.multiply(qTmp.setFromEuler(E3)); } } else { const ecart = CITE.sol(e.x, e.z) - e.y, net = e.pn && e.z > 641; e.y += net ? ecart * .3 - (e.pn.nx * Math.sin(e.cap) + e.pn.nz * Math.cos(e.cap)) * (e.etat === 'route' ? e.v : e.vx * Math.sin(e.cap) + e.vz * Math.cos(e.cap)) * dt * .7 : ecart * (e.z > 641 ? .9 : .3); if (!e.perso && !dansLeCadre(e.x, e.y + 1, e.z, 6)) { e.pn = null; continue; } V.set(e.x, e.y, e.z); if (e.x < QR.OX || e.z > 641) { QR.pente(e.x, e.z, PN); const n = e.pn ??= { nx: PN.nx, nz: PN.nz }, k = e.v > .3 ? .22 : 1; n.nx += (PN.nx - n.nx) * k; n.nz += (PN.nz - n.nz) * k; PN.nx = n.nx; PN.nz = n.nz; const s = Math.sin(e.cap), c = Math.cos(e.cap); E3.set(Math.asin(PN.nx * s + PN.nz * c), e.cap, -Math.asin(PN.nx * c - PN.nz * s)); } else E3.set(0, e.cap, 0); Q.setFromEuler(E3); }
+      if (e.engin) { dessinerEngin(e, dt); continue; } const d = Math.hypot(e.x - cx, e.z - cz), joueur = e === volant; if (joueur) { V.set(visuel.x, visuel.y, visuel.z); Q.copy(repere.quaternion); if (!e.perso) { E3.set(visuel.tangage * .6, 0, visuel.roulis * .6); Q.multiply(qTmp.setFromEuler(E3)); } } else { const ecart = CITE.sol(e.x, e.z) - e.y, net = e.pn && e.z > 641; e.y += net ? ecart * .3 - (e.pn.nx * Math.sin(e.cap) + e.pn.nz * Math.cos(e.cap)) * (e.etat === 'route' ? e.v : e.vx * Math.sin(e.cap) + e.vz * Math.cos(e.cap)) * dt * .7 : ecart * (e.z > 641 ? .9 : .3); if (!e.perso && (!dansLeCadre(e.x, e.y + 1, e.z, 6) || d > 36 && CITE.derriere?.(e.x, e.z, e.L / 2 + (CYCLE.phares ? 20 : .6), e.y + 4.6))) { e.pn = null; continue; } V.set(e.x, e.y, e.z); if (e.x < QR.OX || e.z > 641) { QR.pente(e.x, e.z, PN); const n = e.pn ??= { nx: PN.nx, nz: PN.nz }, k = e.v > .3 ? .22 : 1; n.nx += (PN.nx - n.nx) * k; n.nz += (PN.nz - n.nz) * k; PN.nx = n.nx; PN.nz = n.nz; const s = Math.sin(e.cap), c = Math.cos(e.cap); E3.set(Math.asin(PN.nx * s + PN.nz * c), e.cap, -Math.asin(PN.nx * c - PN.nz * s)); } else E3.set(0, e.cap, 0); Q.setFromEuler(E3); }
       const allume = e.phase >= 0 && CYCLE.phares; U.set(1, 1, 1); M.compose(V, Q, U);
       if (habillerAuto(e, M)) { /* tracteur : son propre modèle */ } else if (e.deg && !e.perso && degats.afficher(e, M, d, (e.fx || 0) + (joueur ? (auto.freine || commandes.main ? 1 : 0) : e.frein), e.warning || e.etat === 'choc' || e.clig < 0 ? 1 : 0, e.warning || e.etat === 'choc' || e.clig > 0 ? 1 : 0, e.sirene ? 2 + e.phase % 1 : e.phase >= 0 ? e.phase % 1 : -1, joueur ? visuel.braquage : e.braq, (joueur ? visuel.angleRoue : e.roue) % 6.28318)) { /* modèle à elle */ } else if (!e.perso) { const l = LOTV[e.type][d < (BEAU ? 34 : 20) || joueur ? 'proche' : 'loin']; if (l.n >= MAX) continue; const i = l.n++; l.p.setMatrixAt(i, M); l.d.setMatrixAt(i, M); l.p.setColorAt(i, e.coul); const w = e.warning || e.etat === 'choc'; l.feux.setXYZW(i, (e.fx || 0) + (joueur ? (auto.freine || commandes.main ? 1 : 0) : e.frein), w || e.clig < 0 ? 1 : 0, w || e.clig > 0 ? 1 : 0, e.sirene ? 2 + e.phase % 1 : e.phase >= 0 ? e.phase % 1 : -1); l.tour.setXY(i, joueur ? visuel.braquage : e.braq, (joueur ? visuel.angleRoue : e.roue) % 6.28318); }
       else if (!joueur) { const m = modeles[prefs.voiture]; m.groupe.position.copy(V); m.groupe.quaternion.copy(Q); m.lueurs.visible = false; m.feu.emissiveIntensity = .15; }
@@ -12702,8 +12702,8 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
       premier = true;
     },
     rendre(dt, tout = false) {
-      if (!actif || !c) { rendu.setRenderTarget(null); rendu.render(scene, camera); return; }
-      rendu.setRenderTarget(c.scene); rendu.render(scene, camera);
+      rendu.setRenderTarget(actif && c ? c.scene : null); occlusion?.avant(); try { rendu.render(scene, camera); } finally { occlusion?.apres(); }
+      if (!actif || !c) return;
       if (tout || (!allege && !enPreparation)) reflets(tout);
       const P = camera.projectionMatrix.elements, prof = c.scene.depthTexture, src = c.scene.texture;
       uProj.value.set(P[0], P[5], P[10], P[14]); uDec.value.set(P[8], P[9]);
@@ -12777,6 +12777,109 @@ function prechauffer() {
     } finally { if (rendu === moi) enPreparation = false; }
   })();
 }
+/* ---------- Ce que les immeubles cachent (v24.4, Ville libre) ----------
+   Tour d'horizon depuis la caméra : pour chaque direction et chaque distance, jusqu'à quelle pente les immeubles bouchent la vue.
+   Un objet n'est sauté que s'il est entièrement derrière. Marge : les immeubles comptent MARGE mètres plus petits de tous les côtés,
+   donc le résultat reste juste tant que la caméra n'a pas bougé d'autant ; il est refait bien avant. Indépendant du regard : tourner la tête ne change rien. */
+const occlusion = !LIBRE ? null : (() => {
+  const NB = 1024, NR = 40, MARGE = 2, JEU = .4, TOUR = Math.PI * 2, RAY = Float32Array.from({ length: NR }, (_, i) => 3 * 1.175 ** i), H = new Float32Array(NB * NR), cosB = new Float32Array(NB + 1), sinB = new Float32Array(NB + 1);
+  for (let i = 0; i <= NB; i++) { cosB[i] = Math.cos(i / NB * TOUR); sinB[i] = Math.sin(i / NB * TOUR); }
+  const anneau = (d) => (d < RAY[0] ? -1 : Math.min(NR - 1, Math.floor(Math.log(d / RAY[0]) / Math.log(1.175) + 1e-4)));      // dernier anneau à d mètres ou moins
+  /* Immeubles pleins, du sol au toit : quatre coins, rentrés de la marge et de la flèche des façades courbes */
+  const murs = [], pans = []; for (const b of CITE.pleins ?? []) {
+    if (b.trou || (b.y ?? 0) > .5 || b.H < 6 || !b.courbe) continue; const c = Math.cos(b.ry), n = Math.sin(b.ry), P = []; for (let i = 0; i < 12; i += 2) P.push([b.x + c * b.courbe[i] + n * b.courbe[i + 1], b.z - n * b.courbe[i] + c * b.courbe[i + 1]]);
+    const fl = (a, m, z) => Math.hypot(P[m][0] - (P[a][0] + P[z][0]) / 2, P[m][1] - (P[a][1] + P[z][1]) / 2), creux = Math.max(fl(0, 1, 2), fl(3, 4, 5)); let Q = [P[0], P[2], P[5], P[3]], aire = 0; for (let i = 0; i < 4; i++) { const A = Q[i], B = Q[(i + 1) % 4]; aire += A[0] * B[1] - B[0] * A[1]; } if (aire < 0) Q.reverse();
+    const D = Q.map((A, i) => { const B = Q[(i + 1) % 4], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = -(B[1] - A[1]) / l, nz = (B[0] - A[0]) / l; return [nx, nz, nx * A[0] + nz * A[1]]; });      // demi-plans : dedans si nx·x + nz·z > d
+    const r = MARGE + creux, C = D.map((e, i) => { const f = D[(i + 3) % 4], det = f[0] * e[1] - f[1] * e[0], a = f[2] + r, z = e[2] + r; return [(a * e[1] - f[1] * z) / det, (f[0] * z - a * e[0]) / det]; });
+    for (let i = 0; i < 4; i++) pans.push({ m: murs.length, A: Q[i], B: Q[(i + 1) % 4], D: D[i], creux, h: b.H + (b.y ?? -.1) });
+    if (C.some((p) => !(D.every((e) => e[0] * p[0] + e[1] * p[1] >= e[2] + r - .01)))) continue;      // trop mince une fois la marge ôtée
+    murs.push({ D: D.flat(), C: C.flat(), r, creux, haut: b.H + (b.y ?? -.1) - MARGE });
+  }
+  // Deux immeubles mitoyens ne laissent rien voir entre eux : un joint bouche l'espace ouvert par la marge, à la hauteur du plus bas
+  for (let i = 0; i < pans.length; i++) for (let j = i + 1; j < pans.length; j++) {
+    const p = pans[i], q = pans[j]; if (Math.abs(p.A[0] - q.A[0]) + Math.abs(p.A[1] - q.A[1]) > 60 || p.D[0] * q.D[0] + p.D[1] * q.D[1] > -.98) continue; const l = Math.hypot(p.B[0] - p.A[0], p.B[1] - p.A[1]), tx = (p.B[0] - p.A[0]) / l, tz = (p.B[1] - p.A[1]) / l, [nx, nz, d] = p.D, e = (P) => Math.abs(nx * P[0] + nz * P[1] - d), t = (P) => (P[0] - p.A[0]) * tx + (P[1] - p.A[1]) * tz;
+    const a = Math.max(0, Math.min(t(q.A), t(q.B))), b = Math.min(l, Math.max(t(q.A), t(q.B))), cr = Math.max(p.creux, q.creux), u = a + MARGE + cr + .3, v = b - MARGE - cr - .3; if (v - u < 1 || e(q.A) > .45 || e(q.B) > .45) continue;
+    const E = MARGE + cr + .4, C = [[u, -E], [v, -E], [v, E], [u, E]].map(([s, n]) => [p.A[0] + tx * s + nx * n, p.A[1] + tz * s + nz * n]);
+    murs.push({ D: C.map((A, i) => { const B = C[(i + 1) % 4], l = Math.hypot(B[0] - A[0], B[1] - A[1]), x = -(B[1] - A[1]) / l, z = (B[0] - A[0]) / l; return [x, z, x * A[0] + z * A[1]]; }).flat(), C: C.flat(), r: 0, creux: 0, haut: Math.min(p.h, q.h) - MARGE });
+  }
+  function horizon(X, Y, Z) {
+    H.fill(-1e9); const an = [0, 0, 0, 0];
+    for (const { D, C, r, creux, haut } of murs) {
+      let dans = true; for (let i = 0; i < 12; i += 3) if (D[i] * X + D[i + 1] * Z <= D[i + 2] - creux - .5) { dans = false; break; } if (dans) continue;      // caméra dans ses murs : il ne cache rien
+      const h = haut - Y; let lo = 0, hi = 0, loin = 0; for (let i = 0; i < 4; i++) { const dx = C[i * 2] - X, dz = C[i * 2 + 1] - Z; an[i] = Math.atan2(dz, dx); loin = Math.max(loin, dx * dx + dz * dz); if (i) { let d = an[i] - an[0]; if (d > Math.PI) d -= TOUR; else if (d < -Math.PI) d += TOUR; if (d < lo) lo = d; if (d > hi) hi = d; } }
+      if (hi - lo > 3.1) continue; const i0 = Math.ceil((an[0] + lo) / TOUR * NB), i1 = Math.floor((an[0] + hi) / TOUR * NB); if (i1 <= i0) continue; loin = Math.sqrt(loin);
+      let e0 = -1, s0 = 0; for (let i = i0; i <= i1; i++) {      // rayon par rayon : entrée et sortie du bâtiment
+        const k = (i + NB * 2) % NB, c = cosB[k], s = sinB[k]; let ent = 0, sor = 1e9; for (let n = 0; n < 12; n += 3) { const v = D[n] * c + D[n + 1] * s, w = D[n + 2] + r - D[n] * X - D[n + 1] * Z; if (v > 1e-9) { if (w / v > ent) ent = w / v; } else if (v < -1e-9) { if (w / v < sor) sor = w / v; } else if (w > 0) sor = -1; }
+        if (sor < ent) { e0 = -1; continue; }
+        if (e0 >= 0) { const d = h > 0 ? Math.max(e0, ent) : loin, p = h > 0 ? h / d : h / Math.min(s0, sor), q = anneau(d) + 1; if (q < NR) { const j = q * NB + (k + NB - 1) % NB; if (H[j] < p) H[j] = p; } }
+        e0 = ent; s0 = sor;
+      }
+    }
+    for (let j = NB; j < NB * NR; j++) if (H[j] < H[j - NB]) H[j] = H[j - NB];
+  }
+  /** Un pavé (x0, z0, x1, z1, haut) est-il entièrement derrière les immeubles ? */
+  function cache(B, i, X, Y, Z) {
+    const x0 = B[i] - X, z0 = B[i + 1] - Z, x1 = B[i + 2] - X, z1 = B[i + 3] - Z, px = Math.max(x0, -x1, 0), pz = Math.max(z0, -z1, 0), d = Math.hypot(px, pz), q = anneau(d); if (q < 0) return false;
+    const h = B[i + 4] - Y, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, m = Math.hypot(mx, mz), f = Math.hypot(x1 - x0, z1 - z0) / 2, p = h > 0 ? h / d : h / (m + f), a0 = Math.atan2(mz, mx); let lo = 0, hi = 0;
+    if (f < m * .4) { const u = f / m; hi = u * (1 + .2 * u * u); lo = -hi; }      // vu de loin : un cercle suffit (majore l'arc sinus)
+    else { const c = mx / m, s = mz / m; for (let k = 0; k < 4; k++) { const x = k & 1 ? x1 : x0, z = k & 2 ? z1 : z0, a = Math.atan2(z * c - x * s, x * c + z * s); if (a < lo) lo = a; if (a > hi) hi = a; } }
+    const j1 = Math.floor((a0 + hi) / TOUR * NB); for (let j = Math.floor((a0 + lo) / TOUR * NB); j <= j1; j++) if (H[q * NB + (j + NB * 2) % NB] < p) return false;
+    return true;
+  }
+  /* Chaque objet fixe est découpé en pavés d'une vingtaine de mètres : un lot étalé sur dix rues n'est caché que si tous ses pavés le sont */
+  const objets = [], connus = new WeakSet(), file = [], b3 = new THREE.Box3(), m4 = new THREE.Matrix4(); let tour = 0;
+  const signe = (o) => { const e = o.matrix.elements; return e[12] + e[13] * 3 + e[14] * 7 + e[0] * 11 + e[2] * 13 + (o.isInstancedMesh ? o.instanceMatrix.version * 17 : 0); };
+  function decouper(o) {
+    const g = o.geometry, P = g?.attributes.position; if (!P || o.matrixAutoUpdate || !o.frustumCulled || o.children.length || g.isInstancedBufferGeometry || P.usage !== THREE.StaticDrawUsage) return;
+    const T = new Map(), marge = g.attributes.aC0 ? 7 : 1, mettre = (x0, z0, x1, z1, h) => { const x = (x0 + x1) / 2, z = (z0 + z1) / 2, c = z > 720 || x < -360 || x > 380 ? 70 : 24, k = (Math.floor(x / c) * 4096 + Math.floor(z / c)) * 2 + (c > 24), b = T.get(k); if (!b) T.set(k, [x0, z0, x1, z1, h]); else { if (x0 < b[0]) b[0] = x0; if (z0 < b[1]) b[1] = z0; if (x1 > b[2]) b[2] = x1; if (z1 > b[3]) b[3] = z1; if (h > b[4]) b[4] = h; } };
+    if (o.isInstancedMesh) { if (o.instanceMatrix.usage !== THREE.StaticDrawUsage) return; if (!g.boundingBox) g.computeBoundingBox(); for (let i = 0; i < o.instanceMatrix.count; i++) { o.getMatrixAt(i, m4); m4.premultiply(o.matrix); b3.copy(g.boundingBox).applyMatrix4(m4); mettre(b3.min.x, b3.min.z, b3.max.x, b3.max.z, b3.max.y); } }
+    else { const I = g.index, n = I ? I.count : P.count, e = o.matrix.elements; for (let t = 0; t < n; t += 3) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, h = -1e9; for (let k = 0; k < 3; k++) { const i = I ? I.getX(t + k) : t + k, x = P.getX(i), y = P.getY(i), z = P.getZ(i), X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z; if (Y > h) h = Y; } mettre(x0, z0, x1, z1, h); } }
+    if (!T.size) return; const B = new Float32Array(T.size * 5); let i = 0; for (const [x0, z0, x1, z1, h] of T.values()) { B.set([x0 - marge, z0 - marge, x1 + marge, z1 + marge, h + 1], i); i += 5; }
+    objets.push({ o, B, V: Uint16Array.from({ length: T.size }, (_, k) => k), W: new Uint16Array(T.size), n: T.size, m: 0, s: signe(o) });
+  }
+  /* Le tour d'horizon est fait d'un coup, l'examen des objets s'étale sur quelques images ; l'ancien résultat sert tant que la caméra reste dans sa marge */
+  const pos = new THREE.Vector3(1e9, 0, 0), neuf = new THREE.Vector3(1e9, 0, 0), vieux = new THREE.Vector3(), m5 = new THREE.Matrix4(), sautes = [], un = new Float32Array(5); let actif = true, panne = false, rang = -1, dehors = false;
+  function examiner(quota) {
+    const { x, y, z } = neuf; while (rang < objets.length && quota > 0) {
+      const q = objets[rang], B = q.B; if (signe(q.o) !== q.s) { objets[rang] = objets[objets.length - 1]; objets.pop(); continue; }      // il a bougé : ce n'est pas un objet fixe, on le laisse tranquille
+      if (!q.o.visible || !q.o.layers.mask) { q.m = -1; quota -= 4; rang++; continue; }      // déjà masqué par le jeu : s'il revient, il est dessiné jusqu'au prochain examen
+      q.m = 0; for (let i = 0; i < B.length; i += 5) if (!cache(B, i, x, y, z)) q.W[q.m++] = i / 5; quota -= B.length / 5; rang++;      // les pavés à découvert, quel que soit le regard
+    }
+    if (rang < objets.length) return; rang = -1; pos.copy(neuf); for (const q of objets) { const V = q.V; q.V = q.W; q.W = V; q.n = q.m; }
+  }
+  const lancer = (p) => { neuf.copy(p); horizon(p.x, p.y, p.z); rang = 0; };
+  /** Un objet mobile (rayon r, sommet à la hauteur h) est-il caché ? Dans le doute, non. */
+  const derriere = (x, z, r, h) => { if (!actif || panne || !dehors || neuf.distanceTo(camera.position) > MARGE) return false; un[0] = x - r; un[1] = z - r; un[2] = x + r; un[3] = z + r; un[4] = h; return cache(un, 0, neuf.x, neuf.y, neuf.z); }; CITE.derriere = derriere;
+  /** Reste-t-il un pavé à découvert dans le champ de la caméra ? */
+  const cone = new THREE.Frustum(), plans = new Float32Array(16);
+  function utile(q) {
+    const { B, V, n } = q; if (n < 0) return true; for (let k = 0; k < n; k++) { const i = V[k] * 5; let ok = true; for (let p = 0; p < 16; p += 4) { const a = plans[p], b = plans[p + 1], c = plans[p + 2]; if (a * (a > 0 ? B[i + 2] : B[i]) + b * (b > 0 ? B[i + 4] : -200) + c * (c > 0 ? B[i + 3] : B[i + 1]) + plans[p + 3] < 0) { ok = false; break; } } if (ok) { if (k) { V[k] = V[0]; V[0] = i / 5; } return true; } }
+    return false;
+  }
+  /** Les objets sautés reprennent leur place : avant les ombres (un immeuble caché peut en porter une bien visible), et après l'image. */
+  const rendreTout = () => { for (const q of sautes) q.o.layers.mask = q.masque; sautes.length = 0; for (const g of voitures) g.visible = true; voitures.length = 0; }, voitures = [];
+  const majOmbres = soleil.shadow.updateMatrices; soleil.shadow.updateMatrices = function (l) { rendreTout(); return majOmbres.call(this, l); };
+  return {
+    murs, objets, horizon, get actif() { return actif; }, set actif(v) { actif = v; }, get sautes() { return sautes.length; }, oublier() { pos.x = 1e9; rang = -1; }, get panne() { return panne; }, get attente() { return file.length; },
+    avant() {
+      if (!actif || panne || enPreparation) return;
+      try {
+        // Découpage des objets par petites tranches, pendant le jeu : rien de plus à attendre au chargement
+        if (tour++ % 90 === 0) for (const o of scene.children) if (o.isMesh && !connus.has(o)) { connus.add(o); file.push(o); }
+        if (file.length) { const t = performance.now(); while (file.length && performance.now() - t < 1.5) decouper(file.pop()); }
+        const c = camera.position; dehors = !(libre.dedans || libre.sousTunnel || c.x > 1400 || c.y < -2); if (!dehors) return;
+        const pas = Math.min(2, c.distanceTo(vieux)), reste = MARGE - JEU - pas; vieux.copy(c);
+        if (rang >= 0 && c.distanceTo(neuf) > reste) rang = -1;      // la caméra a filé : on repart d'ici
+        if (rang < 0 && c.distanceTo(pos) > MARGE * .35) lancer(c);
+        if (rang >= 0) examiner(c.distanceTo(pos) > reste ? 1e9 : 3500);      // toujours fini avant que la marge soit mangée
+        camera.updateMatrixWorld(); cone.setFromProjectionMatrix(m4.multiplyMatrices(camera.projectionMatrix, m5.copy(camera.matrixWorld).invert())); for (let k = 0; k < 4; k++) { const p = cone.planes[k]; plans.set([p.normal.x, p.normal.y, p.normal.z, p.constant], k * 4); }
+        for (const q of objets) if (q.o.visible && q.o.layers.mask && !utile(q)) { q.masque = q.o.layers.mask; q.o.layers.mask = 0; sautes.push(q); }
+        for (const m of modeles) { const g = m.groupe; if (g.visible && derriere(g.position.x, g.position.z, 3.2, g.position.y + 2.2)) { g.visible = false; voitures.push(g); } }
+      } catch (e) { panne = true; rendreTout(); console.error(e); }      // au moindre souci, tout est dessiné comme avant
+    },
+    apres: rendreTout,
+  };
+})();
 // Le décor ne bouge jamais : inutile de recalculer ses matrices à chaque image
 for (const o of scene.children) if (o.isMesh && o !== ciel && !o.userData.mobile) { o.updateMatrix(); o.matrixAutoUpdate = false; }
 
@@ -14199,7 +14302,7 @@ requestAnimationFrame(image);
 
 if (LIBRE) guide.etape = 3;
 // Outil de mise au point : ouvrir la page avec #debug pour inspecter l'état depuis la console
-if (location.hash.includes('debug')) window.jeu = { confort, TYPES, robe, PARC, PLI, degats, modeles, epreuve, carriere, terminer, quitter, afficher, jouerCarte, sens, secours, porterSecours, guide, pad, bougerCamera, doigts, joy, cam, image, post, passer, pousseeManuelle, RAPPORTS, cadence, son, visuel, decor, auto, commandes, route, prefs, scene, camera, pasPhysique, placer, simuler, majCamera, majHud, choisirVoiture, lancerPartie, S_ARRIVEE, minimap, trafic, libre, foule, CITE, CYCLE, QR, PAYS, get rendu() { return rendu; }, get etat() { return etat; } };
+if (location.hash.includes('debug')) window.jeu = { occlusion, confort, TYPES, robe, PARC, PLI, degats, modeles, epreuve, carriere, terminer, quitter, afficher, jouerCarte, sens, secours, porterSecours, guide, pad, bougerCamera, doigts, joy, cam, image, post, passer, pousseeManuelle, RAPPORTS, cadence, son, visuel, decor, auto, commandes, route, prefs, scene, camera, pasPhysique, placer, simuler, majCamera, majHud, choisirVoiture, lancerPartie, S_ARRIVEE, minimap, trafic, libre, foule, CITE, CYCLE, QR, PAYS, get rendu() { return rendu; }, get etat() { return etat; } };
 </script>
 </body>
 </html>
