@@ -17,7 +17,7 @@
   var boite = C ? Promise.race([C.open(garde).catch(function () { return null; }), new Promise(function (ok) { setTimeout(ok, 1500, null); })]) : Promise.resolve(null);
   if (C) C.keys().then(function (K) { K.forEach(function (k) { if (/^epingle-photos-/.test(k) && k !== garde) C.delete(k); }); }).catch(function () { /* stockage bloqué */ });
   function chercher(u) {
-    return boite.then(function (b) { return b ? b.match(u).catch(function () { return null; }).then(function (q) { return q ? q.blob() : null; }) : null; }).then(function (deja) {
+    return boite.then(function (b) { return b ? Promise.race([b.match(u).then(function (q) { return q ? q.blob() : null; }).catch(function () { return null; }), new Promise(function (ok) { setTimeout(ok, 4000, null); })]) : null; }).then(function (deja) {
       if (deja && deja.size) return deja;
       return fetch(u).then(function (q) { if (!q.ok) throw new Error(u); var c = q.clone(); boite.then(function (b) { return b && b.put(u, c); }).catch(function () { /* plus de place : tant pis */ }); return q.blob(); });
     });
@@ -32,7 +32,10 @@
     L.forEach(function (u) { window.epingleFichier(u).catch(function () { /* redemandé par le jeu */ }); });
   };
   var p = {}, h = location.hash; try { p = JSON.parse(localStorage.getItem('epingle') || '{}'); if (p.qualite === 'elevee' && localStorage.getItem('epingle-essai')) p.qualite = 'moyenne'; } catch (e) { /* stockage indisponible */ }
-  window.epingleAvance(h.indexOf('libre') > 0 ? 3 : h.indexOf('ville') > 0 ? 2 : h.indexOf('autoroute') > 0 ? 1 : h.indexOf('col') > 0 ? 0 : p.carte || 0, p.qualite || (matchMedia('(pointer: coarse)').matches ? 'elevee' : 'moyenne'), p.heure);
+  // Changement de carte : la page vient d'être rechargée pour rendre la mémoire, l'étape suivante attendait ici (voir relancer)
+  var e = null; try { e = JSON.parse(sessionStorage.getItem('epingle-relance')); sessionStorage.removeItem('epingle-relance'); } catch (x) { /* stockage indisponible */ }
+  if (e && e.carte >= 0) window.epingleRelance = e; else e = null;
+  window.epingleAvance(e ? e.carte : h.indexOf('libre') > 0 ? 3 : h.indexOf('ville') > 0 ? 2 : h.indexOf('autoroute') > 0 ? 1 : h.indexOf('col') > 0 ? 0 : p.carte || 0, p.qualite || 'moyenne', p.heure);
 })();
 </script>
 <meta name="description" content="Épingle, un jeu de conduite 3D jouable au téléphone et au clavier.">
@@ -512,6 +515,7 @@
   #c-nom { font-size: clamp(34px, 5.4vw, 64px); line-height: 1; font-weight: 800; text-transform: uppercase; } #c-astuce { font-size: 15px; line-height: 1.4; text-align: right; color: var(--blanc); text-wrap: balance; }
   #c-piste { grid-column: 1 / -1; height: 5px; margin-top: 8px; overflow: hidden; background: rgba(247, 246, 241, .22); transform: skewX(-30deg); } #c-fait { display: block; height: 100%; background: var(--jaune); transform: scaleX(0); transform-origin: 0 50%; transition: transform .8s cubic-bezier(.2, .7, .3, 1); }
   #chargement #message, #chargement #message[hidden] { position: static; display: block !important; grid-column: 1 / -1; padding: 0; text-align: left; background: none; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--doux); font-variant-numeric: tabular-nums; }
+  #c-secours { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; } #c-secours[hidden] { display: none; } #c-secours p { flex: 1 0 100%; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; } #c-secours .bouton { width: auto; min-height: 44px; } #c-secours .bouton::after { content: none; }
   #chargement.erreur #c-piste, #chargement.erreur #c-astuce { display: none; } #chargement.erreur #message { font-size: 18px; color: var(--blanc); max-width: 46ch; }
 
   /* ---------- Transitions : courtes, coupées si le système le demande ---------- */
@@ -957,7 +961,8 @@
 
 <div id="chargement" class="ouvert">
   <div id="c-image"></div><div id="c-logo"><svg class="logo" viewBox="0 -32 469 114" role="img" aria-label="Épingle"><g transform="translate(12) skewX(-9)" fill="none" stroke="#f7f6f1" stroke-width="16" stroke-linejoin="miter"><g transform="translate(0)"><path d="M54 8H8V72H54M8 40H46"/><path stroke="#f7c600" d="M24 -8L42 -26" stroke-width="13"/></g><g transform="translate(67)"><path d="M8 80V8H38a19 19 0 0 1 0 38H8"/></g><g transform="translate(145)"><path d="M8 0V80"/></g><g transform="translate(174)"><path d="M8 80V8H14L50 72H56V0"/></g><g transform="translate(251)"><path stroke="#f7c600" d="M72 9H42a31 31 0 0 0 0 62H63V44H44" stroke-width="18"/><path stroke="#0b1016" stroke-width="2.6" stroke-dasharray="11 8" d="M69 9H42a31 31 0 0 0 0 62H55"/></g><g transform="translate(336)"><path d="M8 0V72H50"/></g><g transform="translate(399)"><path d="M54 8H8V72H54M8 40H46"/></g></g></svg></div>
-  <div id="c-bas"><b id="c-nom"></b><p id="c-astuce"></p><div id="c-piste"><span id="c-fait"></span></div><div id="message" role="status">Chargement de la route…</div></div>
+  <div id="c-bas"><b id="c-nom"></b><p id="c-astuce"></p><div id="c-piste"><span id="c-fait"></span></div><div id="message" role="status">Chargement de la route…</div>
+  <div id="c-secours" hidden><p role="alert"></p><button class="bouton principal" type="button">Réessayer</button><button class="bouton" type="button">Ouvrir le Col</button></div></div>
 </div>
 <script>
 /* Écran de chargement. Il suit le texte de #message et vit en dehors du jeu : il survit donc au changement de carte. */
@@ -982,8 +987,24 @@
     window.epingleFichier('textures/vue-' + CARTES[n][0] + '.webp').then(function (b) { var u = URL.createObjectURL(b), i = new Image(); i.src = u; return i.decode().then(function () { images[n] = u; poser(u); }); }).catch(function () { /* fond uni conservé */ });
   }
   function barre(p) { avance = Math.max(avance, p); fait.style.transform = 'scaleX(' + avance.toFixed(3) + ')'; }
+  /* Chargement en panne : une erreur ne laisse plus l'écran figé. La page repart seule une fois, puis propose de réessayer. */
+  var secours = document.getElementById('c-secours'), boutons = secours.querySelectorAll('button'), trace = '', immobile = 0, erreur = false;
+  function essais(n) { try { if (n === undefined) return +sessionStorage.getItem('epingle-echec') || 0; if (n) sessionStorage.setItem('epingle-echec', n); else sessionStorage.removeItem('epingle-echec'); return n; } catch (e) { return 1; } }
+  function proposer(t) { secours.firstChild.textContent = t; secours.hidden = false; boutons[1].hidden = carte() === 0; }
+  function echec() { if (!essais()) { essais(1); if (essais()) { location.reload(); return; } } proposer('Le chargement n\'a pas abouti. Ta partie est gardée.'); }
+  boutons[0].onclick = function () { location.reload(); };
+  boutons[1].onclick = function () { try { var p = JSON.parse(localStorage.getItem('epingle') || '{}'); p.carte = 0; localStorage.setItem('epingle', JSON.stringify(p)); } catch (e) { /* stockage indisponible */ } try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* sans importance */ } location.reload(); };
+  function noterErreur() { if (!m.hidden) { erreur = true; immobile = 0; } }
+  addEventListener('error', noterErreur); addEventListener('unhandledrejection', noterErreur);
+  // On compte les secondes sans aucun progrès, page visible : un long calcul ou un passage en arrière-plan ne compte pas
+  setInterval(function () {
+    if (m.hidden || document.hidden) { immobile = 0; return; } var t = m.textContent + c.dataset.avance; if (t !== trace) { trace = t; immobile = 0; erreur = false; secours.hidden = true; return; }
+    immobile++; if (!secours.hidden) return;
+    if (/recharge/i.test(m.textContent)) proposer(''); else if (erreur && immobile >= 4 && !/Préparation/.test(m.textContent)) echec(); else if (immobile >= 45) proposer('Le chargement est plus long que prévu.');
+  }, 1000);
+  if (window.epingleRelance) { c.dataset.carte = window.epingleRelance.carte; m.textContent = window.epingleRelance.texte || m.textContent; }
   function suivre() {
-    var t = m.textContent;
+    var t = m.textContent; if (m.hidden) { secours.hidden = true; erreur = false; if (ouvert) essais(0); }
     if (m.hidden) { if (!ouvert) return; ouvert = false; barre(1); var moi = ++tour; requestAnimationFrame(function () { requestAnimationFrame(function () { if (moi === tour) c.classList.remove('ouvert'); }); }); return; }   // deux images du jeu sont prêtes derrière
     if (!ouvert) {
       ouvert = true; tour++; var n = carte(), L = (n === 3 ? LIBRE : n ? ROUTE.concat(TRAFIC, TRAFIC) : ROUTE); nom.textContent = CARTES[n][1]; astuce.textContent = L[Math.floor(Math.random() * L.length)]; poserImage(n);
@@ -1232,10 +1253,13 @@
    0. CHARGEMENT DE THREE.JS (CDN principal, puis CDN de secours)
    ===================================================================== */
 const $ = (sel) => document.querySelector(sel);
-/* Changer de carte relance ce script dans la même page, sans la recharger (certains cadres mobiles l'interdisent).
+/* Changer de carte recharge la page : c'est le seul moyen de rendre toute la mémoire de l'ancienne carte. Dans un cadre ou
+   sans réseau, ce script est relancé dans la même page (voir relancer).
    Les écouteurs globaux passent par « fini », ce qui permet de tous les retirer d'un coup. */
 const relance = window.epingleRelance || null; window.epingleRelance = null;
 const fini = new AbortController();
+/** Toutes les images dessinées par le jeu : relancer les vide, car Safari compte leur mémoire tant qu'elles existent. */
+const toiles_ = [], nouvelleToile = () => { const c = document.createElement('canvas'); toiles_.push(new WeakRef(c)); return c; };
 const pageVierge = relance?.page ?? [$('#menus'), $('#hud')].map((e) => e.outerHTML);
 const addEventListener = (type, fn, o = {}) => window.addEventListener(type, fn, { ...o, signal: fini.signal });
 /** Appareil principalement tactile : téléphone ou tablette. */
@@ -1308,6 +1332,7 @@ if (VILLE && !LIBRE) Object.assign(AMB, { haut: '#6a6ea2', bas: '#7a5a44', ambia
 /* ---------- Ville libre : le temps passe et la météo change ----------
    uNuit 0 = plein jour, 1 = nuit ; uEau : chaussée mouillée ; uPl : pluie qui tombe ; uCre : lumière rasante du matin et du soir.
    Ces valeurs sont partagées par toutes les matières. L'ombre des immeubles tient dans une carte de hauteurs vue du ciel. */
+let rendu = null;                                          // créé tout à la fin (partie 8), mais CYCLE le consulte dès qu'une partie enregistrée remet l'heure de la ville
 const CYCLE = (() => {
   const U = { uNuit: { value: 1 }, uEau: { value: 1 }, uPl: { value: 0 }, uCouv: { value: 0 }, uCre: { value: 0 }, uCourbe: { value: 1 }, uPhoto: { value: 0 }, uHaloV: { value: new THREE.Vector4(...AMB.halo) }, uOmbV: { value: null }, uOmbR: { value: new THREE.Vector4(-620, -90, 1 / 1100, 1 / 830) } };
   const { UniformsUtils, ShaderChunk } = THREE, base = window.epingleBase ??= { clone: UniformsUtils.clone, debut: ShaderChunk.lights_fragment_begin, pars: ShaderChunk.lights_pars_begin };
@@ -1431,7 +1456,7 @@ const CIEL_LIBRE = `uniform vec3 uBas, uSoleil; uniform sampler2D uBruit; unifor
 /** Ville libre : neuf photos (brique, brique rouge, crépi, pierre, béton, carrelage, planches, tôle, enrobé) rangées dans une texture à couches. */
 const photosVille = async () => {
   const url = URL.createObjectURL(await epingleFichier(`textures/${BEAU ? 'ville' : 'ville-legere'}.webp`)), i = new Image(); i.src = url; await i.decode(); URL.revokeObjectURL(url);
-  const N = i.naturalWidth / 3, c = document.createElement('canvas'), D = new Uint8Array(N * N * 4 * 9); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true });
+  const N = i.naturalWidth / 3, c = nouvelleToile(), D = new Uint8Array(N * N * 4 * 9); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true });
   for (let k = 0; k < 9; k++) { x.setTransform(1, 0, 0, -1, 0, N); x.drawImage(i, (k % 3) * N, Math.floor(k / 3) * N, N, N, 0, 0, N, N); D.set(x.getImageData(0, 0, N, N).data, N * N * 4 * k); } c.width = c.height = 0;
   const t = new THREE.DataArrayTexture(D, N, N, 9); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = BEAU ? 8 : 2; t.needsUpdate = true; return t;
 };
@@ -1446,7 +1471,7 @@ const PHOTO = BEAU ? await (async () => {
   /** Lit une image et rend ses pixels (passe par un blob : la page est isolée de ses propres fichiers). */
   const photo = async (nom) => {
     const url = URL.createObjectURL(await epingleFichier(`textures/${nom}.webp`)), i = new Image(); i.src = url; await i.decode(); URL.revokeObjectURL(url);
-    const lire = () => { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height); c.width = c.height = 0; return d; };
+    const lire = () => { const c = nouvelleToile(); c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height); c.width = c.height = 0; return d; };
     if (!LIBRE) return lire(); let d = null; return { width: i.naturalWidth, height: i.naturalHeight, get data() { return (d ??= lire()).data; }, oublier() { d = null; } };
   };
   try {
@@ -1623,8 +1648,8 @@ const textures = (() => {
   }
   /** Texture dessinée sur un canvas (couleurs sRGB). dessin(contexte, taille). */
   function dessin(fn, { l = 1, h = 1, max = 2048, lineaire = false, fond = null } = {}) {
-    const t = ranger(new THREE.CanvasTexture(document.createElement('canvas')), (T) => {
-      const c = document.createElement('canvas'), N = Math.min(max, T * 2); c.width = N * l; c.height = N * h;
+    const t = ranger(new THREE.CanvasTexture(nouvelleToile()), (T) => {
+      const c = nouvelleToile(), N = Math.min(max, T * 2); c.width = N * l; c.height = N * h;
       const x = c.getContext('2d'); fn(x, N);
       if (!fond) return c;
       // Découpes : on teinte les pixels vides, sinon un liseré noir apparaît au loin
@@ -1670,7 +1695,7 @@ const textures = (() => {
      Le relief n'est plus déduit de l'écran (blocs de 2 pixels) : la lumière du haut est cuite ici, une fois pour toutes. */
   /** Pelouse : brins couchés, raccordables. rvb = modulation autour de 0,47, alpha = hauteur. */
   const pelouse = () => ranger(new THREE.DataTexture(), (N) => {
-    const c = document.createElement('canvas'), k = N / 512, r = hasard(9), x = (c.width = c.height = N, c.getContext('2d', { willReadFrequently: true })); x.scale(k, k); x.fillStyle = '#4b4b42'; x.fillRect(0, 0, 512, 512); x.lineCap = 'round';
+    const c = nouvelleToile(), k = N / 512, r = hasard(9), x = (c.width = c.height = N, c.getContext('2d', { willReadFrequently: true })); x.scale(k, k); x.fillStyle = '#4b4b42'; x.fillRect(0, 0, 512, 512); x.lineCap = 'round';
     for (let i = 0; i < 8200; i++) {
       const t = i / 8200, a = r() * 512, b = r() * 512, d = r() * 6.283, L = 7 + r() * 17, l = (.52 + .42 * t) * (.72 + r() * .5), sec = r() < .14, X = a + Math.cos(d) * L, Y = b + Math.sin(d) * L;
       x.strokeStyle = sec ? `rgb(${176 * l | 0},${150 * l | 0},${116 * l | 0})` : `rgb(${(138 + r() * 22) * l | 0},${(144 + r() * 18) * l | 0},${(118 + r() * 20) * l | 0})`; x.lineWidth = 1.1 + r() * 1.7;
@@ -1806,7 +1831,7 @@ const textures = (() => {
       }
     });
     // Moyenne linéaire de la texture : le sol garde la même teinte de près et de loin
-    const p = document.createElement('canvas'); T.mesurer = () => { p.width = p.height = 64; const q = p.getContext('2d'); void T.pre.version; q.drawImage(T.pre.image, 0, 0, 64, 64); const d = q.getImageData(0, 0, 64, 64).data; const m = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) m[i % 4] += (d[i] / 255) ** 2.2 / 4096; T.preMoy.fromArray(m); };
+    const p = nouvelleToile(); T.mesurer = () => { p.width = p.height = 64; const q = p.getContext('2d'); void T.pre.version; q.drawImage(T.pre.image, 0, 0, 64, 64); const d = q.getImageData(0, 0, 64, 64).data; const m = [0, 0, 0]; for (let i = 0; i < d.length; i++) if (i % 4 < 3) m[i % 4] += (d[i] / 255) ** 2.2 / 4096; T.preMoy.fromArray(m); };
   }
   T.brins = dessin((x, N) => {
     if (N >= 1024) {                                        // brins effilés, dessinés un par un
@@ -2394,7 +2419,7 @@ if (!AUTOROUTE && !LIBRE) {
   }
 
   // Lignes de départ et d'arrivée en damier
-  const c = document.createElement('canvas'); c.width = 160; c.height = 32;
+  const c = nouvelleToile(); c.width = 160; c.height = 32;
   const x = c.getContext('2d');
   for (let a = 0; a < 20; a++) for (let b = 0; b < 4; b++) { x.fillStyle = (a + b) % 2 ? '#2b2e31' : '#c9c5b9'; x.fillRect(a * 8, b * 8, 8, 8); }
   const damier = new THREE.CanvasTexture(c); damier.colorSpace = THREE.SRGBColorSpace; damier.magFilter = THREE.NearestFilter;
@@ -2492,7 +2517,7 @@ function construireAutoroute() {
 }
 
 const texHalo = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  const c = nouvelleToile(); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
   for (const [t, a] of [[0, 1], [.12, .55], [.3, .2], [.6, .05], [1, 0]]) g.addColorStop(t, `rgba(255,255,255,${a})`);
   x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
 })();
@@ -3233,7 +3258,7 @@ function decorPaysTerrain(K) {
   tuiles.fin(std({ vertexColors: true, roughness: .8 }, bosse(7, .13, 2.6)), !FAIBLE); murets.fin(std({ vertexColors: true, roughness: .9 }), false);
 
   /* ---------- Panneaux : directions aux carrefours, entrées de lieux ---------- */
-  { const NOM = { 0: ['Voie rapide', 'Voie rapide'], 11: ['Vieille ville', 'Centre-ville'], 12: ['Le lac', 'Vieille ville'], 13: ['Voie rapide', 'Vieille ville'], 14: ['Les usines', 'Vieille ville'], 15: ['Les pavillons', 'Les pavillons'], 16: ['Les pavillons', 'Les pavillons'], 17: ['Le port', 'Aérodrome'], 18: ['Voie rapide', 'Vieille ville'], 19: ['Mont Épingle', 'Le lac'], 20: ['Port de pêche', 'Port de pêche'], 21: ['Les fermes', 'Les fermes'], 22: ['Vieille ville', 'Voie rapide'], 23: ['Aérodrome', 'Le lac'], 1: ['Vieille ville', 'Vieille ville'], 2: ['Vieille ville', 'Vieille ville'], 6: ['Vieille ville', 'Vieille ville'] }, LIGNES = [], cv = document.createElement('canvas'), W = 512, Hl = 64; const ligne = (t, f) => { const k = t + f; let i = LIGNES.indexOf(k); if (i < 0) { i = LIGNES.length; LIGNES.push(k); } return i; }, panneaux = [];
+  { const NOM = { 0: ['Voie rapide', 'Voie rapide'], 11: ['Vieille ville', 'Centre-ville'], 12: ['Le lac', 'Vieille ville'], 13: ['Voie rapide', 'Vieille ville'], 14: ['Les usines', 'Vieille ville'], 15: ['Les pavillons', 'Les pavillons'], 16: ['Les pavillons', 'Les pavillons'], 17: ['Le port', 'Aérodrome'], 18: ['Voie rapide', 'Vieille ville'], 19: ['Mont Épingle', 'Le lac'], 20: ['Port de pêche', 'Port de pêche'], 21: ['Les fermes', 'Les fermes'], 22: ['Vieille ville', 'Voie rapide'], 23: ['Aérodrome', 'Le lac'], 1: ['Vieille ville', 'Vieille ville'], 2: ['Vieille ville', 'Vieille ville'], 6: ['Vieille ville', 'Vieille ville'] }, LIGNES = [], cv = nouvelleToile(), W = 512, Hl = 64; const ligne = (t, f) => { const k = t + f; let i = LIGNES.indexOf(k); if (i < 0) { i = LIGNES.length; LIGNES.push(k); } return i; }, panneaux = [];
     for (const N of NOEUDS) if (N.bras.length > 2) for (const [A, sa] of N.bras) { const R = A.R; if (R.genre !== 0 || style(R) === 5 || A.L < 70) continue; const sN = sa > 0 ? A.a : A.b, p = { ...PAYS.point(R, sN + sa * 27, -sa * -1 * (-(R.demi + 2.1)) * 1, {}) }, fx = -sa * p.tx, fz = -sa * p.tz, q = PAYS.point(R, sN + sa * 27, 0, {}), c = R.demi + 2.1, x = q.x - fz * c, z = q.z + fx * c, L = []; if (autres(x, z, R).bord < 2) continue;
       for (const [D, sd] of N.bras) { if (D === A) continue; const e = PAYS.point(D.R, (sd > 0 ? D.a : D.b) + sd * 14, 0, {}), l = Math.hypot(e.x - N.x, e.z - N.z), bx = (e.x - N.x) / l, bz = (e.z - N.z) / l, av = bx * fx + bz * fz, dr = bx * -fz + bz * fx; const f = av > .72 ? '↑' : dr > 0 ? '→' : '←', t = NOM[D.R.id]?.[sd > 0 ? 0 : 1]; if (t && !L.some((o) => o[0] === t)) L.push([t, f]); } if (L.length) panneaux.push({ x, z, y: solP(x, z), ry: Math.atan2(-fx, -fz), L: L.sort((a, b) => '↑←→'.indexOf(a[1]) - '↑←→'.indexOf(b[1])).map(([t, f]) => ligne(t, f)) }); }
     cv.width = W * 2; cv.height = Hl * Math.ceil(LIGNES.length / 2); const g = cv.getContext('2d'); LIGNES.forEach((k, i) => { const x = (i % 2) * W, y = Math.floor(i / 2) * Hl, f = k.at(-1), t = k.slice(0, -1); g.fillStyle = '#1d4e96'; g.fillRect(x, y, W, Hl); g.fillStyle = '#fff'; g.font = '700 40px "Avenir Next","Segoe UI",Arial'; g.textBaseline = 'middle'; g.textAlign = f === '→' ? 'right' : 'left'; g.fillText(t, f === '→' ? x + W - 92 : x + 92, y + Hl / 2 + 2, W - 120); g.font = '700 50px Arial'; g.textAlign = 'center'; g.fillText(f, f === '→' ? x + W - 46 : x + 46, y + Hl / 2); });
@@ -3372,7 +3397,7 @@ if (BATI) { PAYS.rabattre(); PAYS.emprises = BATI.polys; }      // parcelles bâ
 function decorPaysBati(K) {
   const { OP, al, en, un, LEGER, TUILE, VOLET } = BATI, { T, C, places, mesh, MATS } = K, PI = Math.PI, N = LEGER ? 256 : 512, VUE_FIN = BEAU ? 190 : 120;
   /* ---------- Planche de matières : une couche par matière ; l'opacité marque le verre (0) et la matière teintée (1) ---------- */
-  const NC = 22, DON = new Uint8Array(N * N * 4 * NC), toile = () => { const c = document.createElement('canvas'); c.width = c.height = 512; return c.getContext('2d', { willReadFrequently: true }); }, X = toile(), V = toile(), red = N < 512 ? toile() : null;
+  const NC = 22, DON = new Uint8Array(N * N * 4 * NC), toile = () => { const c = nouvelleToile(); c.width = c.height = 512; return c.getContext('2d', { willReadFrequently: true }); }, X = toile(), V = toile(), red = N < 512 ? toile() : null;
   let sg = 7; const h = () => (sg = (sg * 16807) % 2147483647) / 2147483647, gris = (v, a = 1) => `rgba(${v | 0},${v | 0},${v | 0},${a})`;
   const couche = (k, fond, f) => { X.globalAlpha = V.globalAlpha = 1; X.fillStyle = fond; X.fillRect(0, 0, 512, 512); V.fillStyle = '#000'; V.fillRect(0, 0, 512, 512); f(X, V); const lire = (c) => { if (!red) return c.getImageData(0, 0, 512, 512).data; red.clearRect(0, 0, 512, 512); red.drawImage(c.canvas, 0, 0, N, N); return red.getImageData(0, 0, N, N).data; }, a = lire(X), b = lire(V), o = N * N * 4 * k; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const s = (j * N + i) * 4, d = o + ((N - 1 - j) * N + i) * 4; DON[d] = a[s]; DON[d + 1] = a[s + 1]; DON[d + 2] = a[s + 2]; DON[d + 3] = 255 - b[s]; } };
   const tache = (x, n, r0, r1, v0, v1, a) => { for (let i = 0; i < n; i++) { const r = r0 + (r1 - r0) * h(), px = h() * 512, py = h() * 512, v = v0 + (v1 - v0) * h(); for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { if (px + dx < -r || px + dx > 512 + r || py + dy < -r || py + dy > 512 + r) continue; const g = x.createRadialGradient(px + dx, py + dy, 0, px + dx, py + dy, r); g.addColorStop(0, gris(v, a)); g.addColorStop(1, gris(v, 0)); x.fillStyle = g; x.fillRect(px + dx - r, py + dy - r, 2 * r, 2 * r); } } }, grainF = (x, n, a, t = 2) => { for (let i = 0; i < n; i++) { x.fillStyle = gris(h() < .5 ? 90 : 255, a * .55 * h()); x.fillRect(h() * 512, h() * 512, t * h() + .7, t * h() + .7); } };
@@ -3600,7 +3625,7 @@ function decorPaysBati(K) {
   const fins = [], monter = (B) => { if (!B.i.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(B.n), 4, true)); g.setAttribute('aU', new THREE.Float32BufferAttribute(B.u, 2)); g.setAttribute('aC', new THREE.BufferAttribute(new Uint8Array(B.c), 4, true)); g.setAttribute('aL', new THREE.BufferAttribute(new Uint8Array(B.l), 4, true)); g.setIndex(B.i); g.computeBoundingSphere(); const m = mesh(g, mat, !B.fin || BEAU); m.matrixAutoUpdate = B.flotte !== undefined; stat.tri += B.i.length / 3; stat.n++; if (B.fin) { m.visible = false; fins.push(m); } return m; }, stat = { tri: 0, n: 0 };
   for (const B of lots.values()) monter(B); const flotte = flottes.filter(Boolean).map(monter); lots.clear(); flottes.length = 0; hexa.clear(); L = LB = LF = null;      // les tableaux de travail sont rendus à la mémoire
   // Grillages des usines
-  if (grilles.length) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.strokeStyle = '#aab0b2'; x.lineWidth = 3.4; for (const k of [-64, 0, 64]) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 64, 64); x.moveTo(k + 64, 0); x.lineTo(k, 64); x.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; const p = [], u = [], id = []; for (const [x0, x1, z, X_, Y_, Z_, s, k] of grilles) { const i = p.length / 3; for (const [a, h_] of [[x0, .1], [x1, .1], [x1, 2.25], [x0, 2.25]]) { p.push(X_ + k * a + s * z, Y_ + h_, Z_ - s * a + k * z); u.push(a / .34, h_ / .34); } id.push(i, i + 1, i + 2, i, i + 2, i + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(id); g.computeVertexNormals(); mesh(g, matiere(new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .6 }))); }
+  if (grilles.length) { const c = nouvelleToile(); c.width = c.height = 64; const x = c.getContext('2d'); x.strokeStyle = '#aab0b2'; x.lineWidth = 3.4; for (const k of [-64, 0, 64]) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 64, 64); x.moveTo(k + 64, 0); x.lineTo(k, 64); x.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; const p = [], u = [], id = []; for (const [x0, x1, z, X_, Y_, Z_, s, k] of grilles) { const i = p.length / 3; for (const [a, h_] of [[x0, .1], [x1, .1], [x1, 2.25], [x0, 2.25]]) { p.push(X_ + k * a + s * z, Y_ + h_, Z_ - s * a + k * z); u.push(a / .34, h_ / .34); } id.push(i, i + 1, i + 2, i, i + 2, i + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(id); g.computeVertexNormals(); mesh(g, matiere(new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .6 }))); }
   // Bassins et piscines
   { const p = [], n = [], u = [], id = []; for (const e of eaux) { const i = p.length / 3, [t, x, y, z] = e; if (t === 'disque') { p.push(x, y, z); n.push(0, 1, 0); u.push(0, 0); for (let k = 0; k <= 16; k++) { const a = k / 16 * 2 * PI; p.push(x + Math.sin(a) * e[4], y, z + Math.cos(a) * e[4]); n.push(0, 1, 0); u.push(0, 0); if (k) id.push(i, i + k, i + k + 1); } } else { const s = Math.sin(e[6]), c = Math.cos(e[6]); for (const [a, b_] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) { const X_ = a * e[4] / 2, Z_ = b_ * e[5] / 2; p.push(x + c * X_ + s * Z_, y, z - s * X_ + c * Z_); n.push(0, 1, 0); u.push(0, 0); } id.push(i, i + 1, i + 2, i, i + 2, i + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(id); mesh(g, std_({ color: '#2f7480', roughness: .05, emissive: '#12505c', emissiveIntensity: .12 })); }
   // Jets de la fontaine : filets translucides qui ondulent
@@ -4106,7 +4131,7 @@ function decorVille() {
 
   /* ---------- Enseignes : planche de néons, en drapeau ou à plat ---------- */
   const NOMS = [['HÔTEL', '#ff3b6b'], ['BAR NOVA', '#35b8ff'], ['CINÉMA', '#ffb020'], ['24/7', '#38ffa0'], ['CLUB 88', '#c04bff'], ['RAMEN', '#ff5a2a'], ['ARCADE', '#2affe0'], ['JAZZ', '#ffd24a'], ['KARAOKÉ', '#ff4bd0'], ['GARAGE', '#ffffff'], ['LUNA', '#7f8bff'], ['PIZZA', '#ff4438'], ['MOTEL', '#46ff7a'], ['TOKYO', '#ff2f55'], ['NÉON', '#4be3ff'], ['OPÉRA', '#ffc27a']];
-  const planche = (vertical) => { const c = document.createElement('canvas'), W = 1024, Hc = vertical ? 1024 : 512; c.width = W; c.height = Hc; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, Hc); x.textAlign = 'center'; x.textBaseline = 'middle';
+  const planche = (vertical) => { const c = nouvelleToile(), W = 1024, Hc = vertical ? 1024 : 512; c.width = W; c.height = Hc; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, Hc); x.textAlign = 'center'; x.textBaseline = 'middle';
     NOMS.forEach(([t, k], i) => { const l = vertical ? W / 8 : W / 4, h = vertical ? Hc / 2 : Hc / 4, a = (vertical ? i % 8 : i % 4) * l, b = Math.floor(i / (vertical ? 8 : 4)) * h; x.save(); x.beginPath(); x.rect(a, b, l, h); x.clip(); x.fillStyle = '#08080c'; x.fillRect(a, b, l, h); x.strokeStyle = k; x.shadowColor = k;
       for (const [w, f] of [[7, 22], [3, 8]]) { x.lineWidth = w; x.shadowBlur = f; x.beginPath(); x.roundRect(a + 13, b + 13, l - 26, h - 26, 14); x.stroke(); }
       const lettres = vertical ? [...t.replace(' ', '')] : [t], n = lettres.length, px = vertical ? Math.min(84, (h - 60) / n * 1.05) : Math.min(76, (l - 60) / t.length * 1.55); x.font = `700 ${px}px "Avenir Next","Segoe UI",Arial`;
@@ -4172,7 +4197,7 @@ function decorVille() {
     fondre(canettes, assembler([[new THREE.CylinderGeometry(.033, .033, .12, 10).rotateZ(P / 2).translate(0, .033, 0), '#ffffff'], [new THREE.CylinderGeometry(.030, .033, .008, 10).rotateZ(P / 2).translate(.063, .033, 0), '#b9bcbf']]), 60, { type: 'menu', ombre: false });
     fondre(papiers, assembler([[(() => { const g = new THREE.PlaneGeometry(.24, .32, 3, 4).rotateX(-P / 2), q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, .012 + .025 * Math.abs(Math.sin(q.getX(i) * 17 + q.getZ(i) * 13))); g.computeVertexNormals(); return g; })(), '#f1eee6']]), 60, { type: 'menu', ombre: false, mat: matiere(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide })) });
     // Affiches collées : huit dessins inventés, coins cornés et déchirures
-    { const N = 256, H = 360, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = N * 4; c.height = H * 2; const TX = [['NUIT', 'ÉLECTRIQUE', '#14122e', '#ff3b8a'], ['MARCHÉ', 'DE LA PLACE', '#e9dcc0', '#a63226'], ['GRAND', 'PRIX', '#c8271f', '#f6efe0'], ['JAZZ', 'SUR LE TOIT', '#0f3a44', '#f0b94a'], ['CHAT', 'PERDU', '#f3f1ea', '#26282b'], ['EXPO', 'LUMIÈRES', '#e8a52c', '#1d2a4a'], ['BOXE', 'SAMEDI 21 H', '#191a1c', '#e23c2c'], ['PLAGE', 'EN FÊTE', '#4fb3c4', '#fdf3d8']];
+    { const N = 256, H = 360, c = nouvelleToile(), x = c.getContext('2d'); c.width = N * 4; c.height = H * 2; const TX = [['NUIT', 'ÉLECTRIQUE', '#14122e', '#ff3b8a'], ['MARCHÉ', 'DE LA PLACE', '#e9dcc0', '#a63226'], ['GRAND', 'PRIX', '#c8271f', '#f6efe0'], ['JAZZ', 'SUR LE TOIT', '#0f3a44', '#f0b94a'], ['CHAT', 'PERDU', '#f3f1ea', '#26282b'], ['EXPO', 'LUMIÈRES', '#e8a52c', '#1d2a4a'], ['BOXE', 'SAMEDI 21 H', '#191a1c', '#e23c2c'], ['PLAGE', 'EN FÊTE', '#4fb3c4', '#fdf3d8']];
       TX.forEach(([a, b, f, e], i) => { const X = (i % 4) * N, Y = Math.floor(i / 4) * H; x.save(); x.beginPath(); x.rect(X, Y, N, H); x.clip(); x.fillStyle = f; x.fillRect(X, Y, N, H); x.fillStyle = e; x.strokeStyle = e; x.lineWidth = 7; const cx = X + N / 2, cy = Y + 145;
         if (i === 0) for (let k = 0; k < 9; k++) { x.beginPath(); x.moveTo(X, Y + 90 + k * 14); for (let u = 0; u <= N; u += 8) x.lineTo(X + u, Y + 90 + k * 14 - Math.exp(-(((u - 128) / 50) ** 2)) * (40 + 30 * Math.sin(k * 2 + u * .1))); x.lineWidth = 3; x.stroke(); } else if (i === 1) for (let k = 0; k < 7; k++) { x.beginPath(); x.arc(cx - 70 + (k % 4) * 46 + (k > 3 ? 22 : 0), cy + (k > 3 ? -40 : 0), 24, 0, 7); x.fillStyle = ['#a63226', '#d9822c', '#4f7a3a'][k % 3]; x.fill(); } else if (i === 2) for (let k = 0; k < 40; k++) { if ((k + Math.floor(k / 8)) % 2) x.fillRect(X + 28 + (k % 8) * 25, Y + 85 + Math.floor(k / 8) * 25, 25, 25); } else if (i === 3) { x.beginPath(); x.arc(cx, cy, 62, 0, 7); x.fill(); x.fillStyle = f; for (let k = 0; k < 7; k++) x.fillRect(cx - 55 + k * 17, cy - 12 - (k % 3) * 14, 9, 60); }
         else if (i === 4) { x.beginPath(); x.ellipse(cx, cy + 10, 50, 44, 0, 0, 7); x.fill(); for (const s of [-1, 1]) { x.beginPath(); x.moveTo(cx + s * 48, cy); x.lineTo(cx + s * 44, cy - 62); x.lineTo(cx + s * 10, cy - 30); x.fill(); } x.fillStyle = f; for (const s of [-1, 1]) { x.beginPath(); x.arc(cx + s * 19, cy + 3, 8, 0, 7); x.fill(); } } else if (i === 5) for (let k = 0; k < 16; k++) { x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, 78, k * .3927, k * .3927 + .19); x.fill(); } else if (i === 6) { for (const s of [-1, 1]) { x.beginPath(); x.ellipse(cx + s * 40, cy, 36, 44, s * .3, 0, 7); x.fill(); x.fillRect(cx + s * 40 - 22, cy + 40, 44, 24); } } else { x.beginPath(); x.arc(cx, cy - 20, 38, 0, 7); x.fill(); x.fillStyle = '#1f6f86'; for (let k = 0; k < 3; k++) { x.beginPath(); x.moveTo(X, cy + 30 + k * 18); for (let u = 0; u <= N; u += 8) x.lineTo(X + u, cy + 30 + k * 18 + 6 * Math.sin(u * .07 + k)); x.lineTo(X + N, Y + 260); x.lineTo(X, Y + 260); x.fill(); } }
@@ -4225,7 +4250,7 @@ function decorVille() {
     instancier(T.poubelles, assembler([[new THREE.CylinderGeometry(.27, .24, .82, 16).translate(0, .43, 0), '#26352d'], [new THREE.CylinderGeometry(.30, .30, .07, 16).translate(0, .87, 0), sombre]]), 200, { type: 'fixe', ombre: false });
   }
   // Passages piétons au droit des rues
-  { const c = document.createElement('canvas'); c.width = 256; c.height = 32; const x = c.getContext('2d'); x.clearRect(0, 0, 256, 32); x.fillStyle = 'rgba(214,212,204,.82)'; for (let i = 0; i < 14; i++) x.fillRect(i * 18.3 + 4, 0, 9, 32); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const mat = matiere(new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  { const c = nouvelleToile(); c.width = 256; c.height = 32; const x = c.getContext('2d'); x.clearRect(0, 0, 256, 32); x.fillStyle = 'rgba(214,212,204,.82)'; for (let i = 0; i < 14; i++) x.fillRect(i * 18.3 + 4, 0, 9, 32); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const mat = matiere(new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     if (!LIBRE) for (const [s, co] of RUES) { const i = borne(Math.round((s - 6) / PAS), 1, route.n - 4), b = co > 0 ? [-7.1, 7.1] : [-25.6, -11.4]; ruban([[b[0], .012], [b[1], .012]], mat, { de: i, a: i + 2, uvLong: 4 }); } }
 
   /* ---------- Métro aérien : viaducs au-dessus du boulevard, rames qui passent ---------- */
@@ -4239,7 +4264,7 @@ function decorVille() {
   }
 
   /* ---------- Arrivée : arche lumineuse ---------- */
-  if (!LIBRE) { const P = pt(S_ARRIVEE), g = new THREE.Group(), c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#08080c'; x.fillRect(0, 0, 1024, 160); x.shadowColor = '#ff3b8a'; x.shadowBlur = 26; x.fillStyle = '#ffd0e4'; x.font = '800 118px "Avenir Next","Segoe UI",Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ARRIVÉE', 512, 86); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  if (!LIBRE) { const P = pt(S_ARRIVEE), g = new THREE.Group(), c = nouvelleToile(); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#08080c'; x.fillRect(0, 0, 1024, 160); x.shadowColor = '#ff3b8a'; x.shadowBlur = 26; x.fillStyle = '#ffd0e4'; x.font = '800 118px "Avenir Next","Segoe UI",Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ARRIVÉE', 512, 86); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     for (const l of [-8.1, 8.1]) g.add(new THREE.Mesh(B(.5, 8, .5, l, 4, 0), pierre), new THREE.Mesh(B(.06, 7.6, .06, l - Math.sign(l) * .3, 3.9, -.3), lumiere('#ff3b8a', BEAU ? 5 : 1.6))); const e = new THREE.Mesh(new THREE.PlaneGeometry(15.6, 2.44).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: t, color: C('#ffffff').multiplyScalar(BEAU ? 2.2 : 1.2) })); e.position.set(0, 7, -.3); g.add(e, new THREE.Mesh(B(16.6, 2.6, .5, 0, 7, 0), pierre)); g.position.set(P.x, 0, P.z); g.rotation.y = Math.atan2(P.tx, P.tz); scene.add(g); }
 
   /* ---------- Silhouette des tours à l'horizon, qui suit la caméra ---------- */
@@ -4337,7 +4362,7 @@ function decorAutoroute() {
   }
 
   /* ---------- Panneaux : textures dessinées, posées sur portiques ou mâts ---------- */
-  const affiche = (L, H, fn, px = 128) => { const c = document.createElement('canvas'); c.width = L * px; c.height = H * px; const x = c.getContext('2d'); x.scale(px, px); fn(x, L, H); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return matiere(new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .16, alphaTest: .5 })); };
+  const affiche = (L, H, fn, px = 128) => { const c = nouvelleToile(); c.width = L * px; c.height = H * px; const x = c.getContext('2d'); x.scale(px, px); fn(x, L, H); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return matiere(new THREE.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .16, alphaTest: .5 })); };
   const texte = (x, t, a, b, taille, c = '#fff', al = 'left') => { x.fillStyle = c; x.save(); x.translate(a, b); x.scale(taille / 100, taille / 100); x.font = `600 100px "Bahnschrift","DIN Alternate","Arial Narrow",Arial`; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(t, 0, 0); x.restore(); };   // une police de moins d'un pixel serait mal dessinée : on met à l'échelle
   const fondBleu = (x, L, H) => { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(0, 0, L, H, .16); x.fill(); x.fillStyle = '#0b4ea2'; x.beginPath(); x.roundRect(.06, .06, L - .12, H - .12, .12); x.fill(); };
   const cartouche = (x, t, a, b) => { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(a, b, 1.25, .56, .08); x.fill(); x.fillStyle = '#c8191e'; x.beginPath(); x.roundRect(a + .04, b + .04, 1.17, .48, .06); x.fill(); texte(x, t, a + .625, b + .3, .4, '#fff', 'center'); };
@@ -4380,7 +4405,7 @@ function decorAutoroute() {
   instancier(sos, assembler([[B(.5, 1.7, .42, 0, .85, 0), '#e8701a'], [B(.34, .42, .02, 0, 1.25, -.22), '#1c2a38'], [B(.52, .18, .44, 0, 1.72, 0), '#f1f0ea']]), 3000, { type: 'fixe' });
 
   // Damier d'arrivée peint sur la chaussée
-  const c = document.createElement('canvas'); c.width = 224; c.height = 32; const x = c.getContext('2d');
+  const c = nouvelleToile(); c.width = 224; c.height = 32; const x = c.getContext('2d');
   for (let a = 0; a < 28; a++) for (let b = 0; b < 4; b++) { x.fillStyle = (a + b) % 2 ? '#2b2e31' : '#c9c5b9'; x.fillRect(a * 8, b * 8, 8, 8); }
   const damier = new THREE.CanvasTexture(c); damier.colorSpace = THREE.SRGBColorSpace; damier.anisotropy = 8;
   const i = Math.round(S_ARRIVEE / PAS); ruban([[-6.1, .012], [4.1, .012]], new THREE.MeshLambertMaterial({ map: damier, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { de: i, a: i + 1, uvLong: PAS });
@@ -4987,7 +5012,7 @@ const decor = VILLE ? decorVille() : AUTOROUTE ? (construireAutoroute(), decorAu
     }
     instancier(pieds, assembler([[new THREE.CylinderGeometry(.045, .045, 1.5, 6).translate(0, .7, -.05), '#8b9094'], [new THREE.BoxGeometry(1.16, 1.16, .03).translate(0, 1.75, -.025), '#4a4e52']]), 240, { type: 'fixe' });
     for (const sens of ['g', 'd']) {
-      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const cv = nouvelleToile(); cv.width = cv.height = 128;
       const t = cv.getContext('2d'); t.fillStyle = '#15181a'; t.fillRect(0, 0, 128, 128);
       if (sens === 'g') { t.translate(128, 0); t.scale(-1, 1); }
       t.fillStyle = '#ffd21f'; t.beginPath(); for (const [a, b] of [[24, 14], [62, 14], [106, 64], [62, 114], [24, 114], [68, 64]]) t.lineTo(a, b); t.fill();
@@ -5176,7 +5201,7 @@ const LIGNES = {
 
 /** Ombre de contact : voile doux sous la caisse, appui très sombre sous chaque roue. */
 function ombreContact(long, larg, essieu, voie) {
-  const c = document.createElement('canvas'), W = 128, H = 256; c.width = W; c.height = H; const x = c.getContext('2d'), kx = W / (larg + 1.1), ky = H / (long + 1.1);
+  const c = nouvelleToile(), W = 128, H = 256; c.width = W; c.height = H; const x = c.getContext('2d'), kx = W / (larg + 1.1), ky = H / (long + 1.1);
   const tache = (cx, cy, rx, ry, a) => { x.save(); x.translate(W / 2 + cx * kx, H / 2 + cy * ky); x.scale(rx * kx, ry * ky); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); for (const [t, f] of [[0, 1], [.45, .92], [.7, .5], [.88, .14], [1, 0]]) g.addColorStop(t, `rgba(4,5,7,${a * f})`); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); };
   for (let k = -3; k <= 3; k++) tache(0, k / 3 * (long / 2 - .62), larg / 2 + .5, 1.2, .74);
   for (const a of [-1, 1]) for (const b of [-1, 1]) { tache(a * voie, b * essieu, .42, .62, .9); tache(a * voie, b * essieu, .26, .3, 1); }
@@ -6178,7 +6203,7 @@ function dessinerPlanches(type, G, L, W, H, vue, plaque) {
 }
 /** Damier et bandeau du taxi (planche de couleur, comme la livrée de police). */
 function livreeTaxi() {
-  const N = 512, c = document.createElement('canvas'), { L, W, H } = TYPES.taxi, x = c.getContext('2d'); c.width = c.height = N; x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); x.setTransform(N / L, 0, 0, -N / 2 / H, N / 2, N); x.fillStyle = '#101113';
+  const N = 512, c = nouvelleToile(), { L, W, H } = TYPES.taxi, x = c.getContext('2d'); c.width = c.height = N; x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); x.setTransform(N / L, 0, 0, -N / 2 / H, N / 2, N); x.fillStyle = '#101113';
   for (let i = 0; i < 44; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) x.fillRect(-1.9 + i * .085, .60 + j * .075, .085, .075); x.fillRect(-1.9, .585, 3.74, .014); x.fillRect(-1.9, .752, 3.74, .014);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -6313,7 +6338,7 @@ function carrosserie(type, L, W, H, nu) {
 
   /* --- Planches : « matière » (rouge : peinture, vert : vitre ou vernis, bleu : clarté) et « feux » (rouge : stop, vert : clignotant, bleu : phare) --- */
   if (nu) return { geos };
-  const N = NOUVELLES[type] ? 512 : BEAU ? 1024 : 512, toiles = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = N; return c.getContext('2d'); }), [mx, fx] = toiles, demi = w + .06;
+  const N = NOUVELLES[type] ? 512 : BEAU ? 1024 : 512, toiles = [0, 1].map(() => { const c = nouvelleToile(); c.width = c.height = N; return c.getContext('2d'); }), [mx, fx] = toiles, demi = w + .06;
   mx.fillStyle = '#f00'; mx.fillRect(0, 0, N, N); fx.fillStyle = '#000'; fx.fillRect(0, 0, N, N);
   const K = { peint: '#ff0000', joint: '#500002', vitre: '#00ff06', noir: '#000007', mat: '#00000c', gris: '#000030', chrome: '#005aa0', blanc: '#0000d8', verre: '#00ff30' };
   const vue = (nom, dessin) => {
@@ -6394,7 +6419,7 @@ function carrosserie(type, L, W, H, nu) {
   }
   if (police) {
     // Livrée blanche, bandes bleues et rouges : la couleur est peinte dans une troisième planche
-    toiles.push((() => { const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); return x; })()); const x = toiles[2];
+    toiles.push((() => { const c = nouvelleToile(); c.width = c.height = N; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); return x; })()); const x = toiles[2];
     const bande = (P, c) => { x.beginPath(); for (const [u, v] of P) x.lineTo(u, v); x.closePath(); x.fillStyle = c; x.fill(); }, BLEU = '#12308f', RGE = '#d3121c';
     x.setTransform(N / L, 0, 0, -N / 2 / H, N / 2, N); bande([[-a, .74], [a, .64], [a, .52], [-a, .60]], BLEU); bande([[-a, .59], [a, .51], [a, .48], [-a, .555]], RGE); bande([[-1.5, .60], [-.9, .575], [-.55, .97], [-1.15, .97]], BLEU); bande([[-.85, .572], [-.72, .567], [-.37, .97], [-.50, .97]], RGE);
     for (const [av, y, t] of [[1, .80, .15], [0, .87, .15]]) { x.setTransform((av ? 1 : -1) * N / 4 / demi, 0, 0, -N / 2 / H, av ? N / 4 : N * .75, N / 2); if (av) bande([[-.8, .8], [.8, .8], [.8, .76], [-.8, .76]], BLEU); else bande([[-w, .47], [w, .47], [w, .40], [-w, .40]], RGE); x.save(); x.translate(0, av ? .84 : 1.085); x.scale((av ? 1 : -1) * t / 100, -t / 100); x.fillStyle = BLEU; x.font = '800 100px "Segoe UI", Arial'; x.textAlign = 'center'; x.fillText('POLICE', 0, 0); x.restore(); }
@@ -7230,7 +7255,7 @@ const averse = !PLUIE && !LIBRE ? null : (() => {
 })();
 /* ---------- Phares : feux de croisement qui éclairent la route la nuit ---------- */
 const phares = !AMB.nuit ? null : (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256); x.globalCompositeOperation = 'lighter';
+  const c = nouvelleToile(); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256); x.globalCompositeOperation = 'lighter';
   for (const [cx, cy, rx, ry, a] of [[98, 134, 62, 16, .7], [158, 134, 62, 16, .7], [128, 126, 36, 9, 1], [128, 152, 118, 46, .2]]) { x.save(); x.translate(cx, cy); x.scale(rx, ry); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.5, `rgba(255,255,255,${a * .42})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); }
   x.globalCompositeOperation = 'source-over'; const h = x.createLinearGradient(0, 100, 0, 126); h.addColorStop(0, 'rgba(0,0,0,.93)'); h.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = h; x.fillRect(0, 0, 256, 126);   // coupure du faisceau
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
@@ -7975,7 +8000,7 @@ const foule = !LIBRE ? null : (() => {
   }
 
   /* ---------- Affichage : on range chaque personnage dans les pièces qu'il porte ---------- */
-  const disque = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, a] of [[0, .85], [.35, .6], [.7, .18], [1, 0]]) g.addColorStop(t, `rgba(4,5,7,${a})`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), MAXI); m.frustumCulled = false; m.count = 0; m.renderOrder = 1; scene.add(m); return m; })(), mD = new THREE.Matrix4();
+  const disque = (() => { const c = nouvelleToile(); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, a] of [[0, .85], [.35, .6], [.7, .18], [1, 0]]) g.addColorStop(t, `rgba(4,5,7,${a})`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), MAXI); m.frustumCulled = false; m.count = 0; m.renderOrder = 1; scene.add(m); return m; })(), mD = new THREE.Matrix4();
   function afficher(liste, dt, ox, oz) {
     tour++; for (const n in LOTS) LOTS[n].proche.n = LOTS[n].loin.n = LOTS[n].fin.n = 0; let r = 0;
     for (const p of liste) {
@@ -8772,7 +8797,7 @@ const libre = !LIBRE ? null : (() => {
   const feu = (h, e, l, y, g) => { h.visible = true; h.position.set(e.x + l + entre(-.2, .2), e.y + y + entre(0, .45), e.z + entre(-.2, .2)); h.scale.setScalar(g * entre(.7, 1.3)); h.material.opacity = entre(.6, 1); };
 
   /* ---------- Argent à ramasser ---------- */
-  const billets = [], NBI = 30, mBillet = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#7fd08a'; x.fillRect(0, 0, 128, 64); x.strokeStyle = '#1d5b2b'; x.lineWidth = 5; x.strokeRect(6, 6, 116, 52); x.fillStyle = '#1d5b2b'; x.font = '700 42px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('€', 64, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.42, .21), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), NBI); m.frustumCulled = false; m.count = 0; scene.add(m); return m; })();
+  const billets = [], NBI = 30, mBillet = (() => { const c = nouvelleToile(); c.width = 128; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#7fd08a'; x.fillRect(0, 0, 128, 64); x.strokeStyle = '#1d5b2b'; x.lineWidth = 5; x.strokeRect(6, 6, 116, 52); x.fillStyle = '#1d5b2b'; x.font = '700 42px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('€', 64, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.42, .21), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), NBI); m.frustumCulled = false; m.count = 0; scene.add(m); return m; })();
   function lacher(x, z, somme) { const a = al() * 6.28; billets.push({ x: x + Math.sin(a) * .7, z: z + Math.cos(a) * .7, somme, t: 45 }); if (billets.length > NBI) billets.shift(); }
   function majBillets(dt) {
     for (let i = billets.length - 1; i >= 0; i--) { const b = billets[i]; b.t -= dt; if (!volant && !etatH.fin && Math.hypot(b.x - H.x, b.z - H.z) < 1.25) { gagner(b.somme); son.bip(1250, .06); billets.splice(i, 1); } else if (b.t < 0) billets.splice(i, 1); }
@@ -8799,7 +8824,7 @@ const libre = !LIBRE ? null : (() => {
   for (const L of Object.values(LIEUX)) if (L.voiture) for (let i = gares.length - 1; i >= 0; i--) if (!gares[i].perso && dist(gares[i], L) < 8.5) gares.splice(i, 1);
   for (const m of MAGS) for (let i = gares.length - 1; i >= 0; i--) { const X = gares[i].x - m.x, Z = gares[i].z - m.z; if (!gares[i].perso && Math.abs(m.c * X - m.s * Z) < 4.6 && Math.abs(m.s * X + m.c * Z) < 9) gares.splice(i, 1); }      // rien ne se gare devant une porte de magasin
   const DONNEURS = [bord(2, 0, 1, .62), bord(3, 2, 3, .5), bord(1, 4, 0, .5), bord(5, 3, 3, .4)];
-  const texRep = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.85)'); x.fillStyle = g; x.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
+  const texRep = (() => { const c = nouvelleToile(); c.width = 4; c.height = 64; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.85)'); x.fillStyle = g; x.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
   const SIGNES = {}; let trouS = '#0c1219';                 // trouS : couleur des creux d'un pictogramme, celle de son fond
   function jeton(x, X, Y, r, coul, s) {
     x.save(); x.translate(X, Y); x.beginPath(); x.arc(0, 0, r + Math.max(1.1, r * .11), 0, 7); x.fillStyle = 'rgba(0,0,0,.85)'; x.fill(); x.beginPath(); x.arc(0, 0, r, 0, 7); x.fillStyle = coul; x.fill();
@@ -8827,7 +8852,7 @@ const libre = !LIBRE ? null : (() => {
     const g = new THREE.Group(), geoR = new THREE.LatheGeometry([[0, .015], [r * .84, .015], [r * .87, .02], [r, .02], [r, .95]].map(([a, b]) => new THREE.Vector2(a, b)), 36), uvR = geoR.attributes.uv; for (let i = 0; i < uvR.count; i++) uvR.setY(i, [.80, .70, .03, .03, .98][i % 5]);
     const cyl = new THREE.Mesh(geoR, new THREE.MeshBasicMaterial({ color: coul, map: texRep, transparent: true, opacity: .75, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); g.add(cyl);
     if (signe) {
-      const c = document.createElement('canvas'); c.width = 128; c.height = 160; const x = c.getContext('2d'); x.beginPath(); x.arc(64, 62, 55, .30 * Math.PI, .70 * Math.PI, true); x.lineTo(64, 152); x.closePath(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 7; x.fillStyle = '#fff'; x.fill(); x.shadowBlur = 0; jeton(x, 64, 62, 46, coul, signe);
+      const c = nouvelleToile(); c.width = 128; c.height = 160; const x = c.getContext('2d'); x.beginPath(); x.arc(64, 62, 55, .30 * Math.PI, .70 * Math.PI, true); x.lineTo(64, 152); x.closePath(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 7; x.fillStyle = '#fff'; x.fill(); x.shadowBlur = 0; jeton(x, 64, 62, 46, coul, signe);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, toneMapped: false })); s.center.set(.5, 0); s.position.y = 2.1; g.add(s); g.signe = s;
     }
     g.cyl = cyl; g.visible = false; scene.add(g); return g;
@@ -9010,7 +9035,7 @@ const libre = !LIBRE ? null : (() => {
   const place = (C, d, lat) => { const p = C.P[pointA(C, d)]; return { x: p.x - p.tz * lat, z: p.z + p.tx * lat, cap: Math.atan2(p.tx, p.tz) }; };
 
   let rivaux = [];
-  const ligneC = (() => { const c = document.createElement('canvas'); c.width = 112; c.height = 16; const x = c.getContext('2d'); for (let i = 0; i < 14; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#16181c' : '#f4f4f0'; x.fillRect(i * 8, j * 8, 8, 8); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; const m = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 1.8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false, color: '#c9c9c9' })); m.visible = false; m.renderOrder = 1; scene.add(m); return m; })();
+  const ligneC = (() => { const c = nouvelleToile(); c.width = 112; c.height = 16; const x = c.getContext('2d'); for (let i = 0; i < 14; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#16181c' : '#f4f4f0'; x.fillRect(i * 8, j * 8, 8, 8); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; const m = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 1.8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false, color: '#c9c9c9' })); m.visible = false; m.renderOrder = 1; scene.add(m); return m; })();
   sac.courses ??= {};
   const rangEcrit = (r) => r === 1 ? '1er' : r + 'e';
   RAYONS.course = (n) => { const C = tracerC(CIRCUITS[n]); return NIVEAUX.map((N, k) => { const b = sac.courses[n + k]; return { nom: N.nom, detail: `${(C.lg * C.tours / 1000).toFixed(1).replace('.', ',')} km, 1er : ${EURO(N.mise * 3)}${b ? `, meilleur : ${rangEcrit(b)}` : ''}`, ico: 'drapeau', prix: N.mise, acheter() { lancerCourse(n, k); } }; }); };
@@ -9196,7 +9221,7 @@ const libre = !LIBRE ? null : (() => {
 
   /* ---------- Fond de carte : relief peint une fois, routes en tracés ---------- */
   const FC = (() => {
-    const X0 = PAYS.BX0, X1 = PAYS.BX1, Z0 = -90, Z1 = PAYS.BZ1, pas = FAIBLE ? 4 : BEAU ? 2 : 2.5, W = Math.floor((X1 - X0) / pas), Hh = Math.floor((Z1 - Z0) / pas), c = document.createElement('canvas'); c.width = W; c.height = Hh; const x = c.getContext('2d'), I = x.createImageData(W, Hh), D = I.data, HT = new Float32Array(W * Hh);
+    const X0 = PAYS.BX0, X1 = PAYS.BX1, Z0 = -90, Z1 = PAYS.BZ1, pas = FAIBLE ? 4 : BEAU ? 2 : 2.5, W = Math.floor((X1 - X0) / pas), Hh = Math.floor((Z1 - Z0) / pas), c = nouvelleToile(); c.width = W; c.height = Hh; const x = c.getContext('2d'), I = x.createImageData(W, Hh), D = I.data, HT = new Float32Array(W * Hh);
     for (let j = 0, k = 0; j < Hh; j++) { const z = Z0 + (j + .5) * pas; for (let i = 0; i < W; i++, k++) { const X = X0 + (i + .5) * pas; HT[k] = z > PAYS.Z0 ? PAYS.terrain(X, z) : X < QR.OX ? melange(melange(Math.max(0, QR.relief(X, z)), 34 + 70 * bruit(X / 130 + 2, z / 150 + 12) * lisse(-620, -900, X) + 16 * bruit(X / 60, z / 60), Math.max(lisse(-600, -690, X), lisse(-40, -80, z))), PAYS.terrain(X, PAYS.Z0 + 1), lisse(520, PAYS.Z0, z) * lisse(-520, -640, X)) : X > QR.RIVE ? Math.min(-.8, QR.sol(X, 500)) : .1; } }
     const { VV, LAC, IND, AERO } = PAYS, T = [0, 0, 0], met = (r, g, b, t) => { T[0] += (r - T[0]) * t; T[1] += (g - T[1]) * t; T[2] += (b - T[2]) * t; };
     for (let j = 0, k = 0; j < Hh; j++) { const z = Z0 + (j + .5) * pas, bordM = z > PAYS.Z0 ? PAYS.cote(z) - 60 : QR.RIVE - 1; for (let i = 0; i < W; i++, k++) {
@@ -9298,7 +9323,7 @@ const libre = !LIBRE ? null : (() => {
   function ouvrirCarte() {
     if (ouverte || etatH.fin || etat !== 'jeu') return; relacher(); ouverte = 'carte'; if (document.pointerLockElement) { verrou = false; document.exitPointerLock(); } uiC.hidden = false; doigtsC.clear(); elan.x = elan.z = 0;
     const li = $('#c-legende'); if (!li.children.length) for (const [s, coul, nom] of LEG) {
-      const b = document.createElement('button'), c = document.createElement('canvas'), t = document.createElement('span'); c.width = c.height = 66; pastille(c.getContext('2d'), 33, 33, 30, coul, s); t.textContent = nom; b.type = 'button'; b.append(c, t); li.append(b);
+      const b = document.createElement('button'), c = nouvelleToile(), t = document.createElement('span'); c.width = c.height = 66; pastille(c.getContext('2d'), 33, 33, 30, coul, s); t.textContent = nom; b.type = 'button'; b.append(c, t); li.append(b);
       b.onclick = () => { const o = centre(), L = reperesCarte().filter((q) => (s === 'bourse' ? q.braq && !sac.biens[q.cle] : s === 'euro' ? sac.biens[q.cle === 'garage' ? 'garagePied' : q.cle] : q.signe === s) && !q.connu).sort((p, q) => dist(p, o) - dist(q, o)); if (!L.length) { noteCarte(s === 'mission' ? 'Une mission est déjà en cours.' : s === 'vue' ? 'Tu as tout découvert, bravo.' : s === 'euro' ? 'Achète ton premier commerce au comptoir.' : s === 'auto' ? 'Tu es au volant de ta voiture.' : 'Aucun lieu de ce genre pour l\'instant.'); return; } son.bip(1200, .05); if (!mission) viserDest(L[0]); allerA(L[0]); };
     }
     const T = [['Missions', sac.reussies], ['Paquets', `${sac.paquets.length} / ${PAQUETS.length}`], ['Lieux', `${sac.vues.length} / ${VUES.length}`], ['Garage', `${sac.garage.length} / 6`], ['À toi', Object.keys(sac.biens).length], ['Par minute', EURO(Object.keys(sac.biens).reduce((t, n) => t + (sac.biens[n].casse ? 0 : gainB(n)), 0))]]; $('#c-progres').innerHTML = T.map(([a, b]) => `<span>${a}<b>${b}</b></span>`).join('');
@@ -9526,7 +9551,7 @@ const libre = !LIBRE ? null : (() => {
   {
     const VIFS_ = ['#d8423a', '#f0a72a', '#3a8f5a', '#2f6fb5', '#efe8da', '#7b4aa0', '#e36f9b', '#24272d', '#58b0c4', '#c8b03a'], h_ = Math.random, un = (T) => T[Math.floor(h_() * T.length)];
     /* Une seule planche pour toutes les enseignes et images */
-    const planche = (h = 1024) => { const c = document.createElement('canvas'); c.width = 2048; c.height = hP_ = h; cx_ = cy_ = ch_ = 0; CASES = {}; px = c.getContext('2d'); return c; }; let px, CASES, cx_, cy_, ch_, hP_; const pl = planche(), CASES1 = CASES;
+    const planche = (h = 1024) => { const c = nouvelleToile(); c.width = 2048; c.height = hP_ = h; cx_ = cy_ = ch_ = 0; CASES = {}; px = c.getContext('2d'); return c; }; let px, CASES, cx_, cy_, ch_, hP_; const pl = planche(), CASES1 = CASES;
     const caseP = (nom, l, h, f) => { if (cx_ + l > 2048) { cx_ = 0; cy_ += ch_ + 4; ch_ = 0; } px.save(); px.beginPath(); px.rect(cx_, cy_, l, h); px.clip(); px.translate(cx_, cy_); f(px, l, h); px.restore(); CASES[nom] = [(cx_ + 1) / 2048, 1 - (cy_ + h - 1) / hP_, (cx_ + l - 1) / 2048, 1 - (cy_ + 1) / hP_]; cx_ += l + 4; ch_ = Math.max(ch_, h); };
     const texte = (t, f, c, signe) => (x, l, h) => { x.fillStyle = f; x.fillRect(0, 0, l, h); x.fillStyle = x.strokeStyle = c; const g = signe ? h * .95 : 0; if (signe) { x.save(); x.translate(h * .62, h / 2); signer(x, signe, h / 82); x.restore(); } x.font = `800 ${h * .62}px Arial`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, (l + g) / 2, h * .54, l - g - 24); };
     caseP('E:armurerie', 1000, 128, texte('ARMURERIE', '#1a1410', '#ffcf6a', 'arme')); caseP('E:superette', 1000, 128, texte('SUPÉRETTE', '#d2601a', '#fff4dc', 'caisse')); caseP('E:mode', 1000, 128, texte('ATELIER NOVA', '#10231f', '#d9f5ec', 'habit'));
@@ -9559,7 +9584,7 @@ const libre = !LIBRE ? null : (() => {
       ['tomates 2,40', 'oranges 2,20', 'salades 0,90', 'aubergines 2,60', 'citrons 2,90', 'carottes 1,20', 'pommes 1,90', 'patates 1,10', 'poivrons 2,80', 'courgettes 1,70', 'prunes 3,10', 'pêches 3,40'].forEach((t) => { const [n, p] = t.split(' '); caseP('p:' + n, 156, 64, (x) => { x.fillStyle = '#20302a'; x.fillRect(0, 0, 156, 64); x.strokeStyle = '#d8b070'; x.lineWidth = 5; x.strokeRect(2, 2, 152, 60); x.fillStyle = '#fff4dc'; x.textAlign = 'center'; x.font = '700 21px Arial'; x.fillText(n, 78, 27, 140); x.fillStyle = '#ffd86a'; x.font = '800 25px Arial'; x.fillText(p, 78, 53); }); });
       const P = { C: CASES, m: matPlanche(c) }; planche3 = () => P; return P;
     };
-    const toile = (f) => { const c = document.createElement('canvas'); c.width = c.height = BEAU ? 512 : 256; const x = c.getContext('2d'); f(x, c.width); const d = x.getImageData(0, 0, c.width, c.width); for (let i = 0; i < d.data.length; i += 4) { const v = (h_() - .5) * 10; d.data[i] += v; d.data[i + 1] += v; d.data[i + 2] += v; } x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return new THREE.MeshBasicMaterial({ map: t, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); };
+    const toile = (f) => { const c = nouvelleToile(); c.width = c.height = BEAU ? 512 : 256; const x = c.getContext('2d'); f(x, c.width); const d = x.getImageData(0, 0, c.width, c.width); for (let i = 0; i < d.data.length; i += 4) { const v = (h_() - .5) * 10; d.data[i] += v; d.data[i + 1] += v; d.data[i + 2] += v; } x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return new THREE.MeshBasicMaterial({ map: t, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); };
     const carreaux = (a, b) => toile((x, l) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? a : b; x.fillRect(i * l / 4, j * l / 4, l / 4, l / 4); x.strokeStyle = 'rgba(60,55,50,.35)'; x.lineWidth = l / 256; x.strokeRect(i * l / 4, j * l / 4, l / 4, l / 4); } }), parquet = (t) => toile((x, l) => { for (let i = 0; i < 8; i++) for (let k = 0; k < 2; k++) { x.fillStyle = `hsl(${t} ${34 + h_() * 8}% ${36 + h_() * 12}%)`; const y = k * l / 2 + (i % 2 ? l / 4 : 0); for (const q of [0, -l]) { x.fillRect(i * l / 8, y + q, l / 8, l / 2); x.strokeStyle = 'rgba(20,10,4,.5)'; x.strokeRect(i * l / 8, y + q, l / 8, l / 2); } } });
     /* Lumière d'intérieur peinte par la forme : face, hauteur et plafonniers ; une couleur au-dessus de 1 brille d'elle-même */
     const eclaire = (o, cle, ombre) => { const m = new THREE.MeshBasicMaterial(o); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vEcl;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -10597,7 +10622,7 @@ const libre = !LIBRE ? null : (() => {
   /** Remet chaque engin à sa place, comme au premier jour. */
   function rangerEngins() { flotteE.forEach((e, i) => { const [, x, z, cap] = PLACES_E[i]; Object.assign(e, { x, z, cap, y: surEau(e) ? profond(x, z, 0) ?? 0 : CITE.sol(x, z), etat: 'gare', vx: 0, vz: 0, vr: 0, v: 0, sante: 100, feu: 0, tombe: false, pale: 0, phase: -1 }); e.alt = e.y; if (!gares.includes(e)) gares.push(e); }); H.voile = H.nage = null; H.roule0 = H.tang0 = 0; }
   // Aires d'atterrissage peintes au sol
-  { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = '#f2efe6'; x.lineWidth = 12; x.beginPath(); x.arc(128, 128, 112, 0, 7); x.stroke(); x.fillRect(76, 70, 22, 116); x.fillRect(158, 70, 22, 116); x.fillRect(90, 117, 80, 22); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = matiere(new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); for (const [g, X, Z] of PLACES_E) if (g === 'helico') { const o = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), m); o.position.set(X, CITE.sol(X, Z) + .03, Z); o.receiveShadow = true; scene.add(o); } }
+  { const c = nouvelleToile(); c.width = c.height = 256; const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = '#f2efe6'; x.lineWidth = 12; x.beginPath(); x.arc(128, 128, 112, 0, 7); x.stroke(); x.fillRect(76, 70, 22, 116); x.fillRect(158, 70, 22, 116); x.fillRect(90, 117, 80, 22); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = matiere(new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); for (const [g, X, Z] of PLACES_E) if (g === 'helico') { const o = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), m); o.position.set(X, CITE.sol(X, Z) + .03, Z); o.receiveShadow = true; scene.add(o); } }
 
   /* ---------- Poses du héros aux commandes ---------- */
   Object.assign(foule.ROLES, {
@@ -10812,7 +10837,7 @@ const libre = !LIBRE ? null : (() => {
     let g = 907; const h = () => (g = (g * 16807) % 2147483647) / 2147483647, L = [], ok = (x, z, c) => { const s = Math.sin(c), k = Math.cos(c); let y0 = null; for (let d = -42; d <= 62; d += 3.4) for (const l of [-2.6, 0, 2.6]) { const X = x + s * d + k * l, Z = z + k * d - s * l, y = CITE.sol(X, Z); y0 ??= y; if (Math.abs(y - y0) > 1.6 || profond(X, Z, -.4) !== null || [...mursPres(X, Z, 1)].length || [...CITE.poteaux(X, Z, 1)].length) return false; y0 = y; } for (let d = -42; d < 60; d += 12) { const q = PAYS.proche(x + s * d, z + k * d); if (z > 676 && q && q.R.genre !== 4 && q.e < 2) return false; } return !L.some((r) => Math.hypot(r.x - x, r.z - z) < 170); };
     const zones = [[PAYS.AERO.x - 170, PAYS.AERO.x + 150, PAYS.AERO.z - 60, PAYS.AERO.z + 60, 2], [343, 414, 20, 200, 1], [352, 380, 210, 640, 2], [PAYS.BX0 + 120, 330, 720, 1080, 3], [PAYS.BX0 + 120, 700, 1250, 2550, 5]]; for (const [a, b, c, d, n] of zones) { let f = 0; for (let k = 0; k < 420 && f < n; k++) { const x = a + (b - a) * h(), z = c + (d - c) * h(), cap = h() * 6.283; if (ok(x, z, b - a < 80 ? (h() < .5 ? 0 : Math.PI) + (h() - .5) * .1 : cap)) { L.push({ x, z, cap: 0 }); const r = L.at(-1); r.cap = b - a < 80 ? 0 : cap; if (b - a < 80 && !L.slice(0, -1).length) r.cap = 0; r.y = CITE.sol(x, z); f++; } } } return L;
   })();
-  if (RAMPES.length) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#f2ede0'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#e8541c'; for (let k = -2; k < 5; k++) { x.beginPath(); x.moveTo(64, k * 44); x.lineTo(128, k * 44 + 44); x.lineTo(128, k * 44 + 66); x.lineTo(64, k * 44 + 22); x.lineTo(0, k * 44 + 66); x.lineTo(0, k * 44 + 44); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (RAMPES.length) { const c = nouvelleToile(); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#f2ede0'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#e8541c'; for (let k = -2; k < 5; k++) { x.beginPath(); x.moveTo(64, k * 44); x.lineTo(128, k * 44 + 44); x.lineTo(128, k * 44 + 66); x.lineTo(64, k * 44 + 22); x.lineTo(0, k * 44 + 66); x.lineTo(0, k * 44 + 44); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const a = RL / 2, w = RW, p = [], u = []; const q4 = (A, B, C, D, t0) => { for (const [v, m] of [[A, [0, 0]], [B, [1, 0]], [C, [1, 1]], [A, [0, 0]], [C, [1, 1]], [D, [0, 1]]]) { p.push(...v); u.push(t0 ? .5 : m[0], t0 ? .02 : m[1]); } }; q4([w, .02, -a], [-w, .02, -a], [-w, RH, a], [w, RH, a]); q4([-w, .0, a], [w, .0, a], [w, RH, a], [-w, RH, a], 1); q4([w, 0, -a], [w, 0, a], [w, RH, a], [w, .02, -a], 1); q4([-w, 0, a], [-w, 0, -a], [-w, .02, -a], [-w, RH, a], 1);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.computeVertexNormals(); const m = new THREE.InstancedMesh(g, matiere(new THREE.MeshStandardMaterial({ map: t, roughness: .7, side: THREE.DoubleSide })), RAMPES.length); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; RAMPES.forEach((r, i) => { QR.pente(r.x, r.z, PN); const s = Math.sin(r.cap), k = Math.cos(r.cap); m.setMatrixAt(i, ME.compose(VE.set(r.x, r.y - .05, r.z), QE.setFromEuler(EE.set(Math.asin(borne(PN.nx * s + PN.nz * k, -1, 1)), r.cap, 0)), UE)); r.mur = 0; }); scene.add(m); }
   /** Hauteur de la voiture au-dessus du sol : elle monte sur le tremplin puis vole. */
@@ -10835,7 +10860,7 @@ const libre = !LIBRE ? null : (() => {
 
   /* ---------- Tuning : nitro, pneus, néons, peintures ---------- */
   const NEONS = [['cyan', '#28e6ff'], ['violet', '#b04bff'], ['vert', '#4dff7a'], ['orange', '#ff8a2a']], TEINTES = [['Rouge vif', '#d3141c'], ['Bleu nuit', '#12306e'], ['Or', '#d6a21e'], ['Vert acide', '#7ed321'], ['Noir profond', '#0c0d10'], ['Blanc nacré', '#f3f1ea']], uiN = $('#btn-nitro'); let boost = 0;
-  const mapN = (() => { const c = document.createElement('canvas'), W = 64, L = 128, x = (c.width = W, c.height = L, c.getContext('2d')), d = x.createImageData(W, L); for (let j = 0; j < L; j++) for (let i = 0; i < W; i++) { const u = Math.max(0, Math.abs(i + .5 - W / 2) - W * .235), v = Math.max(0, Math.abs(j + .5 - L / 2) - L * .345), q = Math.max(0, 1 - Math.hypot(u / (W * .265), v / (L * .155))), k = (j * W + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = 255; d.data[k + 3] = 255 * q * q; } x.putImageData(d, 0, 0); return new THREE.CanvasTexture(c); })(), lueurN = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: mapN, color: '#28e6ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); lueurN.visible = false; lueurN.renderOrder = 2; lueurN.userData.mobile = true; scene.add(lueurN);
+  const mapN = (() => { const c = nouvelleToile(), W = 64, L = 128, x = (c.width = W, c.height = L, c.getContext('2d')), d = x.createImageData(W, L); for (let j = 0; j < L; j++) for (let i = 0; i < W; i++) { const u = Math.max(0, Math.abs(i + .5 - W / 2) - W * .235), v = Math.max(0, Math.abs(j + .5 - L / 2) - L * .345), q = Math.max(0, 1 - Math.hypot(u / (W * .265), v / (L * .155))), k = (j * W + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = 255; d.data[k + 3] = 255 * q * q; } x.putImageData(d, 0, 0); return new THREE.CanvasTexture(c); })(), lueurN = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: mapN, color: '#28e6ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); lueurN.visible = false; lueurN.renderOrder = 2; lueurN.userData.mobile = true; scene.add(lueurN);
   const OPTS = ['nitro', 'pneus', 'neon'], copierOpts = (e) => ({ nitro: e.nitro, pneus: e.pneus, neon: e.neon }); { const F = RAYONS.garage; RAYONS.garage = (n) => { const e = volant; if (!e) return F(n); const garder = () => { if (e.perso) sac.perso = { ...sac.perso, ...copierOpts(e) }; }; return [...F(n), { nom: 'Nitro', detail: 'une poussée de 2 secondes, se recharge', ico: 'flamme', prix: 1200, pris: () => e.nitro, acheter() { e.nitro = true; garder(); } }, { nom: 'Pneus sport', detail: 'plus d\'adhérence', ico: 'cle', prix: 600, pris: () => e.pneus, acheter() { e.pneus = true; garder(); reglerMoteur(e); } }, ...NEONS.map(([t, c]) => ({ nom: `Néon ${t}`, detail: 'sous la caisse, visible la nuit', ico: 'eclair', teinte: c, prix: 350, pris: () => e.neon === c, acheter() { e.neon = c; garder(); } })), ...(e.perso ? [] : TEINTES.map(([t, c]) => ({ nom: t, detail: 'peinture au choix', ico: 'auto', teinte: c, prix: 250, acheter() { e.coul.set(c); if (CONNU.auto === e) CONNU.auto = null; } })))]; }; }
   const nitroPrete = () => volant?.nitro && !volant.engin && (volant.gaz_ ?? 1) >= 1, lancerNitro = () => { if (etat !== 'jeu' || !nitroPrete()) return; volant.gaz_ = 0; boost = dureeN(); son.effet('explosion', .22); cam.secousse = 1.2; }; uiN.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); lancerNitro(); };
   function majTuning(dt) {
@@ -10909,7 +10934,7 @@ const libre = !LIBRE ? null : (() => {
   }
   { let P = new Map(), e0 = 0; const zone_ = $('#photo-zone'); zone_.onpointerdown = (e) => { P.set(e.pointerId, [e.clientX, e.clientY]); try { zone_.setPointerCapture(e.pointerId); } catch { /* idem */ } e0 = 0; }; zone_.onpointermove = (e) => { const a = P.get(e.pointerId); if (!a || !ph) return; if (P.size === 2) { P.set(e.pointerId, [e.clientX, e.clientY]); const [u, v] = [...P.values()], d = Math.hypot(u[0] - v[0], u[1] - v[1]); if (e0) ph.d = borne(ph.d * e0 / d, 1.6, 40); e0 = d; return; } ph.a -= (e.clientX - a[0]) * .006; ph.t = borne(ph.t - (e.clientY - a[1]) * .005, -1.3, .5); P.set(e.pointerId, [e.clientX, e.clientY]); }; zone_.onpointerup = zone_.onpointercancel = (e) => { P.delete(e.pointerId); e0 = 0; }; zone_.onwheel = (e) => { if (ph) ph.d = borne(ph.d * (e.deltaY > 0 ? 1.1 : .9), 1.6, 40); }; }
   let urlP = null; function declencherPhoto() {
-    afficherTout(0); majPhoto(); post.rendre(0); const S = rendu.domElement, c = document.createElement('canvas'); c.width = S.width; c.height = S.height; const x = c.getContext('2d'); x.drawImage(S, 0, 0); for (const [m, k, o] of FILTRES[filtre][1]) { x.globalCompositeOperation = m; x.globalAlpha = o; x.fillStyle = k; x.fillRect(0, 0, c.width, c.height); } x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    afficherTout(0); majPhoto(); post.rendre(0); const S = rendu.domElement, c = nouvelleToile(); c.width = S.width; c.height = S.height; const x = c.getContext('2d'); x.drawImage(S, 0, 0); for (const [m, k, o] of FILTRES[filtre][1]) { x.globalCompositeOperation = m; x.globalAlpha = o; x.fillStyle = k; x.fillRect(0, 0, c.width, c.height); } x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
     sac.stats.photos++; sale = true; son.bip(2300, .04); c.toBlob((b) => { if (!b) return; if (urlP) URL.revokeObjectURL(urlP); urlP = URL.createObjectURL(b); const f = new File([b], 'epingle.jpg', { type: 'image/jpeg' }), part = $('#photo-partage'); $('#photo-img').src = urlP; $('#photo-vue').hidden = false; part.hidden = !navigator.canShare?.({ files: [f] }); part.onclick = () => navigator.share({ files: [f] }).catch(() => {}); }, 'image/jpeg', .92);
   }
   $('#photo-fermer').onclick = () => fermer(); $('#photo-prendre').onclick = declencherPhoto; $('#photo-filtre').onclick = () => choisirFiltre((filtre + 1) % FILTRES.length); $('#photo-reprendre').onclick = () => { $('#photo-vue').hidden = true; };
@@ -11258,7 +11283,7 @@ const libre = !LIBRE ? null : (() => {
     for (let i = 0; i < P.length; i += 3) { let r = amb + .07 * N[i + 1], v = r, b = r; for (const [x, y, z, f, c] of lampes) { const dx = x - P[i], dy = y - P[i + 1], dz = z - P[i + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + .01, n = Math.max(.12, (dx * N[i] + dy * N[i + 1] + dz * N[i + 2]) / d) * f / (1 + d * d * .16); r += n * c.r; v += n * c.g; b += n * c.b; } C[i] *= Math.min(1.5, r); C[i + 1] *= Math.min(1.5, v); C[i + 2] *= Math.min(1.5, b); }
     return g;
   }
-  const toile = (l, h, f) => { const c = document.createElement('canvas'); c.width = l; c.height = h; f(c.getContext('2d'), l, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const toile = (l, h, f) => { const c = nouvelleToile(); c.width = l; c.height = h; f(c.getContext('2d'), l, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const ecran = (t, l, h, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshBasicMaterial({ map: t, fog: false, transparent: true, alphaTest: .02 })); m.position.set(x, y, z); m.rotation.y = ry; return m; };
   const texte = (t, coul, fond = null, taille = 92) => toile(512, 128, (x, l, h) => { if (fond) { x.fillStyle = fond; x.fillRect(0, 0, l, h); } x.font = `italic 800 ${taille}px "Barlow Condensed", Arial Narrow, Arial`; x.textAlign = 'center'; x.textBaseline = 'middle'; while (x.measureText(t).width > l - 30 && taille > 20) x.font = `italic 800 ${taille -= 4}px "Barlow Condensed", Arial Narrow, Arial`; x.shadowColor = coul; x.shadowBlur = 16; x.fillStyle = coul; x.fillText(t, l / 2, h / 2 + 4); x.fillText(t, l / 2, h / 2 + 4); });
   const vueVille = toile(1024, 256, (x, l, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#6fb0e6'); g.addColorStop(.62, '#cfe4f0'); g.addColorStop(1, '#f3d9b4'); x.fillStyle = g; x.fillRect(0, 0, l, h); x.fillStyle = '#3f86a8'; x.fillRect(0, h * .74, l, h * .26); let k = 5; const r = () => (k = k * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 70; i++) { const w = 12 + r() * 34, q = 26 + r() * 112 * (i % 3 ? .6 : 1), X = r() * l; x.fillStyle = `hsl(${205 + r() * 25} ${12 + r() * 14}% ${38 + r() * 30}%)`; x.fillRect(X, h * .8 - q, w, q); x.fillStyle = 'rgba(255,240,200,.35)'; for (let a = 3; a < w - 3; a += 6) for (let b = 5; b < q - 5; b += 9) if (r() < .5) x.fillRect(X + a, h * .8 - q + b, 2.5, 4); } x.fillStyle = '#4b7a4e'; for (let i = 0; i < 60; i++) { x.beginPath(); x.arc(r() * l, h * .86 + r() * 30, 9 + r() * 14, 0, 7); x.fill(); } });
@@ -11340,7 +11365,7 @@ const libre = !LIBRE ? null : (() => {
     return finir_(K);
   }
   const vueFeu = toile(128, 96, (x, l, h) => { for (let i = 0; i < 26; i++) { const X = 14 + i * 4, H_ = 26 + 44 * Math.abs(Math.sin(i * 2.3)), g = x.createLinearGradient(0, h, 0, h - H_); g.addColorStop(0, '#fff3b0'); g.addColorStop(.4, 'rgba(255,150,40,.9)'); g.addColorStop(1, 'rgba(220,40,10,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(X - 11, h); x.quadraticCurveTo(X - 8, h - H_ * .5, X, h - H_); x.quadraticCurveTo(X + 8, h - H_ * .5, X + 11, h); x.fill(); } });
-  const cTele = document.createElement('canvas'); cTele.width = 256; cTele.height = 144; const texTele = new THREE.CanvasTexture(cTele); texTele.colorSpace = THREE.SRGBColorSpace; let jukebox = -1, chaine = 0, tTele = 0;
+  const cTele = nouvelleToile(); cTele.width = 256; cTele.height = 144; const texTele = new THREE.CanvasTexture(cTele); texTele.colorSpace = THREE.SRGBColorSpace; let jukebox = -1, chaine = 0, tTele = 0;
   const INFOS = ['Le port agrandi l\'an prochain', 'Un automobiliste fait la une', 'Fête foraine : le record de la grande roue', 'Le chat du boulanger retrouvé', 'Météo : quelques averses en soirée', 'La commissaire promet du calme'], CHAINES = [['INFO 24', '#c0282e'], ['SPORT', '#1f7a4c'], ['CLIPS', '#6a2f9a']];
   function peindreTele() {
     const x = cTele.getContext('2d'), [n, c] = CHAINES[chaine], t = uTemps.value; x.fillStyle = c; x.fillRect(0, 0, 256, 144);
@@ -11976,7 +12001,7 @@ const libre = !LIBRE ? null : (() => {
   /* ---------- Carte, téléphone ---------- */
   { const N = { avion: 'Avion postal', voltige: 'Avion de voltige', jet: 'Jet privé' }; let k = 0; for (const [g, x, z] of PLACES_E) if (g in N) ajouterLieu('avion' + (++k), { x, z, coul: '#ffb35c', nom: N[g], signe: 'avion', r: .4 }); for (const n in LIEUX) if (/^avion\d/.test(n)) { LIEUX[n].g.cyl.scale.setScalar(.001); LIEUX[n].g.position.y += 1.3; } }
   // Grande enseigne sur le toit de l'aérogare
-  { const c = document.createElement('canvas'); c.width = 1024; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#17324a'; x.fillRect(0, 0, 1024, 96); x.fillStyle = '#ffb35c'; x.fillRect(0, 88, 1024, 8); x.fillStyle = '#fff'; x.font = '800 62px "Barlow Condensed", Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('AÉROPORT DE L\'ÉPINGLE', 512, 47); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(28, 2.6), new THREE.MeshBasicMaterial({ map: t, color: '#d8d8d8' })), A = PAYS.AERO, r = Math.atan2(-.27, .963), a = -92, b = -53.2; m.position.set(A.x + Math.cos(r) * a + Math.sin(r) * b, 21.0, A.z - Math.sin(r) * a + Math.cos(r) * b); m.rotation.y = r; m.userData.mobile = true; scene.add(m); }
+  { const c = nouvelleToile(); c.width = 1024; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#17324a'; x.fillRect(0, 0, 1024, 96); x.fillStyle = '#ffb35c'; x.fillRect(0, 88, 1024, 8); x.fillStyle = '#fff'; x.font = '800 62px "Barlow Condensed", Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('AÉROPORT DE L\'ÉPINGLE', 512, 47); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(28, 2.6), new THREE.MeshBasicMaterial({ map: t, color: '#d8d8d8' })), A = PAYS.AERO, r = Math.atan2(-.27, .963), a = -92, b = -53.2; m.position.set(A.x + Math.cos(r) * a + Math.sin(r) * b, 21.0, A.z - Math.sin(r) * a + Math.cos(r) * b); m.rotation.y = r; m.userData.mobile = true; scene.add(m); }
   APPS.splice(2, 0, ['Vols', 'avion', '#ffb35c', () => { const c = centre(), itin = (P) => () => { fermer(); dest = { x: P.x, z: P.z }; planRoute(); }, s = sac.vol, non = !!mission || !!PO.etoiles || !!piece; return [elT('p', 't-note', `<b>Pilotage</b> : ${tactile_() ? 'Gaz pour accélérer, Frein pour ralentir, le joystick pour piloter.' : 'Espace pour accélérer, C pour ralentir, flèches pour piloter, 1 à 4 pour les figures.'} Sans rien toucher, l'avion vole droit.`), mission ? rangT('croix', 'Abandonner', mission.titre, '', () => { fermer(); echouer('Abandonnée'); }) : elT('p', 't-note', s.brevet ? '<b>Brevet obtenu.</b> Le jet privé est libre.' : '<b>Commence par l\'école</b> : elle donne le brevet et le jet privé.'), ...VOLS.map((b) => rangT(b.ico, b.nom, b.detail, nB_(b.k) ? `× ${nB_(b.k)}` : '', () => { fermer(); b.f(); }, non)),
     ...[['avion3', 'Taxi pour l\'aéroport'], ['avion4', 'Taxi pour la piste de la baie']].map(([n, nom]) => { const L = LIEUX[n], d = dist(L, c), p = Math.max(10, Math.round(d / 25) * 2); return rangT('taxi', nom, KM(d), EURO(p), payer(p, () => deposerTaxi(L)), non || sac.argent < p || d < 60); }), ...Object.keys(LIEUX).filter((n) => /^avion\d/.test(n)).sort((a, b) => dist(LIEUX[a], c) - dist(LIEUX[b], c)).map((n) => rangT('avion', LIEUX[n].nom, `${zoneDe(LIEUX[n])}, ${KM(dist(LIEUX[n], c))}`, 'Y aller', itin(LIEUX[n]), !!mission)), rangT('cle', 'Sens du manche', prefs.manche ? 'vers le bas pour monter, comme un vrai avion' : 'vers le haut pour monter', 'Changer', () => { prefs.manche = !prefs.manche; sale = true; pageTel('Vols'); }), elT('p', 't-note', `Atterrissages : ${s.poses}, dont ${s.parfaits} parfaits. Colis livrés : ${s.colis}. Meilleur enchaînement : ${s.record} points.${s.raid ? ` Course aérienne : ${String(s.raid).replace('.', ',')} s.` : ''}`)]; }]);
 
@@ -12270,7 +12295,7 @@ const libre = !LIBRE ? null : (() => {
   function pouf(x, y, z, vx, vz, coul, g, d) { const p = poufs[nPf = (nPf + 1) % poufs.length]; p.t = p.d = d; p.g = g; p.vx = vx; p.vz = vz; p.s.position.set(x, y, z); p.s.material.color.set(coul); p.s.material.rotation = al() * 6; p.s.visible = true; }
   // Marques : vingt-quatre carrés dans une seule géométrie, donc un seul dessin
   const NT = 24, trous = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 1, 16, 16, 15); g.addColorStop(0, 'rgba(8,8,9,1)'); g.addColorStop(.28, 'rgba(18,17,16,.95)'); g.addColorStop(.36, 'rgba(196,188,176,.55)'); g.addColorStop(1, 'rgba(170,162,150,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+    const c = nouvelleToile(); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 1, 16, 16, 15); g.addColorStop(0, 'rgba(8,8,9,1)'); g.addColorStop(.28, 'rgba(18,17,16,.95)'); g.addColorStop(.36, 'rgba(196,188,176,.55)'); g.addColorStop(1, 'rgba(170,162,150,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
     const G = new THREE.BufferGeometry(), pos = new Float32Array(NT * 12), uv = new Float32Array(NT * 8), id = []; for (let k = 0; k < NT; k++) { uv.set([0, 0, 1, 0, 1, 1, 0, 1], k * 8); id.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3); } G.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); G.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); G.setIndex(id);
     const m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.frustumCulled = false; m.userData.mobile = true; scene.add(m); return { pos, G, n: 0 };
   })();
@@ -12449,16 +12474,20 @@ if (MOBILE) {
 if (!QUALITES[prefs.qualite]) prefs.qualite = 'moyenne';
 if (!VOITURES[prefs.voiture]) prefs.voiture = 0;
 const gazon = BEAU && !VILLE ? creerGazon(decor.semer) : null;
-let rendu = null, aaActuel = null, envCible = null;
+let aaActuel = null, envCible = null;
 /** Comme compileAsync de Three.js, sans s'arrêter si une matière est jetée pendant l'attente. */
 const compilerSans = (R, ...a) => new Promise((ok) => { const M = R.compile(...a), voir = () => { for (const m of M) { const p = R.properties.get(m).currentProgram; if (!p || p.isReady()) M.delete(m); } if (M.size) setTimeout(voir, 10); else ok(); }; setTimeout(voir, 10); });
 
 /** Élevée est trop lourde ici : le jeu repart tout seul en Moyenne, au même endroit. */
 let secouru = false, preparation = Promise.resolve(), enPreparation = false;
-function secourir(raison) {
-  if (secouru) return; secouru = true; const avant = prefs.qualite; if (avant !== 'faible') prefs.qualite = avant === 'elevee' ? 'moyenne' : 'faible'; sauver();
-  relancer({ carte: CARTE, epreuve: { ...epreuve.choix }, reprise: enPartie() ? { s: auto.sol.s, lat: auto.sol.lat ?? 0, temps, epreuve: epreuve.photo() } : null, note: `${raison} : le jeu continue en qualité ${prefs.qualite === 'moyenne' ? 'Moyenne' : 'Faible'}.` }, 'Un instant, le jeu s\'allège…');
+function secourir(raison, alleger = true) {
+  if (secouru) return; secouru = true; const avant = prefs.qualite; if (alleger && avant !== 'faible') prefs.qualite = avant === 'elevee' ? 'moyenne' : 'faible'; sauver();
+  relancer({ carte: CARTE, epreuve: { ...epreuve.choix }, reprise: enPartie() ? { s: auto.sol.s, lat: auto.sol.lat ?? 0, temps, epreuve: epreuve.photo() } : null, note: alleger ? `${raison} : le jeu continue en qualité ${prefs.qualite === 'moyenne' ? 'Moyenne' : 'Faible'}.` : raison }, alleger ? 'Un instant, le jeu s\'allège…' : 'Un instant, le jeu revient…');
 }
+/** Retour dans le jeu (raccourci rouvert, autre application) : si le téléphone a gardé la mémoire graphique, l'image est morte et on relance. */
+let dernierRetour = -1e9;
+const verifierRetour = () => { if (document.hidden) return; dernierRetour = performance.now(); setTimeout(() => { if (!document.hidden && !fini.signal.aborted && rendu?.getContext().isContextLost()) secourir('Le jeu est de retour après une pause.', false); }, 1500); };
+document.addEventListener('visibilitychange', verifierRetour, { signal: fini.signal }); addEventListener('pageshow', (e) => { if (e.persisted) verifierRetour(); });
 function appliquerQualite() {
   const q = QUALITES[prefs.qualite];
   textures.regler(TAILLES[prefs.qualite]);
@@ -12478,7 +12507,7 @@ function appliquerQualite() {
     document.body.prepend(rendu.domElement);
     // Un téléphone peut reprendre la mémoire graphique en arrière-plan : on reconstruit le rendu au retour
     rendu.domElement.addEventListener('webglcontextrestored', () => { if (secouru) return; aaActuel = null; appliquerQualite(); }, { signal: fini.signal });
-    rendu.domElement.addEventListener('webglcontextlost', (e) => { if (e.target === rendu.domElement && !document.hidden && !secouru) setTimeout(() => { if (!document.hidden && !fini.signal.aborted) secourir('La carte graphique a décroché'); }, 400); }, { signal: fini.signal });
+    rendu.domElement.addEventListener('webglcontextlost', (e) => { if (e.target === rendu.domElement && !document.hidden && !secouru && performance.now() - dernierRetour > 1500) setTimeout(() => { if (!document.hidden && !fini.signal.aborted) secourir('La carte graphique a décroché'); }, 400); }, { signal: fini.signal });
     // Carte d'environnement : ciel avec soleil éblouissant, montagnes et route, filtrée par PMREM.
     // C'est elle qui se reflète dans le vernis, les vitres, les chromes et la glissière.
     const cuire = () => { const env = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(rendu), monts = decor.lointains.clone();
@@ -12871,7 +12900,7 @@ const auVolant = !VILLE || LIBRE ? null : (() => {
   { const g = new THREE.PlaneGeometry(1, 1, 24, 20), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) * 2, t = p.getY(i) + .5, l = .80 - .14 * t ** 3; p.setXYZ(i, u * l, .955 - .15 * t ** 1.9 - .05 * u * u - .10 * Math.abs(u) ** 7 + .012 * Math.exp(-(((Math.abs(u) - .55) / .09) ** 2)), .96 + t * 1.22 - .16 * u * u * t); } g.computeVertexNormals(); pose(g, laque); }
   for (const x of [.42, -.34]) barre([x, .955, 1.0], [x + .46, .968, .94], .007, M.sombre);                  // essuie-glaces
   // Compteurs et écran central
-  const ecran = (l, h, L, H, x, y, z, inc) => { const c = document.createElement('canvas'); c.width = L; c.height = H; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const o = pose(new THREE.PlaneGeometry(l, h).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: t, color: '#c9c9c9' }), x, y, z); o.rotation.x = inc; return { x: c.getContext('2d'), t, L, H }; };
+  const ecran = (l, h, L, H, x, y, z, inc) => { const c = nouvelleToile(); c.width = L; c.height = H; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const o = pose(new THREE.PlaneGeometry(l, h).rotateY(Math.PI), new THREE.MeshBasicMaterial({ map: t, color: '#c9c9c9' }), x, y, z); o.rotation.x = inc; return { x: c.getContext('2d'), t, L, H }; };
   pose(boite(.37, .135, .13, .035), M.sombre, .36, .985, .585); const cadran = ecran(.34, .115, 512, 173, .36, .985, .518, 0);
   pose(boite(.27, .16, .018, .012), M.sombre, -.02, 1.0, .535); const plan = ecran(.25, .14, 320, 180, -.02, 1.0, .524, 0);
   // Volant, gants et avant-bras
@@ -13595,14 +13624,23 @@ function jouerCarte(n) {
   prefs.carte = n; sauver(); epingleAvance(n, prefs.qualite, prefs.heure);
   relancer({ carte: n, jouer: true, epreuve: { ...epreuve.choix } }, ['Chargement du col…', "Chargement de l'autoroute…", 'Chargement de la ville…', 'Construction de la ville libre…'][n]);
 }
-/** Reconstruit le jeu dans la même page. */
+/** La page peut-elle être rechargée ? Pas dans un cadre, ni quand le réseau ne répond pas : on perdrait le jeu. */
+const rechargeable = async () => {
+  try { if (window.top !== window) return false; sessionStorage.setItem('epingle-relance', 'null'); return (await fetch(location.pathname, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(2500) })).ok; } catch { return false; }
+};
+/** Reconstruit le jeu : page rechargée si possible, sinon dans la même page. */
+let enRelance = false;
 function relancer(etape, texte) {
+  if (enRelance) return; enRelance = true; const recharge = rechargeable();
   { const c = $('#chargement'); c.dataset.carte = etape.carte; delete c.dataset.avance; } $('#message').textContent = texte; $('#message').hidden = false;
-  setTimeout(() => {
+  setTimeout(async () => {
+    const neuve = await recharge;
     fini.abort(); son.fermer(); textures.liberer?.();
     scene.traverse((o) => o.geometry?.dispose());
     post.liberer(); rendu.dispose(); rendu.forceContextLoss(); rendu.domElement.remove();
     window.jeu = null;
+    for (const t of toiles_) { const c = t.deref(); if (c) c.width = c.height = 0; }
+    if (neuve) try { sessionStorage.setItem('epingle-relance', JSON.stringify({ ...etape, texte })); location.reload(); return; } catch { /* stockage plein : même page */ }
     window.epingleRelance = { ...etape, page: pageVierge };
     for (const [k, sel] of ['#menus', '#hud'].entries()) $(sel).outerHTML = pageVierge[k];
     const ancien = $('#jeu'), neuf = document.createElement('script');
