@@ -92,10 +92,6 @@
   .voiture p { color: var(--gris); font-size: 15px; margin: 4px 0 10px; }
   .voiture[aria-pressed=true] { background: var(--blanc); color: var(--encre); }
   .voiture[aria-pressed=true] p { color: #4b5a65; }
-  .stat { display: grid; grid-template-columns: 112px 1fr; align-items: center; font-size: 14px; line-height: 1.5; }
-  .stat span:last-child { height: 6px; border-radius: 3px; background: rgba(127, 145, 158, .35); overflow: hidden; }
-  .stat span:last-child::before { content: ""; display: block; height: 100%; width: var(--v); background: var(--jaune); }
-  .voiture[aria-pressed=true] .stat span:last-child::before { background: var(--encre); }
 
   /* Options */
   .reglage > span, .reglage > label { display: block; font-size: 18px; margin-bottom: 10px; }
@@ -132,8 +128,7 @@
 
   @media (max-width: 760px) and (orientation: landscape) { .ecran:not(.large) { width: min(480px, 62%); } .tactile #progression { left: 45%; width: 20vw; } }
   @media (max-width: 760px) and (orientation: portrait) {
-    #ecran-menu, #ecran-garage { inset: auto 0 0 0; width: 100%; max-height: 62vh; padding-block: 22px; gap: 14px; }
-    #ecran-garage .voiture p { display: none; }
+    #ecran-menu { inset: auto 0 0 0; width: 100%; max-height: 62vh; padding-block: 22px; gap: 14px; }
     #aide { display: none; }
     #carte-route { width: 132px; left: 14px; bottom: 14px; }
     #virage { font-size: 14px; }
@@ -333,12 +328,12 @@
   .segments { border-radius: 13px; background: rgba(255, 255, 255, .09); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); } .segments button { border-radius: 10px; font-size: 16px; font-weight: 600; } .segments button[aria-pressed=true] { background: linear-gradient(#ffd93b, #f5bd00); font-weight: 700; }
   .volume button { border-radius: 11px; background: rgba(255, 255, 255, .11); }
   #liste-voitures { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .voiture { padding: 13px 14px; border-radius: 16px; background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); } .voiture b { font-size: 19px; font-weight: 800; letter-spacing: -.01em; margin-bottom: 6px; } .voiture b i { border-width: 0; box-shadow: inset 0 2px 3px rgba(255, 255, 255, .5), 0 0 0 2px rgba(255, 255, 255, .28); } .voiture p { display: none; }
-  .voiture[aria-pressed=true] { background: rgba(247, 198, 0, .15); color: #fff; box-shadow: inset 0 0 0 2.5px var(--jaune); } .voiture[aria-pressed=true] .stat span:last-child::before { background: var(--jaune); } .stat { grid-template-columns: 84px 1fr; font-size: 12.5px; line-height: 1.6; color: rgba(255, 255, 255, .78); } .stat span:last-child { height: 5px; background: rgba(255, 255, 255, .16); }
+  .voiture[aria-pressed=true] { background: rgba(247, 198, 0, .15); color: #fff; box-shadow: inset 0 0 0 2.5px var(--jaune); }
   #message { background: radial-gradient(circle at 50% 42%, #1d2934, #080c11 70%); font-weight: 600; }
   @media (max-height: 460px) { .bouton { font-size: 18px; padding-block: 12px; } h1 { font-size: 58px; } h2 { font-size: 27px; } .ecran { gap: 11px; } .intro { font-size: 15px; } .segments button { padding-block: 10px; font-size: 15px; } }
   @media (max-width: 900px) and (orientation: landscape) { .ecran:not(.large) { width: min(560px, 68%); padding-right: 74px; } }
   @media (max-width: 760px) and (orientation: portrait) {
-    .ecran, #ecran-menu, #ecran-garage { padding-right: max(20px, env(safe-area-inset-right)); } #ecran-menu, #ecran-garage, #ecran-pause { inset: auto 0 0 0; width: 100%; max-height: 74vh; padding-top: 90px; background: linear-gradient(transparent, rgba(8, 12, 17, .86) 82px, rgba(8, 12, 17, .96)); } #ecran-options { background: rgba(8, 12, 17, .9); } }
+    .ecran, #ecran-menu { padding-right: max(20px, env(safe-area-inset-right)); } #ecran-menu, #ecran-pause { inset: auto 0 0 0; width: 100%; max-height: 74vh; padding-top: 90px; background: linear-gradient(transparent, rgba(8, 12, 17, .86) 82px, rgba(8, 12, 17, .96)); } #ecran-options { background: rgba(8, 12, 17, .9); } }
   @media (hover: none) { .bouton:hover:not(:focus-visible) { background: rgba(255, 255, 255, .09); } .bouton.principal:hover:not(:focus-visible) { background: linear-gradient(#ffd93b, #f5bd00); } }
 
   /* =====================================================================
@@ -371,7 +366,6 @@
   @media (hover: hover) { .fleche-retour:hover { background: rgba(247, 246, 241, .12); } }
 
   /* ---------- Accueil ---------- */
-  #menus :is(#ecran-menu, #ecran-garage, #ecran-options, #ecran-pause) { inset: 0; width: 100%; max-height: none; padding: max(16px, var(--h)) var(--d) max(20px, env(safe-area-inset-bottom)) max(clamp(24px, 4.4vw, 64px), env(safe-area-inset-left)); }
   #menus #ecran-menu { justify-content: space-between; gap: 12px; overflow: hidden; background: linear-gradient(90deg, rgba(11, 16, 22, .90) 0, rgba(11, 16, 22, .62) 30%, rgba(11, 16, 22, 0) 58%), linear-gradient(transparent 62%, rgba(11, 16, 22, .72)); }
   #menus #ecran-menu > * { margin: 0; width: min(400px, 42vw); }
   .logo { display: block; width: 100%; height: auto; overflow: visible; }
@@ -383,17 +377,6 @@
   #menus #carte-libre { grid-column: 4; grid-row: 1 / 3; } #menus #carte-libre b { font-size: 24px; } #menus #carte-libre small { white-space: normal; }
 
   /* ---------- Garage ---------- */
-  #menus #ecran-garage { justify-content: flex-start; gap: 10px; overflow: hidden; touch-action: none; background: linear-gradient(90deg, rgba(11, 16, 22, .92) 0, rgba(11, 16, 22, .70) 27%, rgba(11, 16, 22, 0) 50%), linear-gradient(transparent 66%, rgba(11, 16, 22, .74)); } #menus #ecran-garage > * { margin-block: 0; }
-  #fiche { width: min(330px, 35vw); margin-block: auto !important; } #v-rang { font-size: 13px; font-weight: 600; color: var(--doux); font-variant-numeric: tabular-nums; }
-  #v-nom { font-size: 38px; line-height: 1; font-weight: 800; text-transform: uppercase; margin: 2px 0 6px; } #v-desc { font-size: 15px; line-height: 1.35; color: var(--doux); min-height: 2.7em; }
-  #v-specs { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 12px; padding: 0; list-style: none; font-size: 14px; font-weight: 700; }
-  #menus .stat { display: grid; grid-template-columns: 96px 1fr; align-items: center; font-size: 14px; line-height: 1.7; color: var(--blanc); } .stat .jauge { height: 7px; border-radius: 0; overflow: hidden; transform: skewX(var(--biais)); background: rgba(247, 246, 241, .18); } #menus .stat .jauge::before { content: ""; display: block; width: 100%; height: 100%; background: var(--blanc); transform: scaleX(var(--v, 0)); transform-origin: 0 50%; transition: transform .25s ease-out; }
-  #menus #v-rouler { width: min(330px, 35vw); min-height: 52px; font-size: 20px; }
-  .fleche-voiture { position: absolute; top: 46%; width: 52px; height: 68px; margin-top: -34px; display: grid; place-items: center; border-radius: 4px; background: rgba(11, 16, 22, .55); box-shadow: inset 0 0 0 1px var(--trait); } .fleche-voiture svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: square; } #v-prec { left: calc(max(clamp(24px, 4.4vw, 64px), env(safe-area-inset-left)) + min(330px, 35vw) + 20px); } #v-suiv { right: var(--d); }
-  @media (hover: hover) { .fleche-voiture:hover { background: rgba(58, 71, 83, .9); } }
-  #peintures { position: absolute; right: var(--d); bottom: max(16px, env(safe-area-inset-bottom)); left: calc(max(clamp(24px, 4.4vw, 64px), env(safe-area-inset-left)) + min(330px, 35vw) + 20px); display: grid; justify-items: center; gap: 2px; } #p-nom { font-size: 14px; font-weight: 600; text-shadow: 0 1px 5px rgba(0, 0, 0, .7); }
-  #p-liste { display: flex; } #p-liste button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; } #p-liste i { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 36% 28%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 42%), var(--t); box-shadow: 0 0 0 1.5px rgba(247, 246, 241, .5); transition: transform .15s; } #p-liste [aria-pressed=true] i { transform: scale(1.12); box-shadow: 0 0 0 3px var(--encre), 0 0 0 6px var(--jaune); }
-  #ecran-garage[aria-busy=true] #v-desc { opacity: .7; }
 
   /* ---------- Options ---------- */
   #menus #ecran-options { justify-content: flex-start; gap: 14px; background: linear-gradient(90deg, rgba(11, 16, 22, .95) 0, rgba(11, 16, 22, .88) 48%, rgba(11, 16, 22, .20)); } #menus #ecran-options > * { margin-block: 0; width: min(560px, 100%); }
@@ -421,25 +404,20 @@
 
   /* ---------- Transitions : courtes, coupées si le système le demande ---------- */
   @keyframes entree-g { from { opacity: 0; transform: translateX(-16px); } } @keyframes entree-f { from { opacity: 0; } }
-  #menus :is(#ecran-menu > *, #ecran-options > *, #ecran-pause > :not(#pause-rappel), #ecran-garage > :is(.tete, #fiche, .bouton)) { animation: entree-g .2s ease-out backwards; }
+  #menus :is(#ecran-menu > *, #ecran-options > *, #ecran-pause > :not(#pause-rappel)) { animation: entree-g .2s ease-out backwards; }
   #menus #auvolant { animation-name: entree-f; }
   @media (prefers-reduced-motion: reduce) { #menus *, #menus *::before, #chargement, #chargement * { animation: none !important; transition: none !important; } }
 
   /* ---------- Petits écrans en paysage ---------- */
   @media (max-height: 460px) {
     #ecran-menu .intro { display: none; } #menus #ecran-options { gap: 10px; } #menus .tete h2 { font-size: 22px; }
-    #v-nom { font-size: 31px; } #v-desc { font-size: 14px; } #v-specs { margin: 6px 0 8px; font-size: 13px; } #menus #ecran-garage { gap: 6px; }
     #ecran-pause h2 { font-size: 27px; } #menus #ecran-pause { gap: 10px; } #menus #ecran-pause .pile { gap: 7px; } #menus #ecran-pause .principal { min-height: 52px; } #menus #carte-libre b { font-size: 21px; }
   }
-  @media (max-width: 760px) and (orientation: landscape) {
-    #p-liste button { width: 38px; } #v-prec { width: 44px; } #v-suiv { width: 44px; } #menus .bouton { padding-inline: 16px; font-size: 15px; }
+  @media (max-width: 760px) and (orientation: landscape) { #menus .bouton { padding-inline: 16px; font-size: 15px; }
   }
   /* ---------- Téléphone tenu droit ---------- */
   @media (max-width: 760px) and (orientation: portrait) {
-    #menus :is(#ecran-menu, #ecran-garage, #ecran-pause, #ecran-options) { padding-inline: 20px; padding-block: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom)); }
     #menus #ecran-menu { background: linear-gradient(rgba(11, 16, 22, .82), rgba(11, 16, 22, 0) 30%, rgba(11, 16, 22, 0) 58%, rgba(11, 16, 22, .92) 78%); } #menus #ecran-menu > * { width: 100%; } #menus #ecran-menu .marque { width: min(330px, 88%); } #ecran-menu .intro { display: none; } #ecran-menu .marque #conseil { display: block; } #menus #auvolant { display: none; } #menus #carte-libre { grid-column: 1; grid-row: auto; height: 138px; } #menus #carte-libre b { font-size: 20px; }
-    #menus #ecran-garage { justify-content: flex-start; background: linear-gradient(rgba(11, 16, 22, .80), rgba(11, 16, 22, 0) 20%, rgba(11, 16, 22, 0) 46%, rgba(11, 16, 22, .94) 62%); } #fiche, #menus #v-rouler { width: 100%; } #fiche { margin: auto 0 0 !important; } #v-desc { min-height: 0; }
-    #v-prec { left: 12px; } .fleche-voiture { top: 33%; } #v-suiv { right: 12px; } #peintures { position: static; order: 1; margin-top: 4px !important; } #menus #v-rouler { order: 2; }
     #menus #ecran-options { background: rgba(11, 16, 22, .93); } .onglets button { flex: 1; padding: 0 4px; font-size: 15px; }
     #menus #ecran-pause { background: linear-gradient(rgba(11, 16, 22, .92), rgba(11, 16, 22, .74)); } #menus #ecran-pause > * { width: 100%; } #menus #pause-rappel { position: static; transform: none; width: 100%; }
     #c-bas { grid-template-columns: 1fr; } #c-astuce { text-align: left; }
@@ -654,14 +632,14 @@
 
   /* ---------- Menus ---------- */
   #menus :is(h1, h2) { font-family: var(--titre); font-style: italic; font-weight: 800; letter-spacing: 0; } #menus .tete h2 { font-size: 36px; } #menus #ecran-pause h2 { font-size: 58px; line-height: .85; }
-  #menus .bouton { font-weight: 700; font-size: 18px; letter-spacing: 0; text-transform: none; } #menus .bouton::before { transform: none; border-radius: 4px; background: rgba(6, 9, 12, .72); box-shadow: none; } #menus .bouton.principal { font: 800 italic 34px/1 var(--titre); text-transform: uppercase; } #menus #ecran-pause .principal, #menus #v-rouler { font-size: 29px; } #menus .bouton:active::before { background: #fff; } #menus .bouton:active { color: #0b1016; }
+  #menus .bouton { font-weight: 700; font-size: 18px; letter-spacing: 0; text-transform: none; } #menus .bouton::before { transform: none; border-radius: 4px; background: rgba(6, 9, 12, .72); box-shadow: none; } #menus .bouton.principal { font: 800 italic 34px/1 var(--titre); text-transform: uppercase; } #menus #ecran-pause .principal { font-size: 29px; } #menus .bouton:active::before { background: #fff; } #menus .bouton:active { color: #0b1016; }
   @media (hover: hover) { #menus .bouton:hover::before { background: #fff; } #menus .bouton:hover { color: #0b1016; } #menus .bouton.principal:hover::before { background: #ffdb3d; } }
   #menus .segments { border-radius: 4px; background: rgba(6, 9, 12, .72); box-shadow: none; } #menus .segments button { border-radius: 2px; font-size: 16px; font-weight: 700; } #menus .onglets button { font-size: 18px; } #menus .volume button { border-radius: 4px; background: rgba(6, 9, 12, .72); box-shadow: none; } #menus #carte-libre b { font: 800 italic 25px/.95 var(--titre); } #menus #carte-libre b { font-size: 36px; }
-  #menus #auvolant b { font: 800 italic 27px/1.05 var(--titre); } #menus #auvolant { font-size: 14px; } #menus #v-nom { font: 800 italic 50px/.92 var(--titre); } #menus #v-specs { font-size: 15px; } #menus .stat .jauge { transform: none; height: 6px; } .fleche-voiture { border-radius: 4px; background: rgba(6, 9, 12, .62); box-shadow: none; } #menus #pause-rappel { padding: 4px 16px 6px; background: rgba(6, 9, 12, .72); } #menus #pause-rappel div { min-height: 38px; font-size: 15.5px; } #menus #pause-rappel div:last-child { border: 0; } #menus #pause-rappel button { min-height: 38px; }
+  #menus #auvolant b { font: 800 italic 27px/1.05 var(--titre); } #menus #auvolant { font-size: 14px; } #menus #pause-rappel { padding: 4px 16px 6px; background: rgba(6, 9, 12, .72); } #menus #pause-rappel div { min-height: 38px; font-size: 15.5px; } #menus #pause-rappel div:last-child { border: 0; } #menus #pause-rappel button { min-height: 38px; }
   #chargement #c-nom { font: 800 italic clamp(46px, 7.4vw, 92px)/.9 var(--titre); } #chargement #c-astuce { font-size: 16.5px; } #c-piste { transform: none; height: 4px; } #c-image.prete { animation: derive 26s ease-out forwards; } @keyframes derive { from { transform: scale(1.09) translateX(1.500%); } }
 
   @media (max-height: 460px) and (orientation: landscape) { #hud #c-legende button { min-height: 29px; } #hud #c-cote { gap: 6px; } }
-  @media (max-height: 460px) { #menus .tete h2 { font-size: 30px; } #menus #ecran-pause h2 { font-size: 44px; } #menus #v-nom { font-size: 42px; } #menus #carte-libre b { font-size: 31px; } }
+  @media (max-height: 460px) { #menus .tete h2 { font-size: 30px; } #menus #ecran-pause h2 { font-size: 44px; } #menus #carte-libre b { font-size: 31px; } }
   @media (max-width: 760px) and (orientation: landscape) { .tactile #hud.libre { --lm: 132px; --hm: 83px; } }
   @media (orientation: portrait) {
     .tactile #hud.libre { --mg: calc(var(--g) + 2px); } .tactile #hud.libre #carte-route { top: calc(var(--h) + 56px); } .tactile #hud.libre #jauges { top: calc(var(--h) + var(--hm) + 57px); } .tactile #hud.libre #btn-tel { left: calc(var(--g) + 52px); top: var(--h); } .tactile #hud.libre #lieu { top: calc(var(--h) + var(--hm) + 86px) !important; } #lieu div { max-width: 74vw; }
@@ -829,7 +807,7 @@
 (function () {
   var c = document.getElementById('chargement'), m = document.getElementById('message'), img = document.getElementById('c-image'), nom = document.getElementById('c-nom'), astuce = document.getElementById('c-astuce'), fait = document.getElementById('c-fait');
   var tour = 0, ouvert = false, avance = 0, montree = false;
-  var ASTUCES = ['Approche-toi d\'une voiture pour la conduire.', 'La nuit tombe, la météo change : la ville vit sans toi.', 'Trop de délits et la police te cherche. Change de rue pour la semer.', 'Les lieux utiles sont marqués sur la carte de la ville.'];
+  var ASTUCES = ['Approche-toi d\'une voiture pour la conduire.', 'La nuit tombe, la météo change : la ville vit sans toi.', 'Trop de délits et la police te cherche. Change de rue pour la semer.', 'Les lieux utiles sont marqués sur la carte de la ville.', 'Une voiture volée se range au Garage : tu la gardes d\'une partie à l\'autre.', 'À pied, va au Garage : Nour vend des voitures, dès 900 €.'];
   function faible() { try { return JSON.parse(localStorage.getItem('epingle') || '{}').qualite === 'faible'; } catch (e) { return true; } }
   function poserImage() {
     if (montree) return; montree = true;
@@ -876,17 +854,8 @@
     <p id="auvolant"><b></b><span></span></p>
     <div class="actions">
       <button class="bouton principal" data-jouer data-defaut>Jouer</button>
-      <button class="bouton" data-aller="garage">Garage</button>
       <button class="bouton" data-aller="options">Options</button>
     </div>
-  </section>
-
-  <section class="ecran" id="ecran-garage" hidden>
-    <header class="tete"><button class="fleche-retour" data-retour aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><h2>Garage</h2></header>
-    <div id="fiche"><div id="v-rang"></div><h3 id="v-nom" aria-live="polite"></h3><p id="v-desc"></p><ul id="v-specs"></ul><div id="v-stats"></div></div>
-    <button class="bouton principal" id="v-rouler" data-jouer data-defaut>Rouler</button>
-    <button class="fleche-voiture" id="v-prec" aria-label="Voiture précédente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><button class="fleche-voiture" id="v-suiv" aria-label="Voiture suivante"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button>
-    <div id="peintures"><span id="p-nom"></span><div id="p-liste" role="group" aria-label="Peinture"></div></div>
   </section>
 
   <section class="ecran" id="ecran-options" hidden>
@@ -3565,11 +3534,14 @@ function decorCite(O) {
   const { rnd, entre, C, B, grisN, dalles, immeuble, blocs, facades, T, lumiere } = O, { ilots, troncons, XS, ZS, BORD, X0, X1, Z0, Z1 } = CITE;
   /** Rassemble des quadrilatères dans un seul maillage. */
   const quads = (mat, nom, n) => {
-    const p = [], N = [], uv = [], a = [], id = []; return {
-      ajouter(P, normale, A, S) {      // S : nombre de découpes imposé, [entre P0 et P1, entre P1 et P2]
+    const p = [], N = [], uv = [], a = [], id = [], Wa = { x: 0, z: 0 }, Wb = { x: 0, z: 0 };
+    /** Là où la rue tourne, le plan déformé penche les joints : on glisse chaque point le long du bord jusqu'à retomber d'équerre. */
+    const equerre = (x, z, [d, u], a_) => { const e = .5, der = (v) => { PLI.vers(x + v[0] * e, z + v[1] * e, Wa); PLI.vers(x - v[0] * e, z - v[1] * e, Wb); return [Wa.x - Wb.x, Wa.z - Wb.z]; }, D = der(d), U = der(u); a_[1] += a_[0] * (D[0] * U[0] + D[1] * U[1]) / (U[0] * U[0] + U[1] * U[1]); };
+    return {
+      ajouter(P, normale, A, S, axe) {      // S : nombre de découpes imposé, [entre P0 et P1, entre P1 et P2] ; axe : directions du plan [vers l'intérieur, le long du bord], pour garder les dalles d'équerre avec la bordure
         if (P.some((q) => PLI.dedans(q[0], q[2]))) {      // découpe assez fine pour suivre les courbes
           const lg = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), n = S ? S[0] : Math.max(1, Math.ceil(Math.max(lg(P[0], P[1]), lg(P[3], P[2])) / PAS_PLI)), m = S ? S[1] : Math.max(1, Math.ceil(Math.max(lg(P[1], P[2]), lg(P[0], P[3])) / PAS_PLI)), b0 = p.length / 3, mel = (L, u, v) => L[0].map((_, k) => (L[0][k] * (1 - u) + L[1][k] * u) * (1 - v) + (L[3][k] * (1 - u) + L[2][k] * u) * v), W = { x: 0, z: 0 }, plat = normale[1] > .5;
-          for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const q = mel(P, i / n, j / m); let N_ = normale; if (!plat) { PLI.dir(q[0], q[2], normale[2], -normale[0], W); N_ = [-W.z, 0, W.x]; } PLI.vers(q[0], q[2], W); p.push(W.x, q[1], W.z); N.push(...N_); uv.push(W.x * .25 + q[1] * .25, W.z * .25 + q[1] * .25); if (nom) a.push(...mel(A, i / n, j / m)); }
+          for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const q = mel(P, i / n, j / m); let N_ = normale; if (!plat) { PLI.dir(q[0], q[2], normale[2], -normale[0], W); N_ = [-W.z, 0, W.x]; } PLI.vers(q[0], q[2], W); p.push(W.x, q[1], W.z); N.push(...N_); uv.push(W.x * .25 + q[1] * .25, W.z * .25 + q[1] * .25); if (nom) { const a_ = mel(A, i / n, j / m); if (axe) { equerre(q[0], q[2], axe, a_); uv.splice(-2, 2, a_[0] * .25, a_[1] * .25); } a.push(...a_); } }
           const pt = (k) => p.slice(k * 3, k * 3 + 3), a0 = pt(b0), e = pt(b0 + 1).map((v, i) => v - a0[i]), f = pt(b0 + n + 2).map((v, i) => v - a0[i]), k0 = N.slice(b0 * 3, b0 * 3 + 3), sens = (e[1] * f[2] - e[2] * f[1]) * k0[0] + (e[2] * f[0] - e[0] * f[2]) * k0[1] + (e[0] * f[1] - e[1] * f[0]) * k0[2];
           for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a_ = b0 + j * (n + 1) + i, c = a_ + 1, d = a_ + n + 1, g = d + 1; id.push(...(sens > 0 ? [a_, c, g, a_, g, d] : [a_, g, c, a_, d, g])); } return;
         }
@@ -3607,9 +3579,9 @@ ${!VILLEPH ? '' : `      { vec2 ca = floor(vec2(vT.x, vT.y) / vec2(1.15, .9)), f
     const pas = (a, b) => (b - a) / Math.max(2, Math.round((b - a) / 27)), px = pas(x0, x1), pz = pas(z0, z1), Lx = x1 - x0, Lz = z1 - z0;
     for (const [p, L, q, n] of [[(d, u) => [x0 + u, z0 + d], Lx, px, [0, 0, -1]], [(d, u) => [x0 + u, z1 - d], Lx, px, [0, 0, 1]], [(d, u) => [x0 + d, z0 + u], Lz, pz, [-1, 0, 0]], [(d, u) => [x1 - d, z0 + u], Lz, pz, [1, 0, 0]]]) {
       const S = [1, NB(L - 2 * RC)], C_ = [[0, RC], [t, t], [t, L - t], [0, L - RC]], v = (d, u, y) => { const g = p(d, u); return [g[0], y, g[1]]; };
-      trottoir.ajouter(C_.map(([d, u]) => v(d, u, H)), HAUTN, C_.map(([d, u]) => [d, u, q]), S); bordure.ajouter([v(0, RC, -.02), v(0, RC, H), v(0, L - RC, H), v(0, L - RC, -.02)], n, null, S);
+      trottoir.ajouter(C_.map(([d, u]) => v(d, u, H)), HAUTN, C_.map(([d, u]) => [d, u, q]), S, [[-n[0], -n[2]], [Math.abs(n[2]), Math.abs(n[0])]]); bordure.ajouter([v(0, RC, -.02), v(0, RC, H), v(0, L - RC, H), v(0, L - RC, -.02)], n, null, S);
     }
-    coins({ x0, z0, x1, z1 }, (P, x, z, sx, sz) => { for (let k = 0; k < ARC; k += 2) { const e = k < ARC / 2, q = e ? px : pz; trottoir.ajouter([[x + sx * t, H, z + sz * t], ...[0, 1, 2].map((n) => [P[k + n][0], H, P[k + n][1]])], HAUTN, [[t, t, q], ...[0, 1, 2].map((n) => [0, e ? Math.abs(P[k + n][0] - x) : Math.abs(P[k + n][1] - z), q])], [1, 1]); }
+    coins({ x0, z0, x1, z1 }, (P, x, z, sx, sz) => { for (let k = 0; k < ARC; k += 2) { const e = k < ARC / 2, q = e ? px : pz; trottoir.ajouter([[x + sx * t, H, z + sz * t], ...[0, 1, 2].map((n) => [P[k + n][0], H, P[k + n][1]])], HAUTN, [[t, t, q], ...[0, 1, 2].map((n) => [0, e ? Math.abs(P[k + n][0] - x) : Math.abs(P[k + n][1] - z), q])], [1, 1], e ? [[0, sz], [sx, 0]] : [[sx, 0], [0, sz]]); }
       for (let k = 0; k < ARC; k++) { const [a, b, w] = P[k], [c, d, y] = P[k + 1], m = (w + y) / 2; bordure.ajouter([[a, -.02, b], [a, H, b], [c, H, d], [c, -.02, d]], [-sx * Math.sin(m), 0, -sz * Math.cos(m)], null, [1, 1]); } });
   }, dalle = (q, x0, z0, x1, z1, y = H, e = .15) => q.ajouter([[x0 - e, y, z0 - e], [x0 - e, y, z1 + e], [x1 + e, y, z1 + e], [x1 + e, y, z0 - e]], HAUTN);      // e : recouvrement, les découpes voisines ne tombent pas aux mêmes endroits
 
@@ -7278,7 +7250,7 @@ const libre = !LIBRE ? null : (() => {
   function fondre() { vue.fondu = 0; vue.p0.copy(camera.position); vue.q0.copy(camera.quaternion); }
   function embarquer(e) {
     if (e.etat !== 'gare' && mobiles.includes(e)) mobiles.splice(mobiles.indexOf(e), 1); if (!gares.includes(e)) gares.push(e); fondre(); H.entree = null; H.visible = false; H.geste = null; volant = e; e.etat = 'joueur'; e.phase = Math.abs(e.phase) % 1; e.warning = false; freiner = false; e.vx = e.vz = e.vr = 0; relacher();
-    reglerMoteur(e); if (!e.perso && !e.comptee) { e.comptee = true; sac.volees++; sale = true; if (!PO.etoiles && !appel) apprendre('discretion', 6); } Object.assign(auto, { appui: 0, abs: 0, derape: 0, x: e.x, z: e.z, vx: 0, vz: 0, lacet: e.cap, rot: 0, volant: 0, braquage: 0, pedale: 0, rapport: 0, passage: 0, regime: .12, axl: 0, ayl: 0, glisse: 0, patine: 0, vLong: 0, roulis: 0, vRoulis: 0, tangage: 0, vTangage: 0, freine: false, choc: 0 });
+    reglerMoteur(e); if (!aLui(e) && !e.comptee) { e.comptee = true; voler_(e); sac.volees++; sale = true; if (!PO.etoiles && !appel) apprendre('discretion', 6); } Object.assign(auto, { appui: 0, abs: 0, derape: 0, x: e.x, z: e.z, vx: 0, vz: 0, lacet: e.cap, rot: 0, volant: 0, braquage: 0, pedale: 0, rapport: 0, passage: 0, regime: .12, axl: 0, ayl: 0, glisse: 0, patine: 0, vLong: 0, roulis: 0, vRoulis: 0, tangage: 0, vTangage: 0, freine: false, choc: 0 });
     localiser(e.x, e.z, 0, auto.sol); auto.y = auto.sol.y; visuel.caler(); traces.couper(); { const l = e.cap + borne(ecartAngle(vue.lacet, e.cap), -1.5, 1.5); cam.dir.set(Math.sin(l), 0, Math.cos(l)); } cam.recaler = false; cam.y = camera.position.y; cam.yCible = camera.position.y - .6; cam.dist = 5; son.effet('porte', .8); if (!e.engin || deuxRoues(e)) son.demarreur(.8); degats.portiere(e, 0, 0, 9); degats.bilan(); nommer(e.perso ? VOITURES[prefs.voiture].nom : e.nomE ?? NOMS[e.type]); if (e.engin) prendreEngin(e); majMode();
   }
   function descendre(force) {
@@ -7427,7 +7399,7 @@ const libre = !LIBRE ? null : (() => {
     fondMini(x, c, e, R); { const r = 170 / e; dessinerVille(x, e, c.x - r, c.z - r, c.x + r, c.z + r, COUL_M, true, r); }
     for (const q of pres) { if (q === volant || (q.etat === 'gare' && !q.perso)) continue; x.save(); x.translate(q.x, q.z); x.rotate(-q.cap); x.fillStyle = q.perso ? '#4db4ff' : '#dfe6ea'; x.fillRect(-1.6, -2.8, 3.2, 5.6); x.restore(); }
     dessinerReperes(x, c, e, lac); x.fillStyle = '#c9d2d8'; for (const p of passants) if (p.etat !== 'mort' && !p.agent && Math.abs(p.x - c.x) + Math.abs(p.z - c.z) < 150) { x.beginPath(); x.arc(p.x, p.z, 1.3, 0, 7); x.fill(); }
-    if (dist(perso, c) > 70 && volant !== perso) { const q = serrer(perso.x - c.x, perso.z - c.z, e, lac); x.save(); x.translate(c.x + q.x, c.z + q.z); x.rotate(-lac - Math.PI); x.scale(1 / e, 1 / e); jeton(x, 0, 0, 7.5, '#4db4ff', 'auto'); x.restore(); }
+    if (sac.auto !== null && dist(perso, c) > 70 && volant !== perso) { const q = serrer(perso.x - c.x, perso.z - c.z, e, lac); x.save(); x.translate(c.x + q.x, c.z + q.z); x.rotate(-lac - Math.PI); x.scale(1 / e, 1 / e); jeton(x, 0, 0, 7.5, '#4db4ff', 'auto'); x.restore(); }
     { const q = serrer(0, 9999, e, lac, 9); x.save(); x.translate(c.x + q.x, c.z + q.z); x.rotate(-lac - Math.PI); x.scale(1 / e, 1 / e); x.font = `700 13px ${police}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 3.5; x.lineJoin = 'round'; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText('N', 0, 0); x.fillStyle = '#fff'; x.fillText('N', 0, 0); x.restore(); }
     x.restore(); x.save(); x.translate(L / 2, Hc * CY_M); x.rotate(lac - (volant ? visuel.lacet : H.cap)); x.beginPath(); x.moveTo(0, -10); x.lineTo(7, 7.5); x.lineTo(0, 4); x.lineTo(-7, 7.5); x.closePath(); x.fillStyle = '#fff'; x.strokeStyle = '#0b0f14'; x.lineWidth = 2; x.stroke(); x.fill(); x.restore();
   }
@@ -7490,7 +7462,21 @@ const libre = !LIBRE ? null : (() => {
   }
   /** Ce que la police sait de lui : tenue, tête, arme en main, voiture. */
   function decrire() { if (volant) CONNU.auto = volant; else { CONNU.haut = HAUT(); CONNU.tete = TETE(); if (H.arme) CONNU.arme = true; } }
-  const ressemble = () => volant ? (CONNU.auto === volant ? 2 : 0) : (CONNU.haut === HAUT() ? 1 : 0) + (CONNU.tete === TETE() ? 1 : 0) + (H.arme ? 1 : 0);
+  /* ---------- Voitures volées ----------
+     Tout de suite utilisables, mais signalées peu après : la police les repère plus vite, et des patrouilles passent. Les sportives ont une alarme.
+     On les garde en semant la police, puis en payant plaques et peinture à l'atelier. */
+  const CHERES = ['coupe', 'cabriolet', 'limousine'], cherche = { t: 0 };
+  const aLui = (e) => e.perso || e.mien || e.aMoi || e.prete, signalee = () => !!volant?.volee && prefs.police && horloge > volant.volee && volant !== mission?.auto && volant !== mission?.voiture;
+  function voler_(e) {
+    if (e.engin && !deuxRoues(e)) return; const chere = CHERES.includes(e.type) && !e.engin; e.volee = horloge + (chere ? 0 : 25); cherche.t = 8;
+    if (e === mission?.auto || !chere || !prefs.police) return; e.alarme = 9; CONNU.auto = e; rechercher(1, 'cherche', 4); annoncer('Alarme ! La police est prévenue');
+  }
+  function majVolees(dt) {
+    for (const e of gares) { if (e.alarme > 0) { e.alarme -= dt; if ((e.bip = (e.bip ?? 0) - dt) < 0) { e.bip = .62; son.effet('alarme', borne(1.1 - dist(e, centre()) / 70, 0, .7)); } } if (e.aMoi && e.etat === 'epave') { const v = e.aMoi, i = sac.garage.indexOf(v); e.aMoi = null; if (v.achat) annoncer('Voiture détruite, Nour t\'en garde une au Garage'); else if (i >= 0) { sac.garage.splice(i, 1); sale = true; annoncer('Voiture détruite, elle est perdue'); } } }
+    if (!signalee()) return; if (!volant.dite) { volant.dite = true; if (!sac.ditVol) { sac.ditVol = sale = true; bandeau('Voiture signalée volée', 'Pour la garder : sème la police, puis passe au garage', '#ff6a55'); } else if (!PO.etoiles) annoncer('Voiture signalée volée'); }
+    if (!PO.etoiles && (cherche.t -= dt) < 0) { const n = mobiles.length; envoyerPolice(true); cherche.t = mobiles.length === n ? 2 : CHERES.includes(volant.type) ? 14 : 26; }
+  }
+  const ressemble = () => volant ? (CONNU.auto === volant ? 2 : signalee() ? 1 : 0) : (CONNU.haut === HAUT() ? 1 : 0) + (CONNU.tete === TETE() ? 1 : 0) + (H.arme ? 1 : 0);
   function rechercher(n, etat_, delai) {
     const avant = PO.etoiles; if (!avant) { PO.etoiles = Math.min(2, n); PO.attente = delai; tMonte = horloge; if (etat_ === 'vu' || etat_ === 'cherche') { const c = centre(); PO.su.x = c.x; PO.su.z = c.z; } } else if (n > avant && horloge - tMonte > 11) { PO.etoiles = avant + 1; tMonte = horloge; }
     if (!avant || etat_ === 'vu') changerEtat(etat_); PO.cache = 0; PO.active = true; if (!avant) PO.place = false; chaud = null;
@@ -7507,7 +7493,8 @@ const libre = !LIBRE ? null : (() => {
     for (const p of passants) if (p.agent && !p.gang && actif(p)) { p.voit = !piece && clair(p, c, 42 * (1 - .35 * talent('discretion'))); if (p.voit) pres_ = Math.min(pres_, dist(p, c)); }
     const voit = pres_ < 1e9, r = ressemble();
     if (chaud) { chaud.t -= pas; const la = Math.hypot(c.x - chaud.x, c.z - chaud.z) < chaud.r; if (chaud.t < 0) { chaud = null; annoncer('Quartier de nouveau calme'); } else if (la && voit && r) { if ((vuRepere += pas * r * (pres_ < 14 ? .5 : .22)) > 1) { const n = Math.max(1, chaud.n - 1); rechercher(n, 'vu', 3); } } else vuRepere = Math.max(0, vuRepere - pas * .3); }
-    PO.vu = PO.etat === 'vu' && voit; PO.active = PO.etoiles > 0; if (!PO.etoiles) return;
+    PO.vu = PO.etat === 'vu' && voit; PO.active = PO.etoiles > 0;
+    if (!PO.etoiles) { if (signalee() && voit) { if ((vuRepere += pas * (CHERES.includes(volant.type) ? .6 : .34) * (pres_ < 14 ? 2 : 1)) > 1) { decrire(); rechercher(1, 'vu', 3); for (const e of mobiles) if (e.type === 'police' && e.voit) e.sirene = true; annoncer('Voiture volée repérée'); } } else if (!chaud) vuRepere = Math.max(0, vuRepere - pas * .3); return; }
     if (PO.etat === 'vu') { if (voit) { PO.cache = 0; PO.su.x = c.x; PO.su.z = c.z; decrire(); } else { if ((PO.cache += pas) < 1.5 && m < 48) { PO.su.x = c.x; PO.su.z = c.z; } if (PO.cache > 2) changerEtat('perdu'); } return; }      // une voiture toute proche sait par où il a tourné : les rues courbes cachent vite
     const scene_ = Math.hypot(c.x - PO.su.x, c.z - PO.su.z), suspect = r + (scene_ < 12 ? .6 : 0);
     if (voit && suspect) { if ((vuRepere += pas * suspect * (pres_ < 10 ? .9 : pres_ < 26 ? .42 : .16)) > 1) { changerEtat('vu'); decrire(); annoncer('Repéré'); return; } } else vuRepere = Math.max(0, vuRepere - pas * .35);
@@ -7566,11 +7553,11 @@ const libre = !LIBRE ? null : (() => {
   }
 
   /* ---------- Voitures de police : conduite libre, en suivant les rues jusqu'à ce qu'elles voient le héros ---------- */
-  function envoyerPolice() {
-    const n = mobiles.filter((e) => e.type === 'police' && e.etat === 'chasse' && e.sirene).length; if (n >= [0, 1, 2, 2, 3, 4][PO.etoiles]) return; const c = centre();
+  function envoyerPolice(ronde) {                            // ronde : patrouille sans sirène, qui passe dans le coin
+    const n = mobiles.filter((e) => e.type === 'police' && e.etat === 'chasse' && (ronde || e.sirene)).length; if (n >= (ronde ? 2 : [0, 1, 2, 2, 3, 4][PO.etoiles])) return; const c = centre();
     for (let k = 0; k < 24; k++) {
       const P = c.z > 560 && (c.z > 800 || k % 2) ? placePolice(c, k) : null; if (!P && c.z > 800) return; majFermes(); const t = choix(TRONC), u = entre(t.a + 6, t.b - 6), s = al() < .5 ? 1 : -1; if (!P && t.clos) continue; const { x, z, cap } = P ?? PLI.poser({ x: t.axe === 'z' ? t.c - s * VOIE : u, z: t.axe === 'z' ? u : t.c + s * VOIE, cap: t.axe === 'z' ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2 }, 'cap'), d = Math.hypot(x - c.x, z - c.z); if (d < 80 || d > (P ? 245 : 165) || (!invisible(x, z) && d < 120) || pres.some((q) => Math.hypot(q.x - x, q.z - z) < 8)) continue;
-      const e = neuve('police', x, z, cap, { y: CITE.sol(x, z), etat: 'chasse', sirene: true, equipage: 2, v0: 13 + PO.etoiles * 1.6, coince: 0, recule: 0 }); e.coul.set('#e9ecee'); mobiles.push(e); pres.push(e); return;
+      const e = neuve('police', x, z, cap, { y: CITE.sol(x, z), etat: 'chasse', sirene: !ronde, equipage: 2, v0: 13 + PO.etoiles * 1.6, coince: 0, recule: 0 }); if (ronde) { e.balade = { x: c.x, z: c.z }; e.garde = horloge + 45; } e.coul.set('#e9ecee'); mobiles.push(e); pres.push(e); return;
     }
     PO.attente = 1.3;      // aucune place libre hors de vue : nouvel essai sans attendre le prochain renfort
   }
@@ -7844,7 +7831,7 @@ const libre = !LIBRE ? null : (() => {
     if (tFlash > 0) { tFlash -= dt; uiv.rideau.style.opacity = borne(tFlash / .5, 0, 1); if (tFlash <= 0) uiv.rideau.hidden = true; }
     if (etatH.fin) { majFinH(dt); } else { if (horloge - etatH.touche > (palier('force', 10) ? 2.5 : 5) && etatH.vie < (palier('force', 10) ? 100 : 70)) etatH.vie = Math.min(palier('force', 10) ? 100 : 70, etatH.vie + 7 * dt); const k = horloge - (etatH.contact ?? -9) < .2; etatH.arret = k ? etatH.arret + dt : Math.max(0, etatH.arret - dt * 2); if (etatH.arret > .5 && !etatH.averti) { etatH.averti = true; annoncer('Bouge pour te dégager'); } if (!etatH.arret) etatH.averti = false; if (etatH.arret > 2.6) { etatH.arret = 0; finir('arrete'); } }
     if ((tPol += dt) > .22) { tPol = 0; surveiller(); for (const e of mobiles) if (e.etat === 'chasse') viser(e); if (PO.etoiles && !etatH.fin) { if ((PO.attente -= .22) < 0) { PO.attente = 9.5 - PO.etoiles * 1.1; envoyerPolice(); if (PO.etoiles >= 3) barrage(); } } }
-    tireurs = 0; PO.pied = 99; { const c = centre(); for (const p of passants) if (p.agent && !p.gang && actif(p)) PO.pied = Math.min(PO.pied, dist(p, c)); } majAppel(dt); majRecherche();
+    tireurs = 0; PO.pied = 99; { const c = centre(); for (const p of passants) if (p.agent && !p.gang && actif(p)) PO.pied = Math.min(PO.pied, dist(p, c)); } majAppel(dt); majVolees(dt); majRecherche();
     for (const e of mobiles) if (e.etat === 'chasse' || (e.etat === 'course' && !(mission?.attente > 0))) chasser(e, dt); for (let i = passants.length - 1; i >= 0; i--) if (passants[i].parti) passants.splice(i, 1);
     majDegats(dt); majBillets(dt); majPlus(dt); majEvenements(dt); if (!etatH.fin) { majLieux(); majMission(dt); } majCourse(dt); majBiens(dt); majMagasins(dt); if ((tRoute += dt) > .7) { tRoute = 0; planRoute(); }
     if (tGain > 0 && (tGain -= dt) <= 0) uiv.gain.style.opacity = 0; if ((tSauve += dt) > 4) { tSauve = 0; sac.heure = CYCLE.heure; if (sale || (horsSauve = (horsSauve + 1) % 8) === 0) { sale = false; sauver(); } }
@@ -7887,22 +7874,48 @@ const libre = !LIBRE ? null : (() => {
   function bandeau(titre, sous, coul = '#ffd23c') { uiB.querySelector('b').textContent = titre; uiB.querySelector('span').textContent = sous; uiB.style.setProperty('--c', coul); uiB.classList.toggle('rate', coul === '#ff6a55'); uiB.classList.toggle('gagne', /^\+/.test(sous)); uiB.classList.remove('vu'); void uiB.offsetWidth; uiB.classList.add('vu'); tBan = 3.6; }
 
   /* ---------- Garage : ranger, vendre, améliorer, ressortir ---------- */
-  sac.garage ??= []; sac.gren ??= 0; sac.paquets ??= []; sac.volees ??= 0; sac.perso ??= {}; Object.assign(perso, sac.perso);
+  sac.garage ??= []; sac.gren ??= 0; sac.paquets ??= []; sac.volees ??= 0; sac.perso ??= {}; /* sac.auto : numéro de la voiture à lui, null s'il n'en a pas ; sac.autos : celles qu'il a achetées, avec leurs améliorations.
+     Jusqu'à la 24.9 la voiture du menu était offerte : elle n'est gardée que si le joueur a payé pour l'améliorer. */
+  if (!sac.autos) { const paye = Object.values(sac.perso).some(Boolean); sac.autos = paye ? { [prefs.voiture]: sac.perso } : {}; sac.auto = paye ? prefs.voiture : null; if (!paye) sac.perso = {}; }
+  if (sac.auto !== null) { if (prefs.voiture !== sac.auto && VOITURES[sac.auto]) sac.autos[sac.auto] ? prefs.voiture = sac.auto : sac.auto = null; }
+  const ameliorer = () => { for (const k of ['blinde', 'prepa', 'nitro', 'pneus', 'neon']) perso[k] = sac.perso[k]; }; ameliorer();
   const VALEUR = { citadine: 180, berline: 420, familiale: 350, suv: 480, fourgon: 260, police: 900, coupe: 950, monospace: 340, taxi: 400, livraison: 420, camion: 700, citerne: 800, cabriolet: 820, pickup: 520, ancienne: 640, limousine: 1100, toutterrain: 600, retro: 380 }, GP = LIEUX.garage;
   const oter = (e) => { for (const L of [gares, mobiles, pres]) { const i = L.indexOf(e); if (i >= 0) L.splice(i, 1); } };
   function quitterPour(e) { auto.vx = auto.vz = 0; descendre(); oter(e); const P = LIEUX.garagePied; Object.assign(H, { x: P.x - Math.sin(GP.cap) * 2, z: P.z - Math.cos(GP.cap) * 2, cap: GP.cap + Math.PI / 2 }); H.y = H.solY = CITE.sol(H.x, H.z); dedans = 'garagePied'; }
   const prixDe = (e) => Math.round(VALEUR[e.type] * (.35 + .65 * borne((e.sante ?? 100) / 100, 0, 1)) / 10) * 10;
+  /* Prix : une voiture volée se garde pour moins cher qu'une occasion, mais elle est perdue si elle est détruite. */
+  const plaques = (type) => Math.round(VALEUR[type] * 2 / 50) * 50, OCCASIONS = [['citadine', 900, '#8d2f2a'], ['monospace', 1500, '#5b6b78'], ['berline', 2200, '#2b3a55'], ['suv', 3000, '#3b3f42']];
+  /** Garde en mémoire les améliorations et la couleur d'une voiture à lui. */
+  function noterAuto(e) { const o = { blinde: e.blinde, prepa: e.prepa, ...copierOpts(e) }; if (e.perso) sac.autos[sac.auto] = sac.perso = o; else if (e.aMoi) Object.assign(e.aMoi, o, { coul: '#' + e.coul.getHexString() }); sale = true; }
+  function sortirDuGarage(v) { let e = gares.find((q) => q.aMoi === v && q.etat !== 'epave'); if (!e) { e = neuve(v.type, GP.x, GP.z, GP.cap, { blinde: v.blinde, prepa: v.prepa, ...copierOpts(v) }); e.aMoi = v; } e.coul.set(v.coul); poserAuGarage(e); }
   const rayonAtelier = () => {
-    const e = volant; if (!e) return []; const noterPerso = () => { if (e.perso) sac.perso = { blinde: e.blinde, prepa: e.prepa, ...copierOpts(e) }; }, L = [];
-    if (!e.perso) L.push({ nom: 'Ranger la voiture', detail: `gardée d'une partie à l'autre, ${sac.garage.length} sur 6`, ico: 'auto', mot: 'Ranger', prix: 0, bloque: () => sac.garage.length >= 6, acheter() { sac.garage.push({ type: e.type, coul: '#' + e.coul.getHexString(), blinde: e.blinde, prepa: e.prepa, ...copierOpts(e) }); fermer(); quitterPour(e); annoncer('Voiture rangée'); } }, { nom: 'Vendre la voiture', detail: 'mieux payée en bon état', ico: 'euro', mot: '+ ' + EURO(prixDe(e)), prix: 0, acheter() { const p = prixDe(e); fermer(); quitterPour(e); gagner(p); } });
-    if (!e.perso) L.push({ nom: 'Repeindre', detail: CONNU.auto === e ? 'la police ne la reconnaîtra plus' : 'une autre couleur', ico: 'auto', prix: 150, acheter() { e.coul.set(choix(PEINTURES)); if (CONNU.auto === e) CONNU.auto = null; } });
+    const e = volant; if (!e) return []; const noterPerso = () => noterAuto(e), L = [], prixP = plaques(e.type);
+    if (e.volee) L.push({ nom: 'Plaques et peinture : la garder', detail: PO.etoiles ? 'sème d\'abord la police' : sac.garage.length >= 6 ? 'ton garage est plein, vends une voiture' : `plus signalée volée, à toi, ${sac.garage.length} sur 6`, ico: 'auto', prix: prixP, bloque: () => !!PO.etoiles || sac.garage.length >= 6, acheter() { e.coul.set(choix(PEINTURES)); e.volee = 0; e.alarme = 0; if (CONNU.auto === e) CONNU.auto = null; e.aMoi = { type: e.type }; sac.garage.push(e.aMoi); noterAuto(e); fermer(); bandeau('Elle est à toi !', NOMS[e.type]); } });
+    if (e.aMoi) L.push({ nom: 'Ranger la voiture', detail: 'Nour te la rend au Garage', ico: 'auto', mot: 'Ranger', prix: 0, acheter() { noterAuto(e); fermer(); quitterPour(e); annoncer('Voiture rangée'); } });
+    if (!e.perso) L.push({ nom: 'Vendre la voiture', detail: PO.etoiles ? 'sème d\'abord la police' : 'mieux payée en bon état', ico: 'euro', mot: '+ ' + EURO(prixDe(e)), prix: 0, bloque: () => !!PO.etoiles, acheter() { const p = prixDe(e), i = sac.garage.indexOf(e.aMoi); if (i >= 0) sac.garage.splice(i, 1); fermer(); quitterPour(e); gagner(p); } });
+    if (e.aMoi) L.push({ nom: 'Repeindre', detail: CONNU.auto === e ? 'la police ne la reconnaîtra plus' : 'une autre couleur', ico: 'auto', prix: 150, acheter() { e.coul.set(choix(PEINTURES)); noterAuto(e); if (CONNU.auto === e) CONNU.auto = null; } });
     L.push({ nom: 'Réparer', detail: 'remise à neuf', ico: 'cle', prix: 100, pris: () => (e.sante ?? 100) >= 100 && !e.feu, acheter() { e.sante = 100; e.feu = 0; } }, { nom: 'Blindage', detail: 'encaisse trois fois plus', ico: 'gilet', prix: 500, pris: () => e.blinde, acheter() { e.blinde = true; noterPerso(); } }, { nom: 'Moteur préparé', detail: 'plus de puissance et de vitesse', ico: 'moteur', prix: 800, pris: () => e.prepa, acheter() { e.prepa = true; noterPerso(); reglerMoteur(e); } }); return L;
   };
-  function reglerMoteur(e) { const b = e.engin ? FICHES_E[e.engin] : e.perso ? VOITURES[prefs.voiture] : FICHES[e.type]; auto.spec = e.pneus && !e.engin ? { ...b, gripAv: b.gripAv * 1.09, gripAr: b.gripAr * 1.1 } : b; const p = auto.spec; if (e.prepa) auto.spec = { ...p, puissance: p.puissance * 1.3, accelMax: p.accelMax * 1.14, vMax: p.vMax * 1.12, gripAv: p.gripAv * 1.05, gripAr: p.gripAr * 1.06 }; }
+  function reglerMoteur(e) { const b = e.mien ? VIEUX : e.engin ? FICHES_E[e.engin] : e.perso ? VOITURES[prefs.voiture] : FICHES[e.type]; auto.spec = e.pneus && !e.engin ? { ...b, gripAv: b.gripAv * 1.09, gripAr: b.gripAr * 1.1 } : b; const p = auto.spec; if (e.prepa) auto.spec = { ...p, puissance: p.puissance * 1.3, accelMax: p.accelMax * 1.14, vMax: p.vMax * 1.12, gripAv: p.gripAv * 1.05, gripAr: p.gripAr * 1.06 }; }
   function poserAuGarage(e) { for (const q of [...pres]) if (q !== e && q !== volant && dist(q, GP) < 6) { oter(q); } Object.assign(e, { x: GP.x, z: GP.z, cap: GP.cap, v: 0, vx: 0, vz: 0, vr: 0, etat: 'gare', phase: -1, sante: 100, feu: 0 }); if (!gares.includes(e)) gares.push(e); lent = 9; }
+  /* Voitures vendues par Nour, dans l'ordre de VOITURES. Repères : les quatre premiers chapitres de l'histoire rapportent 3 100 €, les dix premiers environ 25 000 €. */
+  const PRIX_AUTO = VOITURES.map((v) => ({ drift: 4000, gt: 7500, rs6: 12000, concept: 30000 })[v.forme.type]);
+  /** La voiture i devient celle du héros et l'attend dehors. Achetée, elle est à lui tout de suite, même si son modèle tarde. */
+  async function sortirVoiture(i, achat) {
+    if (achat) { sac.autos[i] = {}; bandeau('Elle est à toi !', VOITURES[i].nom); son.bip(1500, .3); } fermer(); sale = true;
+    if (i !== sac.auto) {
+      const avant = sac.auto; if (avant !== null) sac.autos[avant] = sac.perso; if (degats.neuf) degats.neuf(perso); sac.auto = i;
+      if (!await choisirVoiture(i)) { if (sac.auto === i) sac.auto = avant; annoncer('Elle n\'est pas prête, repasse au Garage'); return; }
+      sac.perso = sac.autos[i]; ameliorer();
+    }
+    poserAuGarage(perso); modeles.forEach((m, k) => { m.groupe.visible = k === i; }); sale = true; if (!achat) annoncer('Ta voiture t\'attend dehors');
+  }
+  /** Peintures de la voiture du héros, à l'atelier. */
+  const couleursAuto = () => { const i = sac.auto, v = VOITURES[i]; return v.teintes.map(([n, c]) => ({ nom: n, detail: 'peinture au choix', ico: 'auto', teinte: c, prix: 250, pris: () => v.couleur === c, acheter() { peindreVoiture(i, c); if (CONNU.auto === perso) CONNU.auto = null; } })); };
   const rayonGarage = () => [
-    { nom: VOITURES[prefs.voiture].nom, detail: 'ta voiture, livrée ici et réparée', ico: 'auto', mot: 'Sortir', prix: 0, acheter() { poserAuGarage(perso); fermer(); annoncer('Ta voiture t\'attend'); } },
-    ...sac.garage.map((v, i) => ({ nom: NOMS[v.type], detail: [v.blinde && 'blindée', v.prepa && 'moteur préparé', v.nitro && 'nitro', v.neon && 'néons', v.pneus && 'pneus sport'].filter(Boolean).join(', ') || 'de série', ico: 'auto', teinte: v.coul, mot: 'Sortir', prix: 0, acheter() { sac.garage.splice(i, 1); const e = neuve(v.type, GP.x, GP.z, GP.cap, { blinde: v.blinde, prepa: v.prepa, ...copierOpts(v) }); e.coul.set(v.coul); poserAuGarage(e); fermer(); annoncer('Elle t\'attend dehors'); } }))];
+    ...OCCASIONS.map(([type, prix, coul]) => ({ nom: `${NOMS[type]} d'occasion`, detail: sac.garage.length >= 6 ? 'ton garage est plein' : `à vendre, ${Math.round(FICHES[type].vMax * 3.6)} km/h`, ico: 'auto', teinte: coul, prix, bloque: () => sac.garage.length >= 6, acheter() { const v = { type, coul, achat: true }; sac.garage.push(v); sortirDuGarage(v); fermer(); sale = true; bandeau('Elle est à toi !', NOMS[type]); son.bip(1500, .3); } })),
+    ...[...PRIX_AUTO.keys()].sort((a, b) => PRIX_AUTO[a] - PRIX_AUTO[b]).map((i) => { const v = VOITURES[i], a = !!sac.autos[i], f = `${Math.round(v.vMax * 3.6)} km/h`; return { nom: v.nom, detail: a ? `à toi, livrée ici et réparée, ${f}` : `à vendre, ${f}`, ico: 'auto', teinte: v.couleur, mot: a ? 'Sortir' : undefined, prix: a ? 0 : PRIX_AUTO[i], acheter() { sortirVoiture(i, !a); } }; }),
+    ...sac.garage.map((v) => ({ nom: NOMS[v.type], detail: [v.blinde && 'blindée', v.prepa && 'moteur préparé', v.nitro && 'nitro', v.neon && 'néons', v.pneus && 'pneus sport'].filter(Boolean).join(', ') || 'de série', ico: 'auto', teinte: v.coul, mot: 'Sortir', prix: 0, acheter() { sortirDuGarage(v); fermer(); annoncer('Elle t\'attend dehors'); } }))];
   RAYONS.garage = rayonAtelier; RAYONS.garagePied = rayonGarage;
 
   /* =====================================================================
@@ -8215,14 +8228,14 @@ const libre = !LIBRE ? null : (() => {
   const donneur = () => DONNEURS[sac.reussies % DONNEURS.length];
   /** Tout ce qui se touche sur la carte, du plus au moins important. */
   function reperesCarte() {
-    const L = []; if (!mission) L.push({ ...donneur(), nom: 'Mission', coul: '#ffd23c', signe: 'mission' }); if (volant !== perso) L.push({ x: perso.x, z: perso.z, nom: 'Ta voiture', coul: '#4db4ff', signe: 'auto' });
+    const L = []; if (!mission) L.push({ ...donneur(), nom: 'Mission', coul: '#ffd23c', signe: 'mission' }); if (sac.auto !== null && volant !== perso) L.push({ x: perso.x, z: perso.z, nom: 'Ta voiture', coul: '#4db4ff', signe: 'auto' });
     for (const v of VUES) { const n = !sac.vues.includes(v.id); L.push({ x: v.x, z: v.z, nom: n ? 'Lieu à découvrir' : v.nom, coul: n ? v.coul : '#8fa3ad', signe: 'vue', connu: !n }); } for (const l of Object.values(LIEUX)) if (!l.cache && !l.muet) L.push(l); return L;
   }
   function ouvrirCarte() {
     if (ouverte || etatH.fin || etat !== 'jeu') return; relacher(); ouverte = 'carte'; if (document.pointerLockElement) { verrou = false; document.exitPointerLock(); } uiC.hidden = false; doigtsC.clear(); elan.x = elan.z = 0;
     const li = $('#c-legende'); if (!li.children.length) for (const [s, coul, nom] of LEG) {
       const b = document.createElement('button'), c = nouvelleToile(), t = document.createElement('span'); c.width = c.height = 66; pastille(c.getContext('2d'), 33, 33, 30, coul, s); t.textContent = nom; b.type = 'button'; b.append(c, t); li.append(b);
-      b.onclick = () => { const o = centre(), L = reperesCarte().filter((q) => (s === 'bourse' ? q.braq && !sac.biens[q.cle] : s === 'euro' ? sac.biens[q.cle === 'garage' ? 'garagePied' : q.cle] : q.signe === s) && !q.connu).sort((p, q) => dist(p, o) - dist(q, o)); if (!L.length) { noteCarte(s === 'mission' ? 'Une mission est déjà en cours.' : s === 'vue' ? 'Tu as tout découvert, bravo.' : s === 'euro' ? 'Achète ton premier commerce au comptoir.' : s === 'auto' ? 'Tu es au volant de ta voiture.' : 'Aucun lieu de ce genre pour l\'instant.'); return; } son.bip(1200, .05); if (!mission) viserDest(L[0]); allerA(L[0]); };
+      b.onclick = () => { const o = centre(), L = reperesCarte().filter((q) => (s === 'bourse' ? q.braq && !sac.biens[q.cle] : s === 'euro' ? sac.biens[q.cle === 'garage' ? 'garagePied' : q.cle] : q.signe === s) && !q.connu).sort((p, q) => dist(p, o) - dist(q, o)); if (!L.length) { noteCarte(s === 'mission' ? 'Une mission est déjà en cours.' : s === 'vue' ? 'Tu as tout découvert, bravo.' : s === 'euro' ? 'Achète ton premier commerce au comptoir.' : s === 'auto' ? sac.auto === null ? 'Tu n\'as pas encore de voiture à toi : Nour en vend au Garage.' : 'Tu es au volant de ta voiture.' : 'Aucun lieu de ce genre pour l\'instant.'); return; } son.bip(1200, .05); if (!mission) viserDest(L[0]); allerA(L[0]); };
     }
     const T = [['Missions', sac.reussies], ['Paquets', `${sac.paquets.length} / ${PAQUETS.length}`], ['Lieux', `${sac.vues.length} / ${VUES.length}`], ['Garage', `${sac.garage.length} / 6`], ['À toi', Object.keys(sac.biens).length], ['Par minute', EURO(Object.keys(sac.biens).reduce((t, n) => t + (sac.biens[n].casse ? 0 : gainB(n)), 0))]]; $('#c-progres').innerHTML = T.map(([a, b]) => `<span>${a}<b>${b}</b></span>`).join('');
     $('#c-zone').textContent = zoneDe(centre()); planRoute(); noteCarte(); mesurerCarte(); const c = centre(); deplacer(c.x, c.z, Math.max(K_.min, K_.H < 500 ? .42 : .5)); dessinerCarte();
@@ -9417,6 +9430,7 @@ const libre = !LIBRE ? null : (() => {
     scooter: conduite({ puissance: 46, accelMax: 4.6, vMax: 112 / 3.6, gripAv: 1.06, gripAr: 1.1, inertie: 1.1, demiLong: .92, demiLarg: .36, recul: -2, moteur: 2 }),
     jetski: conduite({ vMax: 25, demiLong: 1.5, demiLarg: .55, moteur: 2 }), bateau: conduite({ vMax: 23, demiLong: 2.9, demiLarg: 1.05, recul: 2, moteur: 1 }), helico: conduite({ vMax: 58, demiLong: 3, demiLarg: 1.2, moteur: 1 }),
   };
+  const VIEUX = { ...FICHES_E.scooter, puissance: 24, accelMax: 3.4, vMax: 62 / 3.6 };      // le scooter du héros : lent, mais à lui
   const GENRES_E = { moto: { nom: 'Moto sportive', L: 2.1, W: .76, H: 1.15, m: .3 }, scooter: { nom: 'Scooter', L: 1.84, W: .72, H: 1.1, m: .22 }, jetski: { nom: 'Jet-ski', L: 3, W: 1.1, H: 1.1, m: .5 }, bateau: { nom: 'Vedette', L: 5.8, W: 2.1, H: 1.5, m: 1.6 }, helico: { nom: 'Hélicoptère', L: 6.4, W: 2.2, H: 2.6, m: 2 } };
   const surEau = (e) => e?.engin === 'jetski' || e?.engin === 'bateau', deuxRoues = (e) => e?.engin === 'moto' || e?.engin === 'scooter';
 
@@ -9507,7 +9521,7 @@ const libre = !LIBRE ? null : (() => {
   const PLACES_E = (() => {
     const L = [], C = ['#d8342c', '#1f6fd6', '#e8b21e', '#17181b', '#2f9e5b', '#f0efe9'], route = (id, u, l) => { const R = PAYS.ROUTES.find((r) => r.id === id); if (!R) return null; const O = PAYS.point(R, R.L * u, 0, {}), d = O.w + (R.tr ?? 0) + 1.4; PAYS.point(R, R.L * u, l * d, O); return { x: O.x, z: O.z, cap: Math.atan2(O.tx, O.tz) }; };
     const poser = (g, P, k) => { if (!P) return; for (let i = 0; i < 6 && degager(P, .75, false); i++); L.push([g, P.x, P.z, P.cap ?? 0, C[k % 6]]); };
-    poser('scooter', bord(2, 0, 1, .28), 5); poser('moto', bord(3, 0, 3, .40), 0); poser('moto', bord(4, 2, 0, .3), 1); poser('scooter', bord(1, 2, 2, .6), 2); poser('moto', bord(5, 4, 1, .5), 3); poser('scooter', bord(3, 4, 0, .7), 4); poser('moto', bord(0, 3, 1, .4), 2); poser('scooter', bord(4, 5, 2, .35), 0);
+    poser('scooter', bord(2, 0, 1, .62), 5); poser('moto', bord(3, 0, 3, .40), 0); poser('moto', bord(4, 2, 0, .3), 1); poser('scooter', bord(1, 2, 2, .6), 2); poser('moto', bord(5, 4, 1, .5), 3); poser('scooter', bord(3, 4, 0, .7), 4); poser('moto', bord(0, 3, 1, .4), 2); poser('scooter', bord(4, 5, 2, .35), 0);
     poser('scooter', route(7, .4, 1), 5); poser('moto', route(12, .55, 1), 3); poser('moto', route(19, .985, 1), 0); poser('scooter', route(20, .8, -1), 1); poser('moto', route(23, .7, 1), 4);
     const { x, z } = PAYS.LAC, P = PAYS.PORT, bordLac = (a, g, k) => { for (let r = 60; r < 215; r += 1.5) { const X = x + Math.sin(a) * 1.2 * r, Z = z + Math.cos(a) * r; if (profond(X, Z, .8) === null) { L.push([g, x + Math.sin(a) * 1.2 * (r - 3.5), z + Math.cos(a) * (r - 3.5), a + 3.14, C[k]]); return; } } };
     bordLac(-1.2, 'bateau', 5); bordLac(.5, 'jetski', 2); bordLac(2.6, 'jetski', 0);
@@ -9517,8 +9531,12 @@ const libre = !LIBRE ? null : (() => {
   })();
   const flotteE = PLACES_E.map((d) => nouvelEngin(...d)); { for (const e of flotteE) for (let i = gares.length - 1; i >= 0; i--) if (!gares[i].perso && dist(gares[i], e) < (e.engin === 'helico' || enAvion(e) ? 9 : 2.6)) gares.splice(i, 1); gares.push(...flotteE); }
   for (let i = gares.length - 1; i >= 0; i--) { const e = gares[i]; if (e.perso || e.engin) continue; for (const w of mursPres(e.x, e.z, 3.4)) if (contact(e.x, e.z, e.cap, e.L / 2 - .12, e.W / 2 - .12, ...rectangle(w))) { gares.splice(i, 1); break; } }
+  /** Le vieux scooter du héros : au bord du trottoir au début, puis où on l'appelle. */
+  const monScooter = nouvelEngin('scooter', 0, 0, 0, '#7d8a6a'); monScooter.mien = true; monScooter.nomE = 'Ton vieux scooter';
+  function garerScooter(P) { const e = monScooter; Object.assign(e, P ?? PLI.poser({ x: XS[3] - DR - .8, z: ZS[0] + 34.2, cap: 0 }, 'cap'), { etat: 'gare', vx: 0, vz: 0, vr: 0, v: 0, sante: 100, feu: 0, tombe: false, phase: -1 }); e.y = e.alt = CITE.sol(e.x, e.z); if (!gares.includes(e)) gares.push(e); }
+  garerScooter();
   /** Remet chaque engin à sa place, comme au premier jour. */
-  function rangerEngins() { flotteE.forEach((e, i) => { const [, x, z, cap] = PLACES_E[i]; Object.assign(e, { x, z, cap, y: surEau(e) ? profond(x, z, 0) ?? 0 : CITE.sol(x, z), etat: 'gare', vx: 0, vz: 0, vr: 0, v: 0, sante: 100, feu: 0, tombe: false, pale: 0, phase: -1 }); e.alt = e.y; if (!gares.includes(e)) gares.push(e); }); H.voile = H.nage = null; H.roule0 = H.tang0 = 0; }
+  function rangerEngins() { garerScooter(); lent = 9; flotteE.forEach((e, i) => { const [, x, z, cap] = PLACES_E[i]; Object.assign(e, { x, z, cap, y: surEau(e) ? profond(x, z, 0) ?? 0 : CITE.sol(x, z), etat: 'gare', vx: 0, vz: 0, vr: 0, v: 0, sante: 100, feu: 0, tombe: false, pale: 0, phase: -1 }); e.alt = e.y; if (!gares.includes(e)) gares.push(e); }); H.voile = H.nage = null; H.roule0 = H.tang0 = 0; }
   // Aires d'atterrissage peintes au sol
   { const c = nouvelleToile(); c.width = c.height = 256; const x = c.getContext('2d'); x.strokeStyle = x.fillStyle = '#f2efe6'; x.lineWidth = 12; x.beginPath(); x.arc(128, 128, 112, 0, 7); x.stroke(); x.fillRect(76, 70, 22, 116); x.fillRect(158, 70, 22, 116); x.fillRect(90, 117, 80, 22); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = matiere(new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); for (const [g, X, Z] of PLACES_E) if (g === 'helico') { const o = new THREE.Mesh(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), m); o.position.set(X, CITE.sol(X, Z) + .03, Z); o.receiveShadow = true; scene.add(o); } }
 
@@ -9687,7 +9705,7 @@ const libre = !LIBRE ? null : (() => {
   const lieuDe = (n) => ({ x: LIEUX[n].x, z: LIEUX[n].z }), pres2 = (n, d) => { const L = LIEUX[n]; return { x: L.x + Math.sin(L.cap ?? 0) * d, z: L.z + Math.cos(L.cap ?? 0) * d }; };
   const libreIci = (x, z) => { const P = { x, z }; for (let k = 0; k < 14 && degager(P, .8, false); k++); return P; }, IND_ = libreIci(PAYS.IND.x, PAYS.IND.z), PORT_ = libreIci(PAYS.PORT.x - 30, PAYS.PORT.z), ailleursMer = [[470, 420], [560, 500], [600, 640], [690, 760], [790, 900]].map(([x, z]) => ({ x, z }));
   const CHAPITRES = [
-    { titre: 'De retour en ville', prime: 400, lieu: () => pres2('garage', 0), pitch: 'Nour tient un garage près du phare. Elle a du travail pour toi.', dit: [['Nour', 'Te voilà ! Trois ans sans nouvelles, et tu reviens les poches vides.'], ['Nour', 'Prends une voiture et montre-moi que tu sais encore conduire.']], etapes: () => [{ t: 'pts', pts: adresses(3, 90, 200), mot: 'Passe les repères au volant', s: 130, plus: 6, r: 9 }, { t: 'aller', ...pres2('atelier', 0), auto: 1, mot: 'Rejoins Nour à l\'atelier de peinture' }], fin: [['Nour', 'Pas mal. Garde ton téléphone allumé, je t\'envoie du monde.']] },
+    { titre: 'De retour en ville', prime: 400, lieu: () => pres2('garage', 0), pitch: 'Nour tient un garage près du phare. Elle a du travail pour toi.', dit: [['Nour', 'Te voilà ! Trois ans sans nouvelles, et tu reviens les poches vides.'], ['Nour', 'Prends ton vieux scooter et montre-moi que tu connais encore le quartier.']], etapes: () => [{ t: 'pts', pts: adresses(3, 55, 120), mot: 'Passe les repères', s: 240, plus: 6, r: 9 }, { t: 'aller', ...pres2('atelier', 0), mot: 'Rejoins Nour à l\'atelier de peinture' }], fin: [['Nour', 'Pas mal. Garde ton téléphone allumé, je t\'envoie du monde.']] },
     { titre: 'La dette', prime: 700, lieu: () => lieuDe('atelier2'), pitch: 'Nour doit de l\'argent à un certain Ornano. Il faut le rembourser en nature.', dit: [['Nour', 'Ornano veut un gros SUV noir, ce soir. Sinon il prend le garage.'], ['Nour', 'Trouve-le, et ramène-le sans une rayure.']], etapes: () => [{ t: 'prendre', auto: 'suv', mot: 'Vole le SUV noir' }, { t: 'livrer', ...rueAuHasard(140, 290), mot: 'Livre le SUV aux hommes d\'Ornano', dit: [['Toi', 'Je l\'ai. J\'arrive.']] }], fin: [['Ornano', 'Une dette, ça ne s\'efface pas. Ça grandit.']] },
     { titre: 'Mise en garde', prime: 900, lieu: () => pres2('pizzeria', 3), pitch: 'Les hommes d\'Ornano rançonnent la pizzeria.', dit: [['Sacha', 'Ils reviennent tous les soirs réclamer leur part.'], ['Sacha', 'Fais-leur passer l\'envie. Je sais me taire.']], qui: 'Sacha', etapes: () => { const L = LIEUX.fleuriste; return [{ t: 'bandits', x: L.x + Math.sin(L.cap) * 3, z: L.z + Math.cos(L.cap) * 3, n: 3, r: 4, mot: 'Ils sont devant le fleuriste' }, { t: 'semer', n: 1, force: 1, mot: 'La police arrive' }]; }, fin: [['Sacha', 'Tu te bats aussi bien que tu conduis. Moi, j\'organise des courses. Passe me voir.']] },
     { titre: 'Deux roues', prime: 1100, lieu: () => lieuDe('course1'), pitch: 'Sacha a quatre enveloppes à distribuer avant la fermeture.', dit: [['Sacha', 'En voiture, tu n\'y arriveras jamais. Prends la moto.'], ['Sacha', 'Quatre enveloppes, quatre adresses. Et ne la raye pas !']], qui: 'Sacha', etapes: () => [{ t: 'prendre', engin: 'moto', mot: 'Prends la moto' }, { t: 'pts', engin: 'moto', pts: adresses(4, 130, 270), r: 8, s: 80, plus: 26, mot: 'Distribue les enveloppes' }], fin: [['Sacha', 'La dernière adresse, c\'était chez Ornano. Maintenant, on sait où il dort.']] },
@@ -9696,7 +9714,7 @@ const libre = !LIBRE ? null : (() => {
     { titre: 'Vue d\'en haut', prime: 2200, lieu: () => libreIci(PLACES_E.at(-1)[1] + 9, PLACES_E.at(-1)[2] + 5), pitch: 'Milo connaît quelqu\'un qui prête un hélicoptère. Enfin, qui ne ferme pas à clé.', dit: [['Milo', 'Il est jaune, il vole, et le plein est fait.'], ['Milo', 'Survole les usines et photographie tout ce qui bouge.']], qui: 'Milo', etapes: () => [{ t: 'prendre', engin: 'helico', mot: 'Prends l\'hélicoptère' }, { t: 'pts', engin: 'helico', pts: anneaux([[-120, 1920, 45], [40, 1760, 55], [230, 1540, 40], [370, 1330, 45], [395, 1195, 32], [250, 1090, 45], [0, 1190, 55], [-200, 1500, 60]]), s: 150, plus: 6, mot: 'Passe dans les anneaux' }], fin: [['Milo', 'J\'ai les photos. Huit gardes, un entrepôt, et Ornano au milieu.']] },
     { titre: 'L\'entrepôt', prime: 3000, lieu: () => lieuDe('armurerie3'), pitch: 'Les preuves sont dans l\'entrepôt. Les gardes aussi.', dit: [['Nour', 'Achète un gilet et des munitions avant d\'y aller. Je ne plaisante pas.']], etapes: () => [{ t: 'bandits', ...IND_, n: 8, r: 14, mot: 'Va aux usines' }, { t: 'semer', n: 3, force: 1, mot: 'La police a entendu les tirs', dit: [['La commissaire', 'Ici la police ! Lâchez vos armes !']] }], fin: [['Nour', 'Tu as le registre ! Toute la ville est dedans. Même la commissaire.']] },
     { titre: 'Le saut', prime: 3600, lieu: () => libreIci(PLACES_E.at(-2)[1] - 8, PLACES_E.at(-2)[2]), pitch: 'La commissaire veut te voir, seul, loin des micros : sur la plage.', dit: [['La commissaire', 'Pas de téléphone, pas de voiture. Arrivez par le ciel.'], ['Toi', 'Vous plaisantez ?'], ['La commissaire', 'Jamais.']], etapes: () => [{ t: 'voile', tol: 70, x: 366, z: 320, mot: 'Saute en parachute sur la plage' }, { t: 'aller', x: 366, z: 332, qui: 'La commissaire', pied: 1, mot: 'Parle à la commissaire' }], fin: [['La commissaire', 'Mon nom est dans ce registre parce que j\'enquête sur lui depuis dix ans.'], ['La commissaire', 'Il quitte la ville ce soir. Arrêtez-le. Je regarderai ailleurs.']] },
-    { titre: 'Le dernier virage', prime: 10000, lieu: () => pres2('commissariat', 2), pitch: 'Ornano s\'enfuit. C\'est maintenant ou jamais.', dit: [['Nour', 'Voiture blanche, il roule comme un fou.'], ['Nour', 'Finis-en. Pour le garage, pour nous tous.']], etapes: () => [{ t: 'aller', ...rueAuHasard(60, 150), auto: 1, r: 10, vite: 30, mot: 'Prends un véhicule et rejoins la rue' }, { t: 'arreter', mot: 'Arrête Ornano' }, (m) => ({ t: 'bandits', x: m.lieuFin.x, z: m.lieuFin.z, n: 4, r: 6, boss: 1, mot: 'Neutralise Ornano et ses gardes', dit: [['Ornano', 'Tu aurais dû rester loin d\'ici !']] })], fin: [['Nour', 'C\'est fini. Le garage est à nous, et la ville respire.'], ['Sacha', 'La route est à toi, maintenant.'], ['Nour', 'Une limousine t\'attend au garage. Blindée. Ne demande pas d\'où elle vient.']], gagne() { if (sac.garage.length < 6) sac.garage.push({ type: TYPES.limousine && FICHES.limousine ? 'limousine' : 'berline', coul: '#17181b', blinde: true, prepa: true, nitro: true }); } },
+    { titre: 'Le dernier virage', prime: 10000, lieu: () => pres2('commissariat', 2), pitch: 'Ornano s\'enfuit. C\'est maintenant ou jamais.', dit: [['Nour', 'Voiture blanche, il roule comme un fou.'], ['Nour', 'Finis-en. Pour le garage, pour nous tous.']], etapes: () => [{ t: 'aller', ...rueAuHasard(60, 150), auto: 1, r: 10, vite: 30, mot: 'Prends un véhicule et rejoins la rue' }, { t: 'arreter', mot: 'Arrête Ornano' }, (m) => ({ t: 'bandits', x: m.lieuFin.x, z: m.lieuFin.z, n: 4, r: 6, boss: 1, mot: 'Neutralise Ornano et ses gardes', dit: [['Ornano', 'Tu aurais dû rester loin d\'ici !']] })], fin: [['Nour', 'C\'est fini. Le garage est à nous, et la ville respire.'], ['Sacha', 'La route est à toi, maintenant.'], ['Nour', 'Une limousine t\'attend au garage. Blindée. Ne demande pas d\'où elle vient.']], gagne() { if (sac.garage.length < 6) sac.garage.push({ achat: true, type: TYPES.limousine && FICHES.limousine ? 'limousine' : 'berline', coul: '#17181b', blinde: true, prepa: true, nitro: true }); } },
   ];
   function anneaux(L) { return L.map(([x, z, h]) => ({ x, z, y: Math.max(CITE.sol(x, z), 0) + h })); }
   const lieuH = ajouterLieu('histoire', { x: 0, z: 0, coul: '#ff8ad8', nom: 'Histoire', signe: 'histoire' }); let pnjH = null;
@@ -9704,6 +9722,7 @@ const libre = !LIBRE ? null : (() => {
   function lancerHistoire() { const n = sac.histoire, C = CHAPITRES[n]; if (!C || mission) return; if (PO.etoiles) { annoncer('Sème d\'abord la police'); return; } parlerD(C.dit, 1); lancerEtapes(C.titre, C.prime, C.etapes(), { sous: `Chapitre ${n + 1} sur ${CHAPITRES.length}`, chapitre: n, fin: C.fin, motFin: n === CHAPITRES.length - 1 ? 'Fin de l\'histoire' : 'Chapitre terminé', gagne() { sac.histoire = n + 1; C.gagne?.(); placerHistoire(); notifier(sac.histoire < CHAPITRES.length ? `Nouveau chapitre : ${CHAPITRES[sac.histoire].titre}` : 'L\'histoire est terminée. Merci !'); } }); }
 
   /* ---------- Petits boulots, à refaire autant qu'on veut ---------- */
+  function placeIci() { const c = centre(), a = vue.lacet; for (const k of [0, .8, -.8, 1.6, -1.6, 3.1]) if (rayon(c.x, c.z, Math.sin(a + k), Math.cos(a + k), 4.2) > 4.1) return { x: c.x + Math.sin(a + k) * 3, z: c.z + Math.cos(a + k) * 3, cap: a + 1.2 }; return { x: c.x, z: c.z + 2, cap: a }; }
   function scooterIci() { const c = centre(), a = vue.lacet; let P = null; for (const k of [0, .8, -.8, 1.6, -1.6, 3.1]) { const Q_ = { x: c.x + Math.sin(a + k) * 3, z: c.z + Math.cos(a + k) * 3 }; if (rayon(c.x, c.z, Math.sin(a + k), Math.cos(a + k), 4.2) > 4.1) { P = Q_; break; } } P ??= { x: c.x, z: c.z + 2 }; const e = nouvelEngin('scooter', P.x, P.z, a + 1.2, '#2f9e5b'); e.prete = true; for (let i = gares.length - 1; i >= 0; i--) if (gares[i].prete && gares[i] !== volant) gares.splice(i, 1); gares.push(e); lent = 9; return e; }
   const nB_ = (k) => sac.boulots[k] ?? 0, finB = (k) => () => { sac.boulots[k] = nB_(k) + 1; sac.stats.boulots++; };
   const BOULOTS = [
@@ -9759,7 +9778,7 @@ const libre = !LIBRE ? null : (() => {
   /* ---------- Tuning : nitro, pneus, néons, peintures ---------- */
   const NEONS = [['cyan', '#28e6ff'], ['violet', '#b04bff'], ['vert', '#4dff7a'], ['orange', '#ff8a2a']], TEINTES = [['Rouge vif', '#d3141c'], ['Bleu nuit', '#12306e'], ['Or', '#d6a21e'], ['Vert acide', '#7ed321'], ['Noir profond', '#0c0d10'], ['Blanc nacré', '#f3f1ea']], uiN = $('#btn-nitro'); let boost = 0;
   const mapN = (() => { const c = nouvelleToile(), W = 64, L = 128, x = (c.width = W, c.height = L, c.getContext('2d')), d = x.createImageData(W, L); for (let j = 0; j < L; j++) for (let i = 0; i < W; i++) { const u = Math.max(0, Math.abs(i + .5 - W / 2) - W * .235), v = Math.max(0, Math.abs(j + .5 - L / 2) - L * .345), q = Math.max(0, 1 - Math.hypot(u / (W * .265), v / (L * .155))), k = (j * W + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = 255; d.data[k + 3] = 255 * q * q; } x.putImageData(d, 0, 0); return new THREE.CanvasTexture(c); })(), lueurN = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: mapN, color: '#28e6ff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); lueurN.visible = false; lueurN.renderOrder = 2; lueurN.userData.mobile = true; scene.add(lueurN);
-  const OPTS = ['nitro', 'pneus', 'neon'], copierOpts = (e) => ({ nitro: e.nitro, pneus: e.pneus, neon: e.neon }); { const F = RAYONS.garage; RAYONS.garage = (n) => { const e = volant; if (!e) return F(n); const garder = () => { if (e.perso) sac.perso = { ...sac.perso, ...copierOpts(e) }; }; return [...F(n), { nom: 'Nitro', detail: 'une poussée de 2 secondes, se recharge', ico: 'flamme', prix: 1200, pris: () => e.nitro, acheter() { e.nitro = true; garder(); } }, { nom: 'Pneus sport', detail: 'plus d\'adhérence', ico: 'cle', prix: 600, pris: () => e.pneus, acheter() { e.pneus = true; garder(); reglerMoteur(e); } }, ...NEONS.map(([t, c]) => ({ nom: `Néon ${t}`, detail: 'sous la caisse, visible la nuit', ico: 'eclair', teinte: c, prix: 350, pris: () => e.neon === c, acheter() { e.neon = c; garder(); } })), ...(e.perso ? [] : TEINTES.map(([t, c]) => ({ nom: t, detail: 'peinture au choix', ico: 'auto', teinte: c, prix: 250, acheter() { e.coul.set(c); if (CONNU.auto === e) CONNU.auto = null; } })))]; }; }
+  const OPTS = ['nitro', 'pneus', 'neon'], copierOpts = (e) => ({ nitro: e.nitro, pneus: e.pneus, neon: e.neon }); { const F = RAYONS.garage; RAYONS.garage = (n) => { const e = volant; if (!e) return F(n); if (e.engin) return []; const garder = () => noterAuto(e); return [...F(n), { nom: 'Nitro', detail: 'une poussée de 2 secondes, se recharge', ico: 'flamme', prix: 1200, pris: () => e.nitro, acheter() { e.nitro = true; garder(); } }, { nom: 'Pneus sport', detail: 'plus d\'adhérence', ico: 'cle', prix: 600, pris: () => e.pneus, acheter() { e.pneus = true; garder(); reglerMoteur(e); } }, ...NEONS.map(([t, c]) => ({ nom: `Néon ${t}`, detail: 'sous la caisse, visible la nuit', ico: 'eclair', teinte: c, prix: 350, pris: () => e.neon === c, acheter() { e.neon = c; garder(); } })), ...(e.perso ? couleursAuto() : TEINTES.map(([t, c]) => ({ nom: t, detail: 'peinture au choix', ico: 'auto', teinte: c, prix: 250, acheter() { e.coul.set(c); if (CONNU.auto === e) CONNU.auto = null; } })))]; }; }
   const nitroPrete = () => volant?.nitro && !volant.engin && (volant.gaz_ ?? 1) >= 1, lancerNitro = () => { if (etat !== 'jeu' || !nitroPrete()) return; volant.gaz_ = 0; boost = dureeN(); son.effet('explosion', .22); cam.secousse = 1.2; }; uiN.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); lancerNitro(); };
   function majTuning(dt) {
     const e = volant, n = e?.nitro && !e.engin; uiN.hidden = !n; if (n) { if (boost > 0) { boost -= dt; const s = Math.sin(auto.lacet), c = Math.cos(auto.lacet), v = Math.hypot(auto.vx, auto.vz); if (v < 88 && auto.vLong > 1) { auto.vx += s * 11 * dt; auto.vz += c * 11 * dt; } if (al() < dt * 40) { const k = al() < .5 ? .45 : -.45; feu(flammesV[13], { x: auto.x - s * (e.L / 2 + .3) + c * k, y: visuel.y, z: auto.z - c * (e.L / 2 + .3) - s * k }, 0, .35, .8); } } else e.gaz_ = Math.min(1, (e.gaz_ ?? 1) + dt / (11 - 4 * talent('conduite'))); uiN.style.setProperty('--n', boost > 0 ? boost / dureeN() : e.gaz_); uiN.classList.toggle('prete', nitroPrete()); } else boost = 0;
@@ -9770,8 +9789,8 @@ const libre = !LIBRE ? null : (() => {
   { const R = (id, u, l, d) => { const r = PAYS.ROUTES.find((q) => q.id === id), O = PAYS.point(r, r.L * u, 0, {}); PAYS.point(r, r.L * u, l * (O.w + (r.tr ?? 0) + d), O); return { ...libreIci(O.x, O.z), cap: Math.atan2(O.tx, O.tz) }; }; for (const [n, P, nom, prix] of [['planque1', R(20, .55, 1, 2), 'Cabane du port', 6000], ['planque2', R(12, .8, -1, 2.4), 'Chalet du lac', 12000], ['planque3', R(19, .96, -1, 2.4), 'Refuge du mont', 20000]]) { ajouterLieu(n, { ...P, coul: '#ffe08a', nom, signe: 'maison', prixP: prix }); } }
   function reveil(h) { CYCLE.regler((CYCLE.heure + h) % 24); etatH.vie = 100; uiv.rideau.className = 'flash'; uiv.titre.textContent = uiv.sous.textContent = ''; uiv.rideau.hidden = false; uiv.rideau.style.opacity = 1; tFlash = 1; }
   RAYONS.planque = (n) => { const L = LIEUX[n]; if (!sac.planques.includes(n)) return [{ nom: `Acheter : ${L.nom}`, detail: 'dormir, se soigner, y commencer la partie', ico: 'maison', prix: L.prixP, acheter() { sac.planques.push(n); bandeau('Chez toi', L.nom); son.bip(1500, .3); } }];
-    return [{ nom: 'Dormir', detail: 'toute la vie revient, huit heures passent', ico: 'lune', mot: 'Dormir', prix: 0, acheter() { fermer(); reveil(8); } }, { nom: 'Commencer ici', detail: 'tes parties démarreront devant cette porte', ico: 'drapeau', mot: sac.depart === n ? '✓' : 'Choisir', prix: 0, acheter() { sac.depart = sac.depart === n ? null : n; } }, { nom: 'Faire venir ta voiture', detail: 'réparée, devant la porte', ico: 'auto', mot: 'Appeler', prix: 0, acheter() { fermer(); livrerVoiture(); } }]; };
-  function livrerVoiture() { const c = centre(), P = volant ? null : placeRoute(c); if (!P) { annoncer('Impossible ici'); return; } Object.assign(perso, { x: P.x, z: P.z, cap: P.cap, v: 0, vx: 0, vz: 0, vr: 0, etat: 'gare', phase: -1, sante: 100, feu: 0, y: CITE.sol(P.x, P.z) }); degats.neuf?.(perso); if (!gares.includes(perso)) gares.push(perso); lent = 9; annoncer('Ta voiture est là'); }
+    return [{ nom: 'Dormir', detail: 'toute la vie revient, huit heures passent', ico: 'lune', mot: 'Dormir', prix: 0, acheter() { fermer(); reveil(8); } }, { nom: 'Commencer ici', detail: 'tes parties démarreront devant cette porte', ico: 'drapeau', mot: sac.depart === n ? '✓' : 'Choisir', prix: 0, acheter() { sac.depart = sac.depart === n ? null : n; } }, { nom: 'Faire venir ta voiture', detail: sac.auto === null ? 'Nour en vend au Garage' : 'réparée, devant la porte', ico: 'auto', mot: 'Appeler', prix: 0, bloque: () => sac.auto === null, acheter() { fermer(); livrerVoiture(); } }]; };
+  function livrerVoiture() { if (sac.auto === null) { annoncer('Tu n\'as pas de voiture à toi'); return; } const c = centre(), P = volant ? null : placeRoute(c); if (!P) { annoncer('Impossible ici'); return; } Object.assign(perso, { x: P.x, z: P.z, cap: P.cap, v: 0, vx: 0, vz: 0, vr: 0, etat: 'gare', phase: -1, sante: 100, feu: 0, y: CITE.sol(P.x, P.z) }); degats.neuf?.(perso); if (!gares.includes(perso)) gares.push(perso); lent = 9; annoncer('Ta voiture est là'); }
   /** Une place au bord de la rue la plus proche du héros. */
   function placeRoute(c) {
     if (c.z > 690) { const q = PAYS.proche(c.x, c.z); if (!q || q.e > 45) return { ...libreIci(c.x + 3, c.z + 3), cap: 0 }; for (const d of [6, -6, 11, -11, 16]) { const O = PAYS.point(q.R, borne(q.s + d, 3, q.R.L - 3), q.R.w ? q.R.w * .6 : 2.6, {}); if (!pres.some((e) => e !== perso && dist(e, O) < 5.5)) return { x: O.x, z: O.z, cap: Math.atan2(O.tx, O.tz) }; } return null; }
@@ -9809,7 +9828,7 @@ const libre = !LIBRE ? null : (() => {
   const APPS = [
     ['Histoire', 'bulle', '#ff8ad8', () => { const C = CHAPITRES[sac.histoire], L = [elT('p', 't-note', C ? `<b>Chapitre ${sac.histoire + 1} : ${C.titre}</b><br>${C.pitch}` : '<b>Histoire terminée</b><br>La ville est à toi.')]; if (mission?.chapitre !== undefined) L.push(rangT('croix', 'Abandonner le chapitre', mission.titre, '', () => { fermer(); echouer('Abandonnée'); })); else if (C) L.push(rangT('drapeau', 'Y aller', 'tracer l\'itinéraire', KM(dist(lieuH, centre())), () => { fermer(); dest = { x: lieuH.x, z: lieuH.z }; planRoute(); }, !!mission)); CHAPITRES.forEach((c, i) => L.push(rangT(i < sac.histoire ? 'coupe' : 'bulle', i <= sac.histoire ? c.titre : '???', i < sac.histoire ? 'terminé' : i === sac.histoire ? 'en cours' : 'à venir', i < sac.histoire ? '✓' : EURO(c.prime)))); return L; }],
     ['Boulots', 'sac', '#ffd23c', () => [mission ? rangT('croix', 'Abandonner', mission.titre, '', () => { fermer(); echouer('Abandonnée'); }) : elT('p', 't-note', 'Du travail tout de suite, autant de fois que tu veux. La paie monte à chaque réussite.'), ...BOULOTS.map((b) => rangT(b.ico, b.nom, b.detail, nB_(b.k) ? `× ${nB_(b.k)}` : '', () => { fermer(); b.f(); }, !!mission || !!PO.etoiles || !!piece))]],
-    ['Appels', 'tel', '#5af0bd', () => { const c = centre(), non = !!piece || !!volant; return [rangT('auto', 'Nour, le garage', 'livre ta voiture ici, réparée', EURO(100), payer(100, livrerVoiture), non || sac.argent < 100), rangT('moto', 'Location de scooter', 'un scooter à tes pieds', EURO(60), payer(60, () => { scooterIci(); annoncer('Ton scooter est là'); }), non || sac.argent < 60), rangT('balance', 'Maître Vauban, avocate', 'efface une étoile', EURO(400 * Math.max(1, PO.etoiles)), payer(400 * Math.max(1, PO.etoiles), () => { if (PO.etoiles > 1) PO.etoiles--; else blanchir('L\'affaire est classée'); }), !PO.etoiles || sac.argent < 400 * PO.etoiles), rangT('croix', 'Pizza livrée', 'rend toute la vie', EURO(30), payer(30, () => { etatH.vie = 100; annoncer('Délicieuse'); }), etatH.vie >= 100 || sac.argent < 30), elT('p', 't-note', '<b>Taxi</b> : il te dépose tout de suite.'), ...[['soins', 'Hôpital'], ['garagePied', 'Garage'], ['mer1', 'Le lac'], ['peche2', 'Héliport du quai'], ['peche4', 'Port de pêche'], ['engin2', 'Aéroport'], ['avion4', 'Piste de la baie'], ...sac.planques.map((n) => [n, LIEUX[n].nom])].map(([n, nom]) => { const L = LIEUX[n], d = dist(L, c), p = Math.max(10, Math.round(d / 25) * 2); return rangT('taxi', nom, KM(d), EURO(p), payer(p, () => deposerTaxi(L)), !!piece || !!mission || !!PO.etoiles || sac.argent < p || d < 40); })]; }],
+    ['Appels', 'tel', '#5af0bd', () => { const c = centre(), non = !!piece || !!volant; return [rangT('auto', 'Nour, le garage', sac.auto === null ? 'vend des voitures au Garage' : 'livre ta voiture ici, réparée', EURO(100), payer(100, livrerVoiture), non || sac.auto === null || sac.argent < 100), rangT('moto', 'Ton vieux scooter', 'lent, mais à toi, et toujours là', 'Gratuit', payer(0, () => { garerScooter(placeIci()); lent = 9; annoncer('Ton scooter est là'); }), non), rangT('balance', 'Maître Vauban, avocate', 'efface une étoile', EURO(400 * Math.max(1, PO.etoiles)), payer(400 * Math.max(1, PO.etoiles), () => { if (PO.etoiles > 1) PO.etoiles--; else blanchir('L\'affaire est classée'); }), !PO.etoiles || sac.argent < 400 * PO.etoiles), rangT('croix', 'Pizza livrée', 'rend toute la vie', EURO(30), payer(30, () => { etatH.vie = 100; annoncer('Délicieuse'); }), etatH.vie >= 100 || sac.argent < 30), elT('p', 't-note', '<b>Taxi</b> : il te dépose tout de suite.'), ...[['soins', 'Hôpital'], ['garagePied', 'Garage'], ['mer1', 'Le lac'], ['peche2', 'Héliport du quai'], ['peche4', 'Port de pêche'], ['engin2', 'Aéroport'], ['avion4', 'Piste de la baie'], ...sac.planques.map((n) => [n, LIEUX[n].nom])].map(([n, nom]) => { const L = LIEUX[n], d = dist(L, c), p = Math.max(10, Math.round(d / 25) * 2); return rangT('taxi', nom, KM(d), EURO(p), payer(p, () => deposerTaxi(L)), !!piece || !!mission || !!PO.etoiles || sac.argent < p || d < 40); })]; }],
     ['Photo', 'photo', '#ff9d3c', () => { fermer(); ouvrirPhoto(); return null; }],
     ['Trophées', 'coupe', '#8fc7ff', () => [elT('p', 't-note', `<b>${sac.trophees.length} sur ${TROPHEES.length}</b>`), ...TROPHEES.map(([n, d, , g]) => { const ok = sac.trophees.includes(n), r = rangT(ok ? 'coupe' : 'etoile', n, d, ok ? '✓' : g ? EURO(g) : ''); r.classList.toggle('pris', ok); return r; })]],
     ['Défis', 'flamme', '#ff6a55', () => { const c = centre(), itin = (P) => () => { fermer(); dest = { x: P.x, z: P.z }; planRoute(); }, tri = (L) => L.map((q, i) => ({ q, i })).sort((a, b) => dist(a.q, c) - dist(b.q, c)); return [elT('p', 't-note', `<b>Tremplins</b> : 30 m ou plus, 300 € chacun. Record : ${Math.round(sac.stats.saut)} m.`), ...tri(RAMPES).map(({ q, i }) => rangT((sac.rampes[i] ?? 0) >= 30 ? 'coupe' : 'flamme', `Tremplin ${i + 1}`, zoneDe(q) + ', ' + KM(dist(q, c)), sac.rampes[i] ? Math.round(sac.rampes[i]) + ' m' : '', itin(q), !!mission)), elT('p', 't-note', '<b>Radars</b> : passe plus vite que la limite à battre, 250 € chacun.'), ...tri(RADARS).map(({ q, i }) => rangT((sac.radars[i] ?? 0) >= q.but ? 'coupe' : 'photo', `Radar à ${q.but} km/h`, zoneDe(q) + ', ' + KM(dist(q, c)), sac.radars[i] ? sac.radars[i] + ' km/h' : '', itin(q), !!mission)), elT('p', 't-note', `<b>Dérapage</b>, record : ${sac.stats.derive} points. Laisse glisser l'arrière, le score paie.`), elT('p', 't-note', '<b>Pêche</b> : ' + (Object.entries(sac.poissons).map(([n, k]) => `${n} ${String(k).replace('.', ',')} kg`).join(', ') || 'aucune prise. Cherche les poissons sur la carte.'))]; }],
@@ -10536,7 +10555,7 @@ const libre = !LIBRE ? null : (() => {
   Object.assign(VOIX, { 'Inès': ['#ffc46b', 1], Karim: ['#a5dbae', 0] });
   const tenueA = (o) => ({ ...foule.apparence(), mH: 0, mB: 0, sac: false, ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' && v[0] === '#' ? foule.coul(v) : v])) });
   const AMIS = {
-    Nour: { role: 'garagiste', coul: '#7fe3c8', tenue: { femme: true, taille: .97, carrure: .93, pieces: { haut: 'veste', bas: 'pantalon', tete: 'chignon' }, cHaut: '#2c6a5c', cBas: '#26303c', cuir: '#5a4030', poil: '#17110e', peau: '#b98058' }, mots: ['Ta voiture fait un drôle de bruit, non ?', 'J\'ai les mains pleines de cambouis, désolée.', 'Un jour, je refais ce garage à neuf.'], cadeau: ['Dépannage offert', 'ta voiture livrée ici, réparée', () => { livrerVoiture(); }] },
+    Nour: { role: 'garagiste', coul: '#7fe3c8', tenue: { femme: true, taille: .97, carrure: .93, pieces: { haut: 'veste', bas: 'pantalon', tete: 'chignon' }, cHaut: '#2c6a5c', cBas: '#26303c', cuir: '#5a4030', poil: '#17110e', peau: '#b98058' }, mots: ['Ta voiture fait un drôle de bruit, non ?', 'J\'ai les mains pleines de cambouis, désolée.', 'Un jour, je refais ce garage à neuf.'], cadeau: ['Dépannage offert', 'ta voiture livrée ici, réparée', () => { if (sac.auto === null) { gagner(100); annoncer('100 € pour ta future voiture'); } else livrerVoiture(); }] },
     Sacha: { role: 'livreuse', coul: '#ff9ec4', tenue: { femme: true, taille: .94, carrure: .9, pieces: { haut: 'tshirt', bas: 'pantalon', tete: 'long' }, cHaut: '#d8405f', cBas: '#17181b', cuir: '#f1efe8', poil: '#7a3a20', peau: '#eebd98' }, mots: ['On va où, maintenant ?', 'J\'ai battu mon record de livraison hier.', 'Tu conduis trop prudemment.'], cadeau: ['Scooter prêté', 'un scooter à tes pieds', () => { scooterIci(); annoncer('Le scooter de Sacha est là'); }] },
     Milo: { role: 'pêcheur', coul: '#8fc7ff', tenue: { femme: false, taille: 1.03, carrure: 1.06, pieces: { haut: 'pull', bas: 'pantalon', tete: 'bonnet' }, cHaut: '#23406e', cBas: '#4a4438', cuir: '#c9a227', poil: '#5b4a3a', peau: '#dba883', barbe: 1 }, mots: ['La mer sera belle ce soir.', 'Ça sent la pluie, crois-moi.', 'J\'ai encore perdu un hameçon.'], cadeau: ['Colis de Milo', 'gilet neuf et munitions', () => { etatH.gilet = 100; if (sac.pm) sac.resPm += 60; if (sac.pompe) sac.resPompe += 12; annoncer('Gilet neuf, munitions refaites'); }] },
     'Inès': { role: 'photographe', coul: '#ffc46b', tenue: { femme: true, taille: .99, carrure: .92, pieces: { haut: 'debardeur', bas: 'short', tete: 'queue', lunettes: true }, cHaut: '#e8a12c', cBas: '#3a5a7c', cuir: '#f1efe8', poil: '#0f0c0b', peau: '#8a5636' }, mots: ['Ne bouge plus, la lumière est parfaite.', 'Je connais un coin secret, pas loin.', 'Tu as vu les dauphins, au large ?'], cadeau: ['Bon tuyau', 'trace la route vers un paquet caché', () => { const c = centre(), L = PAQUETS.map((p, i) => ({ p, i })).filter(({ i }) => !sac.paquets.includes(i)).sort((a, b) => dist(a.p, c) - dist(b.p, c)); if (!L.length) { annoncer('Tu as déjà tout trouvé'); return; } dest = { x: L[0].p.x, z: L[0].p.z }; planRoute(); annoncer('Inès a marqué un paquet sur ta carte'); }] },
@@ -11283,7 +11302,7 @@ const libre = !LIBRE ? null : (() => {
   let tic = 0, lent = 9;
   function gerer() {                                        // deux fois par seconde : qui est près, qui part, qui arrive
     const c = centre(); pres = gares.filter((e) => Math.abs(e.x - c.x) < 175 && Math.abs(e.z - c.z) < 175); pres.push(...mobiles);
-    for (let i = mobiles.length - 1; i >= 0; i--) { const e = mobiles[i], d = dist(e, c); if (e.etat === 'pris' || e.course) continue; if (d > (c.z > 560 ? LOIN + 8 : 235) || (e.bloque > 14 && d > 45 && invisible(e.x, e.z)) || (e.etat === 'libre' && d > 120) || (e.etat === 'chasse' && !e.sirene && d > 60 && invisible(e.x, e.z))) mobiles.splice(i, 1); }
+    for (let i = mobiles.length - 1; i >= 0; i--) { const e = mobiles[i], d = dist(e, c); if (e.etat === 'pris' || e.course) continue; if (d > (c.z > 560 ? LOIN + 8 : 235) || (e.bloque > 14 && d > 45 && invisible(e.x, e.z)) || (e.etat === 'libre' && d > 120) || (e.etat === 'chasse' && !e.sirene && !(e.garde > horloge) && d > 60 && invisible(e.x, e.z))) mobiles.splice(i, 1); }
     for (let i = passants.length - 1; i >= 0; i--) { const p = passants[i], d = dist(p, c); if (p.fixe) continue; if (d > 150 || (p.etat === 'mort' && (d > 60 || horloge - (p.mortA ??= horloge) > 25) && invisible(p.x, p.z))) passants.splice(i, 1); }
     if (mobiles.filter((e) => e.type !== 'police').length < budget(c)) al() < partPays(c) ? apparaitrePays(false) : apparaitre(false); majPostes(false); let n = 0; for (const p of passants) if (p.etat !== 'poste' && !p.agent && !p.fixe) n++; const pays = c.z > 700, nb = (pays ? foulePays(c) : NB_PASSANTS) * (CYCLE.nuit > .9 ? .8 : 1); for (let k = 0; k < 4 && n < nb; k++, n++) { if (pays) { peuplerPays(false); continue; } const h = al(); if (h < (c.x > 270 ? .72 : .3) && promeneur(false)) continue; if (h > .86) bavards(false); else peupler(false); }
   }
@@ -11309,6 +11328,7 @@ const libre = !LIBRE ? null : (() => {
   function installer() {                                    // remet la ville dans son état de départ
     if (volant) { volant.etat = 'libre'; volant = null; } mobiles.length = passants.length = 0; Object.assign(perso, DEPART, { etat: 'gare', phase: -1, v: 0, vx: 0, vz: 0, vr: 0, braq: 0, y: 0 }); for (const g of gares) if (g.etat === 'gare') g.phase = -1;
     Object.assign(H, DEPART_H, { v: 0, chute: 0, etat: null, geste: null, entree: null, visible: true, air: false, arme: false, vise: 0, pret: false }); H.y = H.solY = CITE.sol(H.x, H.z); Object.assign(vue, { lacet: H.cap + .15, tang: -.10, x: H.x, y: H.y, z: H.z, fondu: 1, repos: 9 }); casier = 0; remettreVie(); VIEV?.installer(); finirCa(''); freiner = false; if (sac.depart && LIEUX[sac.depart]) { const P = LIEUX[sac.depart]; Object.assign(H, { x: P.x + 1.6, z: P.z + 1.6 }); degager(H, .4, false); H.y = H.solY = CITE.sol(H.x, H.z); Object.assign(vue, { x: H.x, y: H.y, z: H.z }); const Q = placeRoute(H); if (Q) Object.assign(perso, { x: Q.x, z: Q.z, cap: Q.cap, y: CITE.sol(Q.x, Q.z) }); }
+    if (sac.auto === null) { const i = gares.indexOf(perso); if (i >= 0) gares.splice(i, 1); } else if (!gares.includes(perso)) gares.push(perso); modeles.forEach((m, k) => { m.groupe.visible = k === sac.auto; });
     cam.dir2 = null; for (let k = 0; k < NB_VOITURES * 2; k++) if (mobiles.length < NB_VOITURES) apparaitre(true); for (const P of POSTES) { P.qui = null; P.libreA = 0; } majPostes(true); const deja = passants.length; for (let k = 0; k < NB_PASSANTS * 3; k++) if (passants.length - deja < NB_PASSANTS) { const h = al(); if (h < (H.x > 270 ? .7 : .2) && promeneur(true)) continue; if (h > .88) bavards(true); else peupler(true); } lent = 9; gerer(); majFeux(); majMode();
   }
   return {
@@ -11318,8 +11338,8 @@ const libre = !LIBRE ? null : (() => {
     joystick(x, y) { cmd.x = x; cmd.y = -y; },
     relacher() { fermerRoue(false); cmd.x = cmd.y = 0; cmd.coup = cmd.courir = false; if (document.pointerLockElement && etat !== 'jeu') document.exitPointerLock(); },
     /** La voiture affichée par le modèle détaillé du garage : seulement si on la conduit. */
-    get modele() { return volant?.perso || etat === 'menu' || etat === 'garage' ? modeles[prefs.voiture] : null; },
-    vitrine() { H.visible = true; visuel.x = perso.x; visuel.z = perso.z; },
+    get modele() { return volant?.perso || etat === 'menu' && sac.auto !== null ? modeles[prefs.voiture] : null; },
+    vitrine() { const P = sac.auto === null ? H : perso; H.visible = true; visuel.x = P.x; visuel.z = P.z; },
   };
 })();
 
@@ -11908,7 +11928,7 @@ function majOmbre() {
 /* =====================================================================
    10. INTERFACE
    ===================================================================== */
-let etat = 'menu';                     // menu | garage | options | jeu | pause
+let etat = 'menu';                     // menu | options | jeu | pause
 let origineOptions = 'menu', temps = 0, chronoLance = false;
 const enPartie = () => etat === 'jeu' || etat === 'pause' || (etat === 'options' && origineOptions === 'pause');
 
@@ -11924,15 +11944,14 @@ function afficher(nouvel) {
 }
 function retour() {
   if (etat === 'options') afficher(origineOptions);
-  else if (etat === 'garage') afficher('menu');
   else if (etat === 'pause') afficher('jeu');
 }
 function lancerPartie() {
   traces.vider(); fumee.vider(); etincelles.vider(); temps = 0; degats.toutNeuf(); libre.installer(); libre.montre('tout', 9); afficher('jeu'); $('#aide').style.opacity = .62;
 }
 function quitter() {
-  degats.toutNeuf(); traces.vider(); fumee.vider(); etincelles.vider(); auto.spec = VOITURES[prefs.voiture]; libre.installer();
-  Object.assign(auto, { x: libre.perso.x, z: libre.perso.z, lacet: libre.perso.cap, vx: 0, vz: 0, vLong: 0, roulis: 0, tangage: 0, braquage: 0 }); localiser(auto.x, auto.z, 0, auto.sol); auto.y = auto.sol.y; visuel.caler(); afficher('menu');
+  degats.toutNeuf(); traces.vider(); fumee.vider(); etincelles.vider(); auto.spec = VOITURES[prefs.voiture]; libre.installer(); const P = libre.sac.auto === null ? libre.H : libre.perso;
+  Object.assign(auto, { x: P.x, z: P.z, lacet: P.cap, vx: 0, vz: 0, vLong: 0, roulis: 0, tangage: 0, braquage: 0 }); localiser(auto.x, auto.z, 0, auto.sol); auto.y = auto.sol.y; visuel.caler(); afficher('menu');
 }
 
 $('#limite').hidden = true; $('#hud').classList.add('libre');
@@ -11990,8 +12009,7 @@ function relancer(etape, texte) {
 /* ---------- Menus : fiches, badges, sons, clavier ---------- */
 /** Met à jour ce qui dépend de la partie : voiture, rappel de la pause. */
 function majMenus() {
-  if (etat === 'menu') { $('#auvolant b').textContent = VOITURES[prefs.voiture].nom; $('#auvolant span').textContent = 'Ville libre'; }
-  if (etat === 'garage') montrerFiche(prefs.voiture);
+  if (etat === 'menu') { const a = libre.sac.auto; $('#auvolant b').textContent = a === null ? 'Ville libre' : VOITURES[a].nom; $('#auvolant span').textContent = a === null ? 'Pas encore de voiture à toi' : 'Ville libre'; }
   if (etat === 'pause') {
     $('#pause-lieu').textContent = 'Ville libre'; majRappel();
   }
@@ -12003,45 +12021,22 @@ function majRappel() {
 }
 $('#pause-rappel').onclick = (e) => { const r = e.target.dataset.rappel; if (!r) return; if (r === 'boite') basculerBoite(); else { prefs.muet = !prefs.muet; majOptions(); } majRappel(); $(`#pause-rappel [data-rappel=${r}]`).focus({ focusVisible: false }); };
 
-/* ---------- Garage : une voiture à la fois ---------- */
-let visible = prefs.voiture, demande = 0;
-$('#v-stats').innerHTML = ['Accélération', 'Adhérence', 'Vitesse'].map((n) => `<div class="stat"><span>${n}</span><span class="jauge"></span></div>`).join('');
-function montrerFiche(i) {
-  visible = i; const v = VOITURES[i];
-  $('#v-rang').textContent = `Voiture ${i + 1} sur ${VOITURES.length}`; $('#v-nom').textContent = v.nom; $('#v-desc').textContent = v.desc;
-  const L = [v.puissanceCh ?? v.ch, v.transmission, MOTEURS[v.moteur ?? i]?.nom, `${Math.round(v.vMax * 3.6)} km/h`]; if (typeof L[0] === 'number') L[0] += ' ch';
-  $('#v-specs').innerHTML = L.filter(Boolean).map((t) => `<li>${t}</li>`).join('');
-  document.querySelectorAll('#v-stats .jauge').forEach((b, k) => b.style.setProperty('--v', v.stats[k]));
-  $('#p-liste').innerHTML = v.teintes.map(([n, c]) => `<button data-teinte="${c}" aria-label="${n}" aria-pressed="${c === v.couleur}"><i style="--t:${c}"></i></button>`).join('');
-  $('#p-nom').textContent = v.teintes.find(([, c]) => c === v.couleur)[0];
-}
-/** Fait défiler le garage. La voiture montrée est la voiture choisie. */
-async function defiler(sens) { const n = VOITURES.length, i = (visible + sens + n) % n; bip('survol'); montrerFiche(i); await choisirVoiture(i); }
+/* ---------- Voiture du héros : son modèle détaillé, préparé au premier usage ---------- */
+let demande = 0;
+/** Prend la voiture i ; faux si son modèle n'a pas pu être chargé, ou si un autre choix est passé devant. */
 async function choisirVoiture(i) {
-  const moi = ++demande, E = $('#ecran-garage');
-  if (i === CONCEPT && !modeles[i].pret) {
-    $('#v-desc').textContent = 'Chargement du modèle…'; E.setAttribute('aria-busy', 'true');
-    try {
-      const d = await lireModele('concept'); if (fini.signal.aborted) return;
-      if (!modeles[i].pret) {                              // on prépare ses seuls shaders, la voiture précédente reste à l'écran
-        modeles[i].completer(d); if (VILLE && !LIBRE && !BEAU) eclairerVoiture(modeles[i].groupe); post.equiper(modeles[i]); const c = QUALITES[prefs.qualite].vernis; modeles[i].groupe.traverse((o) => { if (o.material?.isMeshPhysicalMaterial) o.material.clearcoat = c; });
-        const R = rendu; try { R.setRenderTarget(post.actif ? post.cibles[0] : null); const p = compilerSans(R, modeles[i].groupe, camera, scene); R.setRenderTarget(null); await Promise.race([p, new Promise((ok) => setTimeout(ok, 8000))]); } catch { R.setRenderTarget(null); } if (fini.signal.aborted) return;
-      }
-    } catch { if (moi === demande) $('#v-desc').textContent = 'Modèle indisponible : vérifie ta connexion.'; return; } finally { if (moi === demande) E.removeAttribute('aria-busy'); }
-    if (moi !== demande) return; $('#v-desc').textContent = VOITURES[i].desc;
-  } else E.removeAttribute('aria-busy');
-  prefs.voiture = i; auto.spec = VOITURES[i];
-  modeles.forEach((m, k) => { m.groupe.visible = k === i; });
-  sauver();
+  const moi = ++demande, m = modeles[i];
+  if (i === CONCEPT && !m.pret) try {
+    const d = await lireModele('concept'); if (fini.signal.aborted) return false;
+    if (!m.pret) {                                         // on prépare ses seuls shaders
+      m.completer(d); post.equiper(m); const c = QUALITES[prefs.qualite].vernis; m.groupe.traverse((o) => { if (o.material?.isMeshPhysicalMaterial) o.material.clearcoat = c; });
+      const R = rendu; try { R.setRenderTarget(post.actif ? post.cibles[0] : null); const p = compilerSans(R, m.groupe, camera, scene); R.setRenderTarget(null); await Promise.race([p, new Promise((ok) => setTimeout(ok, 8000))]); } catch { R.setRenderTarget(null); } if (fini.signal.aborted) return false;
+    }
+  } catch { return false; }
+  if (moi !== demande) return false;
+  prefs.voiture = i; modeles.forEach((q, k) => { q.groupe.visible = k === i && libre.sac.auto !== null; }); sauver(); return true;
 }
-$('#v-prec').onclick = () => defiler(-1); $('#v-suiv').onclick = () => defiler(1);
-$('#p-liste').onclick = (e) => {
-  const c = e.target.closest('button')?.dataset.teinte, v = VOITURES[visible]; if (!c || c === v.couleur) return; v.couleur = c; modeles[visible].peindre(); (prefs.peintures ??= {})[v.forme.type] = c; sauver(); bip('survol');
-  $('#p-nom').textContent = v.teintes.find((t) => t[1] === c)[0]; for (const b of $('#p-liste').children) b.setAttribute('aria-pressed', b.dataset.teinte === c);
-};
-{ let x0 = null, y0 = 0, id = 0; const G = $('#ecran-garage');                            // balayage du doigt ou de la souris
-  G.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; x0 = e.clientX; y0 = e.clientY; id = e.pointerId; });
-  G.addEventListener('pointerup', (e) => { if (x0 === null || e.pointerId !== id) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) defiler(dx < 0 ? 1 : -1); }); G.addEventListener('pointercancel', () => { x0 = null; }); }
+function peindreVoiture(i, c) { const v = VOITURES[i]; v.couleur = c; modeles[i].peindre(); (prefs.peintures ??= {})[v.forme.type] = c; sauver(); }
 
 /* ---------- Options : onglets ---------- */
 function ouvrirVolet(n) { document.querySelectorAll('.onglets button').forEach((b) => { const o = b.dataset.volet === n; b.setAttribute('aria-selected', o); b.tabIndex = o ? 0 : -1; }); document.querySelectorAll('.volet').forEach((v) => { v.hidden = v.id !== 'volet-' + n; }); if (n === 'partie') majPartie(); }
@@ -12094,14 +12089,13 @@ $('.onglets').onclick = (e) => { const n = e.target.dataset.volet; if (n) ouvrir
 }
 
 /* ---------- Sons et clavier des menus ---------- */
-$('#menus').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.closest('#p-liste') || b.classList.contains('fleche-voiture')) return; bip(b.matches('[data-retour], [data-quitter]') ? 'retour' : b.closest('.segments, .onglets, .volume, #pause-rappel') ? 'survol' : 'valider'); }, { capture: true });
+$('#menus').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; bip(b.matches('[data-retour], [data-quitter]') ? 'retour' : b.closest('.segments, .onglets, .volume, #pause-rappel') ? 'survol' : 'valider'); }, { capture: true });
 $('#menus').addEventListener('pointerover', (e) => { const b = e.pointerType === 'mouse' && e.target.closest('.bouton, .carte'); if (b && !b.contains(e.relatedTarget)) bip('survol'); });
 /** Va au bouton le plus proche dans la direction de la flèche. */
 function naviguer(e) {
   const S = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key], ici = document.activeElement, lat = S[0] !== 0;
   if (lat && ici?.type === 'range') return; e.preventDefault();
-  if (lat && etat === 'garage' && !ici?.closest('#p-liste')) { if (!e.repeat) defiler(S[0]); return; }
-  const B = [...document.querySelectorAll(`#ecran-${etat} :is(button:not(:disabled), input, summary, a)`)].filter((b) => b.offsetWidth && !b.classList.contains('fleche-voiture')); if (!B.length) return;
+  const B = [...document.querySelectorAll(`#ecran-${etat} :is(button:not(:disabled), input, summary, a)`)].filter((b) => b.offsetWidth); if (!B.length) return;
   if (!B.includes(ici)) { ($(`#ecran-${etat} [data-defaut]`) ?? B[0]).focus(); return; }
   const r = ici.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; let mieux = null, dMin = 1e9;
   for (const b of B) {
@@ -12398,7 +12392,7 @@ catch (e) {
   $('#message').textContent = "Ton navigateur n'a pas pu démarrer WebGL. Active l'accélération matérielle, puis recharge la page.";
   throw e;
 }
-choisirVoiture(prefs.voiture);
+await choisirVoiture(prefs.voiture);
 majOptions();
 quitter();
 preparation.then(() => { if (fini.signal.aborted) return; $('#message').hidden = true; dernier = performance.now(); if (relance?.note) prevenir(relance.note); if (ESSAI) setTimeout(essai.lever, 9000); }).catch(() => { if (!fini.signal.aborted) secourir('Élevée n\'a pas pu démarrer'); });
