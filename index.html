@@ -3596,11 +3596,14 @@ function decorCite(O) {
   const { rnd, entre, C, B, grisN, dalles, immeuble, blocs, facades, T, lumiere } = O, { ilots, troncons, XS, ZS, BORD, X0, X1, Z0, Z1 } = CITE;
   /** Rassemble des quadrilatères dans un seul maillage. */
   const quads = (mat, nom, n) => {
-    const p = [], N = [], uv = [], a = [], id = []; return {
-      ajouter(P, normale, A, S) {      // S : nombre de découpes imposé, [entre P0 et P1, entre P1 et P2]
+    const p = [], N = [], uv = [], a = [], id = [], Wa = { x: 0, z: 0 }, Wb = { x: 0, z: 0 };
+    /** Là où la rue tourne, le plan déformé penche les joints : on glisse chaque point le long du bord jusqu'à retomber d'équerre. */
+    const equerre = (x, z, [d, u], a_) => { const e = .5, der = (v) => { PLI.vers(x + v[0] * e, z + v[1] * e, Wa); PLI.vers(x - v[0] * e, z - v[1] * e, Wb); return [Wa.x - Wb.x, Wa.z - Wb.z]; }, D = der(d), U = der(u); a_[1] += a_[0] * (D[0] * U[0] + D[1] * U[1]) / (U[0] * U[0] + U[1] * U[1]); };
+    return {
+      ajouter(P, normale, A, S, axe) {      // S : nombre de découpes imposé, [entre P0 et P1, entre P1 et P2] ; axe : directions du plan [vers l'intérieur, le long du bord], pour garder les dalles d'équerre avec la bordure
         if (P.some((q) => PLI.dedans(q[0], q[2]))) {      // découpe assez fine pour suivre les courbes
           const lg = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), n = S ? S[0] : Math.max(1, Math.ceil(Math.max(lg(P[0], P[1]), lg(P[3], P[2])) / PAS_PLI)), m = S ? S[1] : Math.max(1, Math.ceil(Math.max(lg(P[1], P[2]), lg(P[0], P[3])) / PAS_PLI)), b0 = p.length / 3, mel = (L, u, v) => L[0].map((_, k) => (L[0][k] * (1 - u) + L[1][k] * u) * (1 - v) + (L[3][k] * (1 - u) + L[2][k] * u) * v), W = { x: 0, z: 0 }, plat = normale[1] > .5;
-          for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const q = mel(P, i / n, j / m); let N_ = normale; if (!plat) { PLI.dir(q[0], q[2], normale[2], -normale[0], W); N_ = [-W.z, 0, W.x]; } PLI.vers(q[0], q[2], W); p.push(W.x, q[1], W.z); N.push(...N_); uv.push(W.x * .25 + q[1] * .25, W.z * .25 + q[1] * .25); if (nom) a.push(...mel(A, i / n, j / m)); }
+          for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const q = mel(P, i / n, j / m); let N_ = normale; if (!plat) { PLI.dir(q[0], q[2], normale[2], -normale[0], W); N_ = [-W.z, 0, W.x]; } PLI.vers(q[0], q[2], W); p.push(W.x, q[1], W.z); N.push(...N_); uv.push(W.x * .25 + q[1] * .25, W.z * .25 + q[1] * .25); if (nom) { const a_ = mel(A, i / n, j / m); if (axe) { equerre(q[0], q[2], axe, a_); uv.splice(-2, 2, a_[0] * .25, a_[1] * .25); } a.push(...a_); } }
           const pt = (k) => p.slice(k * 3, k * 3 + 3), a0 = pt(b0), e = pt(b0 + 1).map((v, i) => v - a0[i]), f = pt(b0 + n + 2).map((v, i) => v - a0[i]), k0 = N.slice(b0 * 3, b0 * 3 + 3), sens = (e[1] * f[2] - e[2] * f[1]) * k0[0] + (e[2] * f[0] - e[0] * f[2]) * k0[1] + (e[0] * f[1] - e[1] * f[0]) * k0[2];
           for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a_ = b0 + j * (n + 1) + i, c = a_ + 1, d = a_ + n + 1, g = d + 1; id.push(...(sens > 0 ? [a_, c, g, a_, g, d] : [a_, g, c, a_, d, g])); } return;
         }
@@ -3638,9 +3641,9 @@ ${!VILLEPH ? '' : `      { vec2 ca = floor(vec2(vT.x, vT.y) / vec2(1.15, .9)), f
     const pas = (a, b) => (b - a) / Math.max(2, Math.round((b - a) / 27)), px = pas(x0, x1), pz = pas(z0, z1), Lx = x1 - x0, Lz = z1 - z0;
     for (const [p, L, q, n] of [[(d, u) => [x0 + u, z0 + d], Lx, px, [0, 0, -1]], [(d, u) => [x0 + u, z1 - d], Lx, px, [0, 0, 1]], [(d, u) => [x0 + d, z0 + u], Lz, pz, [-1, 0, 0]], [(d, u) => [x1 - d, z0 + u], Lz, pz, [1, 0, 0]]]) {
       const S = [1, NB(L - 2 * RC)], C_ = [[0, RC], [t, t], [t, L - t], [0, L - RC]], v = (d, u, y) => { const g = p(d, u); return [g[0], y, g[1]]; };
-      trottoir.ajouter(C_.map(([d, u]) => v(d, u, H)), HAUTN, C_.map(([d, u]) => [d, u, q]), S); bordure.ajouter([v(0, RC, -.02), v(0, RC, H), v(0, L - RC, H), v(0, L - RC, -.02)], n, null, S);
+      trottoir.ajouter(C_.map(([d, u]) => v(d, u, H)), HAUTN, C_.map(([d, u]) => [d, u, q]), S, [[-n[0], -n[2]], [Math.abs(n[2]), Math.abs(n[0])]]); bordure.ajouter([v(0, RC, -.02), v(0, RC, H), v(0, L - RC, H), v(0, L - RC, -.02)], n, null, S);
     }
-    coins({ x0, z0, x1, z1 }, (P, x, z, sx, sz) => { for (let k = 0; k < ARC; k += 2) { const e = k < ARC / 2, q = e ? px : pz; trottoir.ajouter([[x + sx * t, H, z + sz * t], ...[0, 1, 2].map((n) => [P[k + n][0], H, P[k + n][1]])], HAUTN, [[t, t, q], ...[0, 1, 2].map((n) => [0, e ? Math.abs(P[k + n][0] - x) : Math.abs(P[k + n][1] - z), q])], [1, 1]); }
+    coins({ x0, z0, x1, z1 }, (P, x, z, sx, sz) => { for (let k = 0; k < ARC; k += 2) { const e = k < ARC / 2, q = e ? px : pz; trottoir.ajouter([[x + sx * t, H, z + sz * t], ...[0, 1, 2].map((n) => [P[k + n][0], H, P[k + n][1]])], HAUTN, [[t, t, q], ...[0, 1, 2].map((n) => [0, e ? Math.abs(P[k + n][0] - x) : Math.abs(P[k + n][1] - z), q])], [1, 1], e ? [[0, sz], [sx, 0]] : [[sx, 0], [0, sz]]); }
       for (let k = 0; k < ARC; k++) { const [a, b, w] = P[k], [c, d, y] = P[k + 1], m = (w + y) / 2; bordure.ajouter([[a, -.02, b], [a, H, b], [c, H, d], [c, -.02, d]], [-sx * Math.sin(m), 0, -sz * Math.cos(m)], null, [1, 1]); } });
   }, dalle = (q, x0, z0, x1, z1, y = H, e = .15) => q.ajouter([[x0 - e, y, z0 - e], [x0 - e, y, z1 + e], [x1 + e, y, z1 + e], [x1 + e, y, z0 - e]], HAUTN);      // e : recouvrement, les découpes voisines ne tombent pas aux mêmes endroits
 
