@@ -8082,11 +8082,59 @@ const libre = !LIBRE ? null : (() => {
   const feu = (h, e, l, y, g) => { h.visible = true; h.position.set(e.x + l + entre(-.2, .2), e.y + y + entre(0, .45), e.z + entre(-.2, .2)); h.scale.setScalar(g * entre(.7, 1.3)); h.material.opacity = entre(.6, 1); };
 
   /* ---------- Argent à ramasser ---------- */
-  const billets = [], NBI = 30, mBillet = (() => { const c = nouvelleToile(); c.width = 128; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#7fd08a'; x.fillRect(0, 0, 128, 64); x.strokeStyle = '#1d5b2b'; x.lineWidth = 5; x.strokeRect(6, 6, 116, 52); x.fillStyle = '#1d5b2b'; x.font = '700 42px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('€', 64, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.42, .21), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), NBI); m.frustumCulled = false; m.count = 0; scene.add(m); return m; })();
-  function lacher(x, z, somme) { const a = al() * 6.28; billets.push({ x: x + Math.sin(a) * .7, z: z + Math.cos(a) * .7, somme, t: 45 }); if (billets.length > NBI) billets.shift(); }
+  /* Une somme lâchée = une poignée de vraies coupures : elles jaillissent, voltigent, se posent à plat, puis filent vers le héros quand il les ramasse.
+     Un seul appel de dessin pour tous les billets ; une fois posés, plus aucun calcul (le coin qui se soulève est fait par la carte graphique). */
+  const billets = [], NBI = 30, COUPURES = [5, 10, 20, 50], NCOUP = prefs.qualite === 'faible' ? 5 : 8, Qb = new THREE.Quaternion(), Vn = new THREE.Vector3(), HAUTb = new THREE.Vector3(0, 1, 0); let nbVu = 0;
+  const dessinBillets = () => {
+    const c = nouvelleToile(), L = 256, h = 128; c.width = L; c.height = h * 4; const x = c.getContext('2d');
+    [['#bfeccb', '#52b878', '#0f5a30'], ['#ffc9ba', '#ea6a55', '#8c1f1a'], ['#bfe0fb', '#4a96dc', '#123f7a'], ['#ffdf9e', '#f09a32', '#874308']].forEach(([clair, moyen, fonce], k) => {
+      x.save(); x.translate(0, k * h); x.beginPath(); x.rect(0, 0, L, h); x.clip();
+      const g = x.createLinearGradient(0, 0, L, 0); g.addColorStop(0, clair); g.addColorStop(.55, moyen); g.addColorStop(1, clair); x.fillStyle = '#f4f0e4'; x.fillRect(0, 0, L, h); x.fillStyle = g; x.fillRect(5, 5, L - 10, h - 10);
+      x.strokeStyle = fonce; x.lineWidth = 1; x.globalAlpha = .28; for (let j = 0; j < 9; j++) { x.beginPath(); for (let i = 6; i <= L - 6; i += 5) x.lineTo(i, 64 + Math.sin(i * .045 + j * .7) * (14 + j * 5)); x.stroke(); }      // fines vagues gravées
+      x.globalAlpha = .5; x.fillStyle = '#fffdf2'; x.beginPath(); x.arc(162, 64, 43, 0, 7); x.fill(); x.globalAlpha = .8; x.fillStyle = fonce;      // le phare de la ville
+      x.beginPath(); x.moveTo(150, 100); x.lineTo(156, 46); x.lineTo(168, 46); x.lineTo(174, 100); x.fill(); x.fillRect(152, 41, 20, 4); x.fillRect(156, 31, 12, 9); x.beginPath(); x.arc(162, 31, 6, Math.PI, 0); x.fill();
+      x.globalAlpha = .4; for (const d of [-1, 1]) { x.beginPath(); x.moveTo(162 + d * 8, 35); x.lineTo(162 + d * 38, 24); x.lineTo(162 + d * 38, 46); x.fill(); } x.fillRect(128, 100, 68, 3);
+      x.globalAlpha = 1; const b = x.createLinearGradient(220, 0, 238, h); b.addColorStop(0, '#f2f4f5'); b.addColorStop(.5, '#a9b4bc'); b.addColorStop(1, '#eef1f2'); x.fillStyle = b; x.fillRect(220, 5, 17, h - 10);      // bande argentée
+      x.fillStyle = fonce; x.font = '800 62px Arial'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(COUPURES[k], 17, 56); x.font = '700 22px Arial'; x.fillText('€', 19, 102); x.strokeStyle = fonce; x.globalAlpha = .55; x.lineWidth = 2; x.strokeRect(7, 7, L - 14, h - 14); x.restore();
+    });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  };
+  const mBillet = (() => {
+    const g = new THREE.PlaneGeometry(.46, .23, 6, 1).rotateX(-Math.PI / 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = P.getX(i) / .23; P.setY(i, .024 * u * u + .008 * u); } g.computeVertexNormals();      // papier légèrement cintré
+    g.setAttribute('coupure', new THREE.InstancedBufferAttribute(new Float32Array(NBI * NCOUP), 1).setUsage(THREE.DynamicDrawUsage));
+    const papier = (s) => { s.uniforms.uTemps = uTemps; s.vertexShader = greffe(greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nattribute float coupure; uniform float uTemps;'), '#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.y = (vMapUv.y + 3. - coupure) * .25;'),
+      '#include <begin_vertex>', '#include <begin_vertex>\n { float u = max(0., position.x * 4.35), q = uTemps * 1.7 + instanceMatrix[3].x * 5. + instanceMatrix[3].z * 3.; transformed.y += u * u * .05 * max(0., sin(q) * sin(q * .37)); }');
+      s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <map_fragment>', ' diffuseColor *= texture2D(map, vec2(gl_FrontFacing ? vMapUv.x : 1. - vMapUv.x, vMapUv.y));'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * mix(.10, .45, uNuit);'); }; papier.cle = 'billets';      // encore lisibles la nuit
+    const m = new THREE.InstancedMesh(g, matiere(new THREE.MeshLambertMaterial({ map: dessinBillets(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), {}, papier), NBI * NCOUP); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; scene.add(m); return m;
+  })();
+  /** La somme en coupures (rang dans COUPURES) : au moins cinq billets, jamais plus de NCOUP. */
+  function enCoupures(somme) {
+    const L = []; for (let k = 3; k >= 0; k--) while (somme >= COUPURES[k] && L.length < NCOUP) { L.push(k); somme -= COUPURES[k]; }
+    for (let i = 0; i < L.length && L.length < 6; i++) { const E = [null, [0, 0], [1, 1], [2, 2, 1]][L[i]]; if (E && L.length + E.length - 1 <= NCOUP) { L.splice(i, 1, ...E); i = -1; } } while (L.length < 5) L.push(0); return L;
+  }
+  function lacher(x, z, somme) {
+    const a = al() * 6.28, d0 = Math.min(.7, Math.max(0, rayon(x, z, Math.sin(a), Math.cos(a), 1) - .3)), b = { x: x + Math.sin(a) * d0, z: z + Math.cos(a) * d0, somme, t: 45, age: 0, pris: 0, L: [] }, K = enCoupures(somme), a0 = al() * 6.28;
+    K.forEach((k, i) => {      // chaque billet connaît dès le départ sa place au sol, jamais dans un mur
+      const c = a0 + i * 2.4 + entre(-.4, .4), sx = Math.sin(c), cz = Math.cos(c), d = Math.min(.25 + Math.sqrt((i + al()) / K.length), Math.max(0, rayon(b.x, b.z, sx, cz, 1.6) - .3)), X = b.x + sx * d, Z = b.z + cz * d, y = CITE.sol(X, Z);
+      Vn.set(CITE.sol(X - .15, Z) - CITE.sol(X + .15, Z), .3, CITE.sol(X, Z - .15) - CITE.sol(X, Z + .15)).normalize(); const q = new THREE.Quaternion(); if (Vn.y > .85) q.setFromUnitVectors(HAUTb, Vn); q.multiply(Qb.setFromAxisAngle(HAUTb, al() * 6.28));
+      b.L.push({ k, x0: x, y0: CITE.sol(x, z) + entre(.8, 1.15), z0: z, x: X, y: y + .012 + i * .005, z: Z, q, T: entre(.95, 1.6), h: entre(.45, .95), ph: al() * 6.28, tours: al() < .5 ? 6.283 : -6.283 });
+    });
+    billets.push(b); if (billets.length > NBI) billets.shift();
+  }
   function majBillets(dt) {
-    for (let i = billets.length - 1; i >= 0; i--) { const b = billets[i]; b.t -= dt; if (!volant && !etatH.fin && Math.hypot(b.x - H.x, b.z - H.z) < 1.25) { gagner(b.somme); son.bip(1250, .06); billets.splice(i, 1); } else if (b.t < 0) billets.splice(i, 1); }
-    mBillet.count = billets.length; billets.forEach((b, i) => { E3.set(0, horloge * 2.2 + i, 0); M.compose(V.set(b.x, CITE.sol(b.x, b.z) + .55 + Math.sin(horloge * 3 + i) * .06, b.z), Q.setFromEuler(E3), U.set(1, 1, 1)); mBillet.setMatrixAt(i, M); }); if (billets.length) mBillet.instanceMatrix.needsUpdate = true;
+    let bouge = billets.length !== nbVu;
+    for (let i = billets.length - 1; i >= 0; i--) {
+      const b = billets[i]; b.t -= dt; b.age += dt; if (b.age < 1.8 || b.t < .6 || b.pris) bouge = true;
+      if (b.pris) { if ((b.pris += dt) > .55) billets.splice(i, 1); } else if (b.age > 1.2 && !volant && !etatH.fin && Math.hypot(b.x - H.x, b.z - H.z) < 1.4) { gagner(b.somme); son.bip(1250, .06); b.pris = .001; bouge = true; } else if (b.t < 0) billets.splice(i, 1);
+    }
+    nbVu = billets.length; if (!bouge) return; let n = 0; const C = mBillet.geometry.attributes.coupure;
+    for (const b of billets) b.L.forEach((o, i) => {
+      const u = Math.min(1, b.age / o.T), r = 1 - u, f = 1 - r * r, bal = Math.sin(u * 10 + o.ph); let k = b.t < .6 ? Math.max(.01, b.t / .6) : 1;
+      V.set(o.x0 + (o.x - o.x0) * f + bal * .16 * r * u * 2, o.y + (o.y0 - o.y) * r + o.h * 4 * u * r * r, o.z0 + (o.z - o.z0) * f + Math.cos(u * 8 + o.ph) * .16 * r * u * 2); Q.copy(o.q); if (r > 0) Q.multiply(Qb.setFromEuler(E3.set(bal * 1.1 * r + o.tours * r * r, 0, Math.cos(u * 9 + o.ph) * .9 * r)));
+      if (b.pris) { const w = borne((b.pris - i * .025) / .36, 0, 1), e = w * w; V.x += (H.x - V.x) * e; V.y += (H.y + 1 - V.y) * e + Math.sin(w * 3.14) * .25; V.z += (H.z - V.z) * e; Q.multiply(Qb.setFromEuler(E3.set(w * 5, w * 3, 0))); k *= 1 - .75 * e; if (w === 1) k = 0; }
+      if (k) { mBillet.setMatrixAt(n, M.compose(V, Q, U.set(k, k, k))); C.array[n++] = o.k; }
+    });
+    mBillet.count = n; mBillet.instanceMatrix.needsUpdate = C.needsUpdate = true;
   }
   /** Le héros vient de toucher cette personne : le délit est compté, l'argent tombe quand elle est à terre. */
   function noter(p, poing) {
@@ -12227,7 +12275,7 @@ const libre = !LIBRE ? null : (() => {
   };
 })();
 
-/* ---------- Air vivant de la Ville libre : pollen et feuilles le jour, lucioles à la campagne la nuit, vapeur des bouches d'égout ----------
+/* ---------- Air vivant de la Ville libre : pollen et feuilles le jour, lucioles à la campagne la nuit ----------
    Tout bouge dans la carte graphique : un seul appel de dessin par effet, aucun calcul par image côté processeur. */
 const AIR = (() => {
   if (!LIBRE || prefs.qualite === 'faible') return { maj() {} };
@@ -12244,13 +12292,95 @@ const AIR = (() => {
       else { float l = length(p); a = smoothstep(.5, .05, l); c = vK.y > .01 ? vec3(.80, 1., .35) : uCs * vec3(1., .97, .86); if (vK.y > .01) a = pow(a, 2.); }
       gl_FragColor = vec4(c, a * vA); }` });
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 6; pts.userData.mobile = true; scene.add(pts);
-  // Vapeur : quelques bouches d'égout du centre fument, surtout la nuit et le matin
-  if (BEAU) { const L = CITE.lampes.filter((l, i) => i % 9 === 4 && l.z < 470).slice(0, 26), P = 7, geo = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1); geo.index = pl.index; geo.setAttribute('position', pl.attributes.position); geo.setAttribute('uv', pl.attributes.uv);
-    const o = new Float32Array(L.length * P * 4); L.forEach((l, i) => { for (let k = 0; k < P; k++) o.set([l.x + l.dx * 3.4, l.z + l.dz * 3.4, k / P, r()], (i * P + k) * 4); }); geo.setAttribute('o', new THREE.InstancedBufferAttribute(o, 4)); geo.instanceCount = L.length * P;
-    const v = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...uni, uBruit: { value: textures.bruit } }, transparent: true, depthWrite: false, fog: false,
-      vertexShader: `attribute vec4 o; uniform float uTemps, uNuit, uCre; varying vec2 vU; varying float vA, vG; void main(){ float t = fract(uTemps * .16 + o.z + o.w * .06), s = .45 + 1.7 * t; vec3 b = vec3(o.x + t * t * 1.3 + .15 * sin(uTemps + o.w * 9.), .1 + t * 2.9, o.y + t * .5); vec4 q = viewMatrix * vec4(b, 1.); vA = smoothstep(75., 45., -q.z) * smoothstep(1.5, 4., -q.z) * smoothstep(0., .12, t) * pow(1. - t, 1.6) * (.10 + .24 * max(uNuit, uCre)); vG = o.w * 7. + o.z * 3.; vU = uv; if (vA > .003) q.xy += position.xy * s; gl_Position = projectionMatrix * q; }`,
-      fragmentShader: `uniform sampler2D uBruit; uniform float uTemps, uNuit; varying vec2 vU; varying float vA, vG; void main(){ float l = length(vU - .5) * 2., n = texture2D(uBruit, vU * .16 + vG + vec2(0., -uTemps * .012)).r; float a = smoothstep(1., .1, l + (n - .5) * 1.1) * vA; if (a < .004) discard; gl_FragColor = vec4(mix(vec3(.86, .88, .90), vec3(.62, .52, .46), uNuit), a); }` })); v.frustumCulled = false; v.renderOrder = 5; v.userData.mobile = true; scene.add(v); }
   return { maj() { const c = camera.position; uC.value.copy(c); uC.value.y = c.y - 2; uPays.value = c.z > 690 && c.x < 1400 ? 1 : 0; uH.value = rendu.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); pts.visible = c.x < 1500; } };
+})();
+
+/* ---------- Rues : feuilles et papiers soulevés par les voitures, plaques d'égout, vapeur la nuit ----------
+   Chaque feuille est posée à un endroit fixe de la ville. Le processeur ne fait que noter « soulevée à tel instant, retombe là » ;
+   le vol se calcule dans la carte graphique. Trois appels de dessin en tout. */
+const RUES = (() => {
+  if (!LIBRE) return { maj() {} };
+  const FAIBLE = prefs.qualite === 'faible', al = hasard(2612), en = (a, b) => a + (b - a) * al(), N = FAIBLE ? 380 : BEAU ? 1400 : 1000, CASE = 16, PORTEE = 40, W = {}, T_ = CITE.troncons.filter((t) => !t.colline);
+  /* ---------- Où sont les feuilles : [x, y, z, taille, genre, graine] ---------- */
+  const F = [], cases = new Map(), semer = (t, s, lat, papier) => {
+    const p = t.pt(borne(s, .5, t.L - .5), lat, W), x = p.x, z = p.z, n = CITE.nature(x, z); if (n !== 0 && n !== CITE.PAVE && !(n > 0 && n < 201)) return; const y = CITE.sol(x, z); if (!isFinite(y)) return;
+    const k = Math.floor(x / CASE) * 4099 + Math.floor(z / CASE), f = { x, y, z, t: papier ? en(.26, .37) : en(.15, .25), g: (papier ? 1 : 0) + al() * .98, r: al(), px: x, py: y, pz: z, dx: x, dy: y, dz: z, t0: -99, h: 0, d: 1 }; F.push(f); (cases.get(k) ?? cases.set(k, []).get(k)).push(f); };
+  for (const t of T_) {
+    const q = t.cote[0]?.quartier ?? t.cote[1]?.quartier, vert = t.cote.some((b) => b && ['parc', 'villas', 'place', 'promenade'].includes(b.type)), papier = { plage: .22, villas: .05, port: .34, docks: .34, arcades: .36, bureaux: .26 }[q] ?? .18, dens = (vert ? 1.35 : 1) * (q === 'port' || q === 'docks' ? .7 : 1);
+    for (let i = Math.round(t.L * dens * .62); i > 0; i--) { const s = en(2, t.L - 2), c = al() < .5 ? 1 : -1, bord = !t.ferme && al() < .45, l = bord ? c * (t.dem - .3) : en(-.8, .8) * t.dem, n = 3 + Math.floor(al() * 9); for (let k = 0; k < n; k++) { const e = (al() + al() - 1); semer(t, s + e * (bord ? 3.2 : 2.6), l + (al() + al() - 1) * (bord ? .5 : 2), al() < papier); } }
+  }
+  /* ---------- La réserve dessinée : seulement ce qui est à moins de 40 m ---------- */
+  const quad = (seg) => { const g = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(1, 1, seg, 1); g.index = p.index; g.setAttribute('position', p.attributes.position); g.setAttribute('uv', p.attributes.uv); return g; };
+  const geo = quad(2), attr = ['a', 'b', 'c'].map((n) => { const A = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); A.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, A); return A; }), actifs = []; geo.instanceCount = 0;
+  const uSoleil = { value: new THREE.Color() }, uCiel = { value: new THREE.Color() }, uPhare = { value: new THREE.Vector4(0, 0, 0, 1) }, uForce = { value: 0 }, uAuto = { value: new THREE.Vector4(0, 0, 0, 0) }, uni = { ...CYCLE.U, uTemps, uSoleil, uCiel, uPhare, uForce, uAuto };
+  const m = new THREE.ShaderMaterial({ uniforms: uni, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    vertexShader: `attribute vec4 a, b, c; uniform sampler2D uOmbV; uniform vec4 uOmbR, uPhare; uniform float uTemps, uNuit, uForce; uniform vec3 uSoleil, uCiel; varying vec2 vU; varying vec3 vL; varying float vG;
+    void main(){ float g = fract(c.w) , pap = step(1., c.w), u = clamp((uTemps - b.w) / c.y, 0., 1.), e = 1. - pow(1. - u, 2.4), v = smoothstep(0., .10, u) * (1. - smoothstep(.55, 1., u)), an = c.z * 6.283;
+      vec3 w = mix(a.xyz, b.xyz, e); w.y += c.x * (1. - exp(-11. * u)) * pow(1. - u, 1.35) + .018; float ph = uTemps * (3. + g * 3.) + an * 3.; w.xz += vec2(sin(ph), cos(ph * .83)) * .38 * v; w.y += .10 * sin(ph * 1.6) * v;
+      float d = distance(w, cameraPosition), s = a.w * (1. + .45 * v) * smoothstep(${PORTEE}., ${PORTEE - 9}., d) * smoothstep(.5, 1.5, d), ro = (uTemps * (5. + g * 6.) + an) * step(.001, v), ti = sin(ro) * 1.5 * v + (c.z - .5) * .22, ya = an + e * 7. * step(.02, c.x);
+      vec3 p = vec3(position.x * mix(1., .74, pap), (abs(position.x) * (.35 + .4 * v) - .04) * mix(.6, 1., c.z), position.y) * s; p = vec3(p.x, p.y * cos(ti) - p.z * sin(ti), p.y * sin(ti) + p.z * cos(ti)); p.y = max(p.y, -.012 - 9. * v); p = vec3(p.x * cos(ya) + p.z * sin(ya), p.y, p.z * cos(ya) - p.x * sin(ya));
+      w += p; vec2 q = (w.xz - uOmbR.xy) * uOmbR.zw; float so = q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1. ? 1. : smoothstep(-.9, .9, w.y - texture2D(uOmbV, q).r);
+      vec2 f = w.xz - uPhare.xy; float av = dot(f, uPhare.zw), la = abs(f.x * uPhare.w - f.y * uPhare.z);
+      vL = uSoleil * so * (.75 + .25 * cos(ti)) + uCiel + vec3(.62, .45, .30) * uNuit + vec3(1., .9, .72) * uForce * smoothstep(1., 4., av) * smoothstep(26., 6., av) * smoothstep(.34, .12, la / max(av, .1));
+      vU = uv - .5; vG = c.w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+    fragmentShader: `varying vec2 vU; varying vec3 vL; varying float vG; void main(){ vec3 k; vec2 p = vU; float g = fract(vG);
+      if (vG >= 1.) { k = mix(vec3(.80, .77, .68), vec3(.62, .46, .28), step(.72, g)); if (g < .45) { float l = step(.45, fract(p.y * 9.)) * step(abs(p.x), .38) * step(p.y, .26); k *= 1. - .45 * l; if (p.y > .30 && p.y < .42 && abs(p.x) < .36) k = vec3(.10); } }
+      else { float l = .30 * pow(max(0., 1. - 4.2 * p.x * p.x), .7) * (1. + .16 * sin(p.x * 34.)); if (abs(p.y) > max(l, .018 * step(p.x, .49))) discard; k = g < .34 ? vec3(.72, .25, .04) : g < .62 ? vec3(.80, .47, .06) : g < .84 ? vec3(.42, .19, .06) : vec3(.36, .40, .09); k *= abs(p.y) < .022 ? .7 : 1. - .25 * step(.5, fract((p.x + abs(p.y)) * 7.)) ; }
+      gl_FragColor = vec4(k * vL, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
+  const pts = new THREE.Mesh(geo, m); pts.frustumCulled = false; pts.userData.mobile = true; scene.add(pts);
+  const ecrire = (f, i) => { attr[0].setXYZW(i, f.px, f.py, f.pz, f.t); attr[1].setXYZW(i, f.dx, f.dy, f.dz, f.t0); attr[2].setXYZW(i, f.h, f.d, f.r, f.g); };
+  let caseX = NaN, caseZ = NaN;
+  const ordre = []; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (Math.hypot(i, j) * CASE < PORTEE + 8) ordre.push([i, j]); ordre.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  function remplir(i, j) { caseX = i; caseZ = j; actifs.length = 0; for (const [a, b] of ordre) { const L = cases.get((i + a) * 4099 + j + b); if (L) for (const f of L) { if (actifs.length >= N) break; ecrire(f, actifs.length); actifs.push(f); } } geo.instanceCount = actifs.length; for (const A of attr) A.needsUpdate = true; }
+  /** Une voiture passe : ce qui est sous elle et juste derrière s'envole. */
+  function souffler(x, y, z, vx, vz, W_) {
+    const v = Math.hypot(vx, vz); if (v < 2.5) return false; const ux = vx / v, uz = vz / v, F_ = Math.min(1, v / 24) * (1 - .55 * CYCLE.U.uPl.value), R = W_ / 2 + .7 + 2.1 * F_, t = uTemps.value; let fait = false;
+    for (let i = 0; i < actifs.length; i++) {
+      const f = actifs[i], ex = f.dx - x, ez = f.dz - z, av = ex * ux + ez * uz; if (av > .6 || av < -3.4) continue; const la = ex * uz - ez * ux, al_ = Math.abs(la); if (al_ > R || Math.abs(f.dy - y) > 1.6) continue;
+      const u = (t - f.t0) / f.d; if (u < .4) continue; if (u < 1) { const e = 1 - (1 - u) ** 2.4; f.px += (f.dx - f.px) * e; f.pz += (f.dz - f.pz) * e; f.py += (f.dy - f.py) * e + f.h * (1 - Math.exp(-11 * u)) * (1 - u) ** 1.35; } else { f.px = f.dx; f.py = f.dy; f.pz = f.dz; }
+      // Elle retombe toujours près de sa place : les rues ne se vident jamais
+      const pres = 1 - al_ / R, k = Math.random(), devant = (1.2 + 4.2 * F_ * k), cote = (la < 0 ? -1 : 1) * (.3 + 1.5 * F_ * Math.random()); let X = f.x + ux * devant + uz * cote, Z = f.z + uz * devant - ux * cote, n = CITE.nature(X, Z), Y = CITE.sol(X, Z); if (n < 0 || n === CITE.EAU || !isFinite(Y) || Math.abs(Y - f.y) > .4) { X = f.x; Z = f.z; Y = f.y; }
+      f.dx = X; f.dy = Y; f.dz = Z; f.t0 = t; f.h = (.30 + 2.7 * F_ * (.35 + .65 * Math.random())) * (.45 + .55 * pres); f.d = .9 + f.h * .75 + Math.random() * .5; ecrire(f, i); fait = true;
+    }
+    return fait;
+  }
+  /* ---------- Plaques d'égout, posées le long du bord des grandes rues ; une sur deux fume ---------- */
+  const plaques = []; for (const t of T_) if (!t.ferme && !t.rond && t.L > 24) for (let s = 12 + al() * 14; s < t.L - 10; s += en(34, 52)) { const c = al() < .5 ? 1 : -1, p = t.pt(s, c * (t.dem - 2.5), {}); if (CITE.nature(p.x, p.z) !== 0) continue; const y = CITE.sol(p.x, p.z); if (isFinite(y)) plaques.push({ x: p.x, y, z: p.z, a: Math.atan2(p.tx, p.tz) }); }
+  { const S = 128, c = nouvelleToile(), x = c.getContext('2d'); c.width = c.height = S; x.translate(S / 2, S / 2); const rond = (r, k) => { x.fillStyle = k; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); }; rond(62, '#17181a'); rond(57, '#6b6d70'); rond(50, '#2a2c2f'); rond(47, '#55575a');
+    x.fillStyle = '#2b2d30'; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (Math.hypot(i, j) < 4.3) x.fillRect(i * 10 - 3.4, j * 10 - 3.4, 6.8, 6.8); x.fillStyle = '#0c0d0e'; for (const a of [0, 1.571, 3.142, 4.712]) { x.save(); x.rotate(a); x.fillRect(-3, 30, 6, 11); x.restore(); }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const P = [], U = [], I = [], Nn = [];
+    plaques.forEach((q, i) => { const s = Math.sin(q.a) * .42, k = Math.cos(q.a) * .42; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(q.x + k * a + s * b, q.y + .012, q.z - s * a + k * b); U.push(a / 2 + .5, b / 2 + .5); Nn.push(0, 1, 0); } I.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setIndex(I);
+    const nuitee = (s) => { s.fragmentShader = greffe(s.fragmentShader, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(.95, .72, .46) * uNuit;'); }; nuitee.cle = 'plaqueRue';
+    const o = new THREE.Mesh(g, matiere(new THREE.MeshLambertMaterial({ map: tex, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), {}, nuitee)); o.receiveShadow = !FAIBLE; scene.add(o); }
+  /* ---------- Vapeur : elle monte des plaques la nuit, un peu à l'aube, presque rien en plein jour ---------- */
+  const fume = plaques.filter((q, i) => i % 2 === 1), P = FAIBLE ? 4 : BEAU ? 8 : 6, gv = quad(1), o = new Float32Array(fume.length * P * 4), hy = new Float32Array(fume.length * P); fume.forEach((q, i) => { for (let k = 0; k < P; k++) { o.set([q.x, q.z, k / P, al()], (i * P + k) * 4); hy[i * P + k] = q.y; } });
+  gv.setAttribute('o', new THREE.InstancedBufferAttribute(o, 4)); gv.setAttribute('hy', new THREE.InstancedBufferAttribute(hy, 1)); gv.instanceCount = fume.length * P;
+  const vap = new THREE.Mesh(gv, new THREE.ShaderMaterial({ uniforms: { ...uni, uBruit: { value: textures.bruit } }, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `attribute vec4 o; attribute float hy; uniform float uTemps, uNuit, uCre, uPl; uniform vec4 uAuto; varying vec2 vU; varying float vA, vG, vH; void main(){ float t = fract(uTemps * .15 + o.z + o.w * .07), s = .55 + 2.5 * t; vec3 b = vec3(o.x + t * t * 1.1 + .16 * sin(uTemps * .9 + o.w * 9.), hy + .08 + t * 3.9, o.y + t * .45);
+      vec2 f = b.xz - uAuto.xy; float r = length(f), k = smoothstep(4.5, 1., r) * smoothstep(3.4, .4, b.y - hy); b.xz += (uAuto.zw * .11 + f / max(r, .3) * .9 * min(1., length(uAuto.zw) * .1)) * k;      // la voiture la bouscule
+      vec4 q = viewMatrix * vec4(b, 1.); vA = smoothstep(80., 50., -q.z) * smoothstep(2., 6., -q.z) * smoothstep(0., .10, t) * pow(1. - t, 1.1) * (.03 + .80 * max(uNuit, uCre * .5)) * (1. - .5 * uPl) * (1. - .5 * k); vG = o.w * 7. + o.z * 3.; vH = t; vU = uv; if (vA > .003) q.xy += position.xy * vec2(s, s * 1.15); gl_Position = projectionMatrix * q; }`,
+    fragmentShader: `uniform sampler2D uBruit; uniform vec3 uSoleil, uCiel; uniform float uTemps, uNuit; varying vec2 vU; varying float vA, vG, vH; void main(){ float l = length(vU - .5) * 2.; if (l > 1.) discard; float n = texture2D(uBruit, vU * .16 + vG + vec2(0., -uTemps * .012)).r, a = smoothstep(1., .1, l + (n - .5) * 1.1) * smoothstep(1., .8, l) * vA; if (a < .004) discard;
+      gl_FragColor = vec4(mix(uSoleil * .35 + uCiel * .8, mix(vec3(1.15, .92, .72), vec3(.78, .74, .92), vH), uNuit), a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` })); vap.frustumCulled = false; vap.renderOrder = 5; vap.userData.mobile = true; scene.add(vap);
+  return {
+    feuilles: F, plaques, fume, actifs,
+    maj() {
+      const c = camera.position, ici = c.x < 1500 && c.z < 760; pts.visible = vap.visible = ici; if (!ici) return;
+      const i = Math.floor(c.x / CASE), j = Math.floor(c.z / CASE); if (i !== caseX || j !== caseZ) remplir(i, j);
+      uSoleil.value.copy(soleil.color).multiplyScalar(soleil.intensity * Math.max(.12, DIR_SOLEIL.y) / Math.PI); uCiel.value.copy(voute.color).multiplyScalar(voute.intensity / Math.PI);
+      const V = libre.volant, H = libre.H; let fait = false;
+      if (V) { const v = Math.hypot(auto.vx, auto.vz), s = Math.sin(auto.lacet), k = Math.cos(auto.lacet); fait = souffler(auto.x, auto.y, auto.z, auto.vx, auto.vz, V.W ?? 1.8); uAuto.value.set(auto.x, auto.z, auto.vx, auto.vz); uPhare.value.set(auto.x, auto.z, v > 1 ? auto.vx / v : s, v > 1 ? auto.vz / v : k); uForce.value = CYCLE.phares ? 1.1 : 0; }
+      else { uForce.value = 0; uAuto.value.set(H.x, H.z, 0, 0); if (H.v > 3.4) fait = souffler(H.x, H.y, H.z, Math.sin(H.cap) * H.v, Math.cos(H.cap) * H.v, .3); }
+      for (const e of libre.mobiles) if (e !== V && e.v > 4 && Math.abs(e.x - c.x) < 34 && Math.abs(e.z - c.z) < 34) fait = souffler(e.x, e.y || 0, e.z, Math.sin(e.cap) * e.v, Math.cos(e.cap) * e.v, e.W ?? 1.8) || fait;
+      if (fait) for (const A of attr) A.needsUpdate = true;
+    },
+  };
 })();
 
 /* =====================================================================
@@ -12927,22 +13057,100 @@ function peindreVoiture(i, c) { const v = VOITURES[i]; v.couleur = c; modeles[i]
 function ouvrirVolet(n) { document.querySelectorAll('.onglets button').forEach((b) => { const o = b.dataset.volet === n; b.setAttribute('aria-selected', o); b.tabIndex = o ? 0 : -1; }); document.querySelectorAll('.volet').forEach((v) => { v.hidden = v.id !== 'volet-' + n; }); if (n === 'partie') majPartie(); }
 $('.onglets').onclick = (e) => { const n = e.target.dataset.volet; if (n) ouvrirVolet(n); }; ouvrirVolet('image');
 /* ---------- Code de sauvegarde (Options > Partie) ----------
-   Le code contient toute la progression : EPINGLE1-<longueur>-<contrôle>-<données>. La longueur et le contrôle repèrent un code coupé ou abîmé.
+   Le code contient toute la progression : EP2<contrôle : 4 signes><données>, lettres et chiffres seulement. Le contrôle repère un code coupé ou abîmé.
+   Les anciens codes, EPINGLE1-<longueur>-<contrôle>-<données>, se chargent toujours. */
+/** Texte <-> suite courte de lettres et de chiffres. Un modèle devine chaque bit d'après ce qui précède, et seules ses surprises prennent de la place ;
+    il apprend d'abord LEXIQUE, des parties d'exemple, donc tout ce qui leur ressemble ne coûte presque rien. Un champ inconnu passe aussi, en un peu plus long.
+    NE RIEN CHANGER ICI, pas même une lettre de LEXIQUE ou une constante : les codes déjà donnés deviendraient illisibles. Pour faire mieux, créer un EP3 à côté.
+    Seulement + - * / et des entiers : Math.exp et Math.log ne donnent pas partout les mêmes derniers chiffres. */
+const CODE_COURT = (() => {
+  const LEXIQUE = String.raw`["Plus vite que la photo","Légende de rue","Le casse du siècle","Pied-à-terre","Touche-à-tout du crime","Dernier debout","Le registre","Meilleur ami","Bien accompagné","Tireur d'élite","Roi des quilles","Assidu","Comme une plume","Facteur du ciel","Tête en bas","Maître","Complet"]
+courses superette superette2 superette3 armurerie2 armurerie3 atelier2 mode2 commissariat bijouterie pharmacie electro epiceriefine peche1 peche2 mer1 mer2 engin1 repaire foyer4 foyer5 refuge panier marche footing avion1 avion2 avion3
+{"voiture":4,"police":true,"degats":true,"peintures":{"rs6":"#17181b"},"libre":{"argent":131455,"pm":true,"pompe":true,"resPm":121,"resPompe":23,"eagle":true,"lanceR":true,"resEagle":53,"resRoq":8,"reussies":23,"garage":[{"type":"limousine","coul":"#2f6fb5","achat":true},{"type":"limousine","coul":"#d8423a","achat":true,"blinde":true},{"type":"suv","coul":"#d8423a","achat":true,"blinde":true},{"type":"limousine","coul":"#2f6fb5","achat":true,"blinde":true}],"gren":4,"paquets":[1,6,11,18,10,12,2,15,14,0,3,19,16,17],"volees":91,"perso":{"blinde":true,"prepa":true,"nitro":true},"autos":{"4":{"blinde":true,"prepa":true},"7":{}},"auto":4,"courses":{"course20":4,"course10":2,"course22":1,"course31":4,"course11":2,"course21":2},"biens":{"mode":{"niv":1,"caisse":837.55,"casse":false},"pharmacie":{"niv":3,"caisse":511.71,"casse":false},"pizzeria":{"niv":1,"caisse":607.92,"casse":false},"tabac":{"niv":2,"caisse":322,"casse":true},"superette":{"niv":2,"caisse":777.04,"casse":false},"boulangerie":{"niv":2,"caisse":804.65,"casse":false},"garagePied":{"niv":1,"caisse":430.55,"casse":false},"fleuriste":{"niv":1,"caisse":272.33,"casse":false},"epicerie":{"niv":2,"caisse":579.84,"casse":false}},"tAttaque":161.29,"vues":["collines","lac","bois","place","phare","sommet","aerodrome"],"habits":["h0","b0","t0","c0","l0","t2","h1","t1","b3","b2","b1","l1","h5","h3","c1","h2","h6","h7","h4"],"tenue":{"haut":"h3","bas":"b0","tete":"t2","pieds":"c0","yeux":"l0"},"radio":0,"rep":{"superette2":{"s":35.217,"a":30,"b":0,"j":40},"superette":{"s":-39.148,"a":13,"b":0.4,"j":21},"plage":{"s":7.9166,"a":29,"b":0,"j":27},"mode":{"s":-36.568,"a":23,"b":0.4,"j":22},"garage":{"s":1.8091,"a":28,"b":0,"j":38},"pizzeria":{"s":6.7289,"a":5,"b":0,"j":34},"soins":{"s":36.42,"a":5,"b":0,"j":25},"atelier":{"s":-2.2885,"a":27,"b":0,"j":30},"villas":{"s":-17.856,"a":15,"b":0,"j":34},"quai":{"s":-4.539,"a":14,"b":0,"j":40}},"nuits":30,"stats":{"km":179955.9,"moto":8521.3,"nage":862.4,"haut":5.8775,"sauts":107,"voiles":15,"saut":78.562,"derive":661,"poissons":38,"gros":31.4,"photos":51,"boulots":54,"coursesG":11,"abattus":266,"contrats":21,"vagues":6,"balles":4658,"jeux":34,"mises":18},"histoire":14,"trophees":["Jackpot","Chef de bande","Le gros","Cerveau","Homme-oiseau","Collectionneur","Premier coup","Touche-à-tout","Décorateur","Boulimique","Casse-cou","Fidèle","Flashé","Tête en travers","Maître de la ville","Propriétaire","Légende","Brevet en poche","Sportif","Doué","Fortune","Premiers pas","Naturaliste","Ami des chats","Grand voyageur","Pêcheur du dimanche","Paparazzi","Roi du tremplin","Haut perché","Champion de rue","Chez soi","Magnat","Justicier","Le dernier virage","Commerçant"],"rampes":{"0":45.1,"1":48.5,"2":28.3,"3":26.8,"5":65.1,"6":19.6,"7":58.6,"8":10.7,"9":12.6,"10":30.8},"radars":{"0":220,"1":178,"2":192,"3":103,"4":286,"5":236,"6":125,"7":141,"8":105,"9":229,"10":273},"planques":["planque1","planque3","planque2"],"boulots":{"footing":11,"ligne":2,"colis":4,"pizza":2,"prime":1,"fret":6,"saut":1},"poissons":{"Daurade":30.2,"Brochet":29.5,"Sardine":14.1,"Thon":26.5,"Maquereau":9.6,"Truite":11.5,"Bar":11.3},"respect":2610,"equipe":{"tarek":{"niv":3,"xp":4},"ines":{"niv":2,"xp":35},"vasco":{"niv":4,"xp":39},"jo":{"niv":5,"xp":54},"lou":{"niv":3,"xp":6}},"suivent":["tarek"],"quartiers":{"1":{"caisse":666.35,"gardes":0},"2":{"caisse":766.55,"gardes":2},"3":{"caisse":121.03,"gardes":2},"4":{"caisse":74.22,"gardes":0},"5":{"caisse":222.51,"gardes":0},"6":{"caisse":134.4,"gardes":1},"8":{"caisse":634.11,"gardes":1},"9":{"caisse":62.616,"gardes":1}},"casses":{"fourgon":{"p":[true,true,true],"n":2},"cargo":{"p":[true,true,true],"n":2},"forge":{"p":[true,true,true],"n":0},"banque":{"p":[true,true,true],"n":0},"bijou":{"p":[true,true,true],"n":2},"aero":{"p":[true,true,true],"n":2}},"contrats":{"commande":5,"fourgonC":5,"dettes":2,"evasion":1,"mer":3,"sabotage":4,"villas":4,"gofast":4},"choix":{"toutPris":1},"tRiposte":33.393,"foyers":{"foyer3":{"m":{"lit":6,"plante":4,"tele":4,"tapis":3},"mur":2,"sol":3},"foyer1":{"m":{"canape":5,"table":0,"tele":6,"cuisine":5},"mur":0,"sol":3},"foyer2":{"m":{"cuisine":5,"table":3,"lit":1,"canape":6,"tapis":6},"mur":3,"sol":0}},"jeux":{"quilles":{"n":1,"r":190,"f":0,"q":2968018},"tir":{"n":1,"r":62,"f":0,"q":2968828},"bowling":{"n":9,"r":170,"f":0,"q":2968327},"basket":{"n":7,"r":140,"f":0,"q":2968252},"course":{"n":2,"r":93,"f":0,"q":2968128},"penalty":{"n":4,"r":38,"f":0,"q":2968030}},"sorties":{"bowling":6,"club":9,"roue":8,"arcade":8},"amis":{"Milo":{"p":15,"c":20261230},"Sacha":{"p":54,"c":20261230},"Karim":{"p":18,"c":20261230},"Nour":{"p":90,"c":20261230}},"chats":[0,2,3,4,5],"especes":["Chat","Chien","Lapin","Biche","Mouton","Dauphin"],"prets":{"Karim":1798694195,"Nour":1798692609},"bourse":{"p":[35.42,29.87,15.92,67.99,168.19],"n":[4,0,0,13,0]},"vol":{"brevet":1,"figures":17,"record":3826,"poses":11,"parfaits":3,"colis":10,"raid":0},"comp":{"conduite":3826,"tir":2627,"force":843,"discretion":550,"pilotage":1090},"accueil17":1,"accueil21":1,"accueilV":1,"accueilVol":1,"accueilAbri":1,"accueil23":1,"heure":18.78,"jour":{"d":20261230,"L":[0,4,9],"b":[1,2,3],"ok":[1,0,0],"s":2},"contratJour":20817,"forme":4,"chien":{"nom":"Filou","robe":2,"lien":64},"depart":"planque1","ditVol":true}}
+{"voiture":4,"police":true,"degats":true,"peintures":{"rs6":"#17181b"},"libre":{"argent":115296,"pm":true,"pompe":false,"resPm":58,"resPompe":22,"eagle":false,"lanceR":false,"resEagle":12,"resRoq":3,"reussies":16,"garage":[{"type":"coupe"},{"type":"coupe","blinde":true}],"gren":3,"paquets":[17,7,3,2,14,10],"volees":26,"perso":{"blinde":true,"prepa":true,"nitro":false},"autos":{"4":{"blinde":true,"prepa":true},"7":{}},"auto":4,"courses":{"course21":4,"course12":4,"course30":4},"biens":{"pharmacie":{"niv":1,"caisse":403.56,"casse":false},"superette":{"niv":1,"caisse":59.223,"casse":true},"boulangerie":{"niv":3,"caisse":74.94,"casse":false},"pizzeria":{"niv":2,"caisse":107.45,"casse":false}},"tAttaque":337.38,"vues":["bois"],"habits":["h0","b0","t0","c0","l0","h4","b1","t2","h2","h3","h6"],"tenue":{"haut":"h3","bas":"b0","tete":"t2","pieds":"c0","yeux":"l0"},"radio":2,"rep":{"superette2":{"s":-7.2706,"a":8,"b":0.4,"j":16},"soins":{"s":59.879,"a":25,"b":0,"j":10},"atelier":{"s":-13.445,"a":13,"b":0,"j":6},"superette":{"s":11.13,"a":12,"b":0,"j":9},"pizzeria":{"s":14.224,"a":3,"b":0.4,"j":6}},"nuits":8,"stats":{"km":102981.4,"moto":7412.7,"nage":744.88,"haut":127.99,"sauts":38,"voiles":5,"saut":50.479,"derive":314,"poissons":10,"gros":31.4,"photos":20,"boulots":7,"coursesG":4,"abattus":82,"contrats":9,"vagues":3,"balles":1387,"jeux":12,"mises":6},"histoire":6,"trophees":["Doué","Premier coup","Sportif","Champion de rue","Fidèle","Homme-oiseau","Le gros","Collectionneur","Chez soi","Jackpot","Pêcheur du dimanche","Boulimique","Commerçant","Justicier","Casse-cou","Homme de main","Paparazzi","Tête en travers","Touche-à-tout","Brevet en poche"],"rampes":{"0":33.2,"5":55},"radars":{"4":101,"8":121,"9":186},"planques":["planque2"],"boulots":{},"poissons":{"Brochet":4.8,"Sardine":15},"respect":952,"equipe":{"jo":{"niv":4,"xp":26},"ines":{"niv":5,"xp":4},"lou":{"niv":3,"xp":63}},"suivent":["tarek"],"quartiers":{"1":{"caisse":44.793,"gardes":2}},"casses":{"fourgon":{"p":[true,true,true],"n":1},"forge":{"p":[true,true,true],"n":2}},"contrats":{"mer":3,"sabotage":5,"dettes":2},"choix":{"toutPris":1},"tRiposte":86.564,"foyers":{"foyer2":{"m":{"plante":7,"cuisine":3,"canape":6,"table":5,"lit":7},"mur":3,"sol":0},"foyer1":{"m":{"tapis":5,"lit":3,"table":6,"lampe":3,"cuisine":7,"plante":1,"tele":4},"mur":1,"sol":0}},"jeux":{"course":{"n":7,"r":189,"f":0,"q":2968096}},"sorties":{"club":1},"amis":{},"chats":[5],"especes":["Mouton","Lapin","Chat"],"prets":{"Nour":1798695047},"bourse":{"p":[42.82,32.2,12.76,78.5,208.79],"n":[1,0,0,20,0]},"vol":{"brevet":1,"figures":7,"record":1273,"poses":5,"parfaits":2,"colis":3,"raid":0},"comp":{"conduite":1129,"tir":723,"force":352,"discretion":354,"pilotage":350},"accueil17":1,"accueil21":1,"accueilV":1,"accueilVol":1,"accueilAbri":1,"accueil23":1,"heure":20.53,"jour":{"d":20261230,"L":[0,4,9],"b":[1,2,3],"ok":[1,0,0],"s":2},"contratJour":20817,"forme":4,"chien":{"nom":"Filou","robe":2,"lien":64},"depart":"planque1","ditVol":true}}
+{"voiture":0,"police":true,"degats":true,"libre":{"argent":0,"pm":false,"pompe":false,"resPm":0,"resPompe":0,"eagle":false,"lanceR":false,"resEagle":0,"resRoq":0,"reussies":0,"garage":[],"gren":0,"paquets":[],"volees":0,"perso":{},"autos":{},"auto":null,"courses":{},"biens":{},"tAttaque":300,"vues":[],"habits":["h0","b0","t0","c0","l0"],"tenue":{"haut":"h0","bas":"b0","tete":"t0","pieds":"c0","yeux":"l0"},"radio":0,"rep":{},"nuits":0,"stats":{"km":0,"moto":0,"nage":0,"haut":0,"sauts":0,"voiles":0,"saut":0,"derive":0,"poissons":0,"gros":0,"photos":0,"boulots":0,"coursesG":0,"abattus":0,"contrats":0,"vagues":0},"histoire":0,"trophees":[],"rampes":{},"radars":{},"planques":[],"boulots":{},"poissons":{},"respect":0,"equipe":{},"suivent":[],"quartiers":{},"casses":{},"contrats":{},"choix":{},"tRiposte":480,"foyers":{},"jeux":{},"sorties":{},"amis":{},"chats":[],"especes":[],"prets":{},"bourse":{"p":[41.85,27.56,13.94,69.24,182.97],"n":[0,0,0,0,0]},"vol":{"brevet":0,"figures":0,"record":0,"poses":0,"parfaits":0,"colis":0,"raid":0},"comp":{"conduite":0,"tir":0,"force":0,"discretion":0,"pilotage":0}}}`;
+  const SIGNES = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', TETE = 62 ** 7, NB = 9, T = 1 << 17, M = NB * 2 + 1;
+  const exp = (x) => { let y = 1 + x / 1024; for (let i = 0; i < 10; i++) y *= y; return y; }, pli = (x) => 1 / (1 + exp(-x));
+  const mele = (a, b) => Math.imul(a ^ (b + 0x9e3779b9 + (a << 6) + (a >>> 2)), 0x2c1b3c6d) >>> 0;
+  let ouvre = null;                                          // inverse de pli, calculé au premier usage
+  function modele() {
+    if (!ouvre) { ouvre = new Float64Array(4097); for (let i = 0; i <= 4096; i++) { let a = -12, b = 12; for (let k = 0; k < 26; k++) { const m = (a + b) / 2; if (pli(m) < i / 4096) a = m; else b = m; } ouvre[i] = a; } }
+    const P = new Float64Array(NB * T).fill(.5), vus = new Uint8Array(NB * T), X = new Float64Array(M), W = new Float64Array(M * 2 * NB).fill(.18), h = new Uint32Array(NB), S = new Uint32Array(NB), H = [0, 0, 0, 0, 0, 0], pile = [];
+    let c = 1, cle = 0, parent = 0, mot = 0, dans = false, depuis = 0, w = 0, p = .5;
+    /** Contextes du prochain octet : le nom du champ et la place dans sa valeur, les 1 à 6 derniers octets, le mot en cours. */
+    const situer = () => { const f = [mele(cle, depuis)]; let v = 0; for (let i = 0; i < 6; i++) f.push(v = mele(v, H[i] + 1)); f.push(mele(mot, cle), mele(parent, mot)); for (let i = 0; i < NB; i++) h[i] = mele(f[i], i * 7919 + 1); };
+    situer();
+    return {
+      /** Probabilité que le prochain bit soit 1. */
+      prevoir() {
+        let s = 0, sur = 0;
+        for (let i = 0; i < NB; i++) {
+          const k = S[i] = i * T + ((Math.imul(h[i] ^ Math.imul(c, 0x3d4d51cb), 0x9e3779b1) >>> 0) >>> 15), n = vus[k], q = P[k];
+          if (n && i < 7) sur = i; X[i * 2] = n ? ouvre[Math.round(q * 4096)] : 0; X[i * 2 + 1] = n ? (q - .5) * Math.min(n, 4) : 0;
+        }
+        X[M - 1] = .3; w = (sur * 2 + (dans ? 1 : 0)) * M; for (let i = 0; i < M; i++) s += X[i] * W[w + i]; return p = pli(Math.max(-11, Math.min(11, s)));
+      },
+      /** Apprend le vrai bit ; rend l'octet quand il est complet, -1 sinon. */
+      noter(y) {
+        const e = (y - p) * .02; for (let i = 0; i < M; i++) W[w + i] += e * X[i];
+        for (let i = 0; i < NB; i++) { const k = S[i], n = vus[k]; P[k] += (y - P[k]) / (n + 1.4); if (n < 60) vus[k] = n + 1; }
+        c = c * 2 + y; if (c < 256) return -1;
+        const o = c - 256; c = 1; H.pop(); H.unshift(o); depuis++;
+        if (o === 34) { dans = !dans; if (dans) mot = 0; } else if (dans) mot = mele(mot, o);
+        else if (o === 58) { cle = mot; depuis = 0; } else if (o === 123 || o === 91) { pile.push([parent, cle]); parent = cle; mot = depuis = 0; } else if (o === 125 || o === 93) { [parent, cle] = pile.pop() ?? [0, 0]; mot = 0; depuis = 99; }
+        else if (o === 44) { mot = 1; if (depuis < 90) depuis = 50; } else mot = mele(mot, o);
+        situer(); return o;
+      },
+    };
+  }
+  const octets = (t) => new TextEncoder().encode(t), savant = () => { const m = modele(); for (const o of octets(LEXIQUE)) for (let b = 7; b >= 0; b--) { m.prevoir(); m.noter(o >> b & 1); } return m; };
+  /* Chaque bit réduit l'intervalle [bas, haut] selon sa probabilité ; un signe sort dès que les deux bornes commencent pareil. Un octet nul marque la fin. */
+  const coupe = (bas, haut, p) => Math.min(haut - 1, bas + Math.floor((haut - bas) * p));
+  return {
+    serrer(t) {
+      const m = savant(); let bas = 0, haut = 62 ** 8 - 1, s = '';
+      for (const o of [...octets(t), 0]) for (let b = 7; b >= 0; b--) {
+        const y = o >> b & 1, mi = coupe(bas, haut, m.prevoir()); if (y) haut = mi; else bas = mi + 1; m.noter(y);
+        for (let d; (d = Math.floor(bas / TETE)) === Math.floor(haut / TETE);) { s += SIGNES[d]; bas = (bas - d * TETE) * 62; haut = (haut - d * TETE) * 62 + 61; }
+      }
+      for (let k = 1, u = TETE; ; k++, u /= 62) { let v = Math.ceil(bas / u), f = ''; if ((v + 1) * u - 1 > haut) continue; for (; k--; v = Math.floor(v / 62)) f = SIGNES[v % 62] + f; return s + f; }
+    },
+    /** Ce qui suit la fin du code est ignoré : un mot collé derrière ne gêne pas. */
+    ouvrir(s) {
+      const m = savant(), L = []; let bas = 0, haut = 62 ** 8 - 1, v = 0, i = 0; const lu = () => Math.max(0, SIGNES.indexOf(s[i++] ?? '0')); while (i < 8) v = v * 62 + lu();
+      while (L.length < 60000 && i < s.length + 9) {
+        let o = -1; while (o < 0) {
+          const mi = coupe(bas, haut, m.prevoir()), y = v <= mi ? 1 : 0; if (y) haut = mi; else bas = mi + 1; o = m.noter(y);
+          for (let d; (d = Math.floor(bas / TETE)) === Math.floor(haut / TETE);) { bas = (bas - d * TETE) * 62; haut = (haut - d * TETE) * 62 + 61; v = (v - d * TETE) * 62 + lu(); }
+        }
+        if (!o) return new TextDecoder().decode(new Uint8Array(L)); L.push(o);
+      }
+      throw 0;
+    },
+  };
+})();
+/* La suite du code de sauvegarde.
    Les réglages propres à l'appareil (qualité, son…) ne voyagent pas. La partie remplacée est gardée sous « epingle-avant ». */
 {
   const LOCAUX = ['baseMoyenne', 'difficulte', 'hud', 'hudV', 'sensib', 'inverse', 'fluide', 'fps', 'musiqueP', 'foule', 'qualite', 'volume', 'muet', 'epure', 'manuel', 'carte', 'vuConduite'], AVANT = 'epingle-avant', dire = $('#s-note'), zone = $('#s-code');
   const controle = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
+  const controle2 = (t) => { let n = parseInt(controle(t), 36), s = ''; for (let i = 0; i < 4; i++) { const c = n % 62; s += c < 36 ? c.toString(36) : (c - 26).toString(36).toUpperCase(); n = Math.floor(n / 62); } return s; };
+  /** Cinq chiffres suffisent aux nombres à virgule (mètres roulés, caisses) : le reste ne ferait qu'allonger le code. */
+  const arrondi = (k, v) => typeof v !== 'number' || Number.isInteger(v) ? v : Math.abs(v) < 1000 ? +v.toPrecision(5) : Math.round(v);
   const coder = () => {
     const p = { ...prefs }; for (const k of LOCAUX) delete p[k];
+    try { const t = JSON.stringify(p, arrondi), d = CODE_COURT.serrer(t); if (CODE_COURT.ouvrir(d) === t) return 'EP2' + controle2(t) + d; } catch { /* le code long prend le relais */ }
     let b = ''; for (const o of new TextEncoder().encode(JSON.stringify(p))) b += String.fromCharCode(o);
     const d = btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return `EPINGLE1-${d.length.toString(36)}-${controle(d)}-${d}`;
   };
   const objet = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   /** Partie contenue dans un texte collé ; lève une erreur dont le message est affiché au joueur. */
   const lire = (texte) => {
-    const m = /EPINGLE1-([0-9a-z]+)-([0-9a-z]+)-([\w-]+)/.exec(texte.replace(/\s+/g, '')); if (!m) throw Error(texte.trim() ? "Ce texte n'est pas un code du jeu." : "Colle d'abord ton code dans le cadre.");
-    const n = parseInt(m[1], 36), d = m[3].slice(0, n); if (d.length < n || controle(d) !== m[2]) throw Error('Ce code est incomplet ou abîmé. Copie-le à nouveau en entier.');
-    let p; try { const t = new TextDecoder().decode(Uint8Array.from(atob(d.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))); if (t.includes('<')) throw 0; p = JSON.parse(t); } catch { p = null; }
+    const colle = texte.replace(/\s+/g, ''), m = /EPINGLE1-([0-9a-z]+)-([0-9a-z]+)-([\w-]+)/.exec(colle), court = m ? null : /EP2([0-9A-Za-z]{4})([0-9A-Za-z]+)/.exec(colle); if (!m && !court) throw Error(texte.trim() ? "Ce texte n'est pas un code du jeu." : "Colle d'abord ton code dans le cadre.");
+    const abime = 'Ce code est incomplet ou abîmé. Copie-le à nouveau en entier.'; let clair = null;
+    if (court) { try { clair = CODE_COURT.ouvrir(court[2]); } catch { /* code coupé */ } if (clair === null || controle2(clair) !== court[1]) throw Error(abime); }
+    const n = m && parseInt(m[1], 36), d = m && m[3].slice(0, n); if (m && (d.length < n || controle(d) !== m[2])) throw Error(abime);
+    let p; try { const t = clair ?? new TextDecoder().decode(Uint8Array.from(atob(d.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))); if (t.includes('<')) throw 0; p = JSON.parse(t); } catch { p = null; }
     if (!objet(p) || (p.libre !== undefined && !(objet(p.libre) && Number.isFinite(p.libre.argent)))) throw Error("Ce code n'est pas lisible.");
     for (const k of LOCAUX) delete p[k]; if (!VOITURES[p.voiture]) delete p.voiture; if (!AMBIANCES[p.heure]) delete p.heure; return p;
   };
@@ -13263,7 +13471,7 @@ function image(t) {
     if (commandes.gaz) chronoLance = true;
     if (chronoLance) temps += dt;
     if (temps > 9) $('#aide').style.opacity = 0;
-    libre.maj(dt); AIR.maj(); libre.majInterface(dt); libre.dessinerPlan();
+    libre.maj(dt); AIR.maj(); RUES.maj(); libre.majInterface(dt); libre.dessinerPlan();
   } else if (!enPartie()) { majModele(); majCameraMenu(dt); if (LIBRE) libre.afficherTout(dt); }
   if (etat !== 'pause') degats.maj(dt);
   son.maj(etat === 'jeu' && !!libre.volant); if (LIBRE && etat !== 'jeu') son.taire();
