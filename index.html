@@ -4495,14 +4495,15 @@ const EMPATTEMENT = 2.6, RAYON_ROUE = .34, DEMI_LONG = 2.12, DEMI_LARG = .93;
 const pieces = (...v) => ({ value: [0, 4, 8, 12].map((i) => new THREE.Vector4(...v.slice(i, i + 4))) });
 /** o : pc (zones), tole (part peinte), verre (condition : ce pixel est un vitrage), casse (code quand un feu est cassé). */
 const matDeg = (mat, defines, mod, o) => { mat.userData.degats = true; return matiere(mat, defines, abimable(mod, o)); };
+// Pas de « flat » dans ces variables : sur iPhone, chaque dessin qui en contient coupe l'image en cours (réécriture des indices). Elles sont constantes par exemplaire, donc identiques une fois interpolées.
 const abimable = (mod, { pc = null, tole = '1.', verre = '', casse = '', cle }) => {
   const f = (s) => {
     mod?.(s); if (pc) s.uniforms.uPc = pc;
     s.vertexShader = greffe(greffe(s.vertexShader, '#include <common>', `#include <common>
-      attribute vec4 aDeg, aVit, aVit2; attribute vec3 aNor; varying vec3 vPd, vNd; varying float vDg; flat varying vec4 vVa, vVb;`), '#include <begin_vertex>', `#include <begin_vertex>
+      attribute vec4 aDeg, aVit, aVit2; attribute vec3 aNor; varying vec3 vPd, vNd; varying float vDg; varying vec4 vVa, vVb;`), '#include <begin_vertex>', `#include <begin_vertex>
       vPd = position - aDeg.xyz; vNd = normal - aNor; vDg = 1. - aDeg.w; vVa = vec4(aVit.xyz, aVit.w - 1.); vVb = vec4(aVit2.xyz, aVit2.w - 1.);`);
     let g = s.fragmentShader; g = greffe(g, '#include <common>', `#include <common>
-      varying vec3 vPd, vNd; varying float vDg; flat varying vec4 vVa, vVb; float dgH = 0., dgNu = 0.;
+      varying vec3 vPd, vNd; varying float vDg; varying vec4 vVa, vVb; float dgH = 0., dgNu = 0.;
       float dh1(float a){ return fract(sin(a * 91.7) * 4375.85); } float dh2(vec2 p){ return fract(sin(dot(p, vec2(27.17, 113.31))) * 4375.85); }
       float dbr(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(dh2(i), dh2(i + vec2(1., 0.)), f.x), mix(dh2(i + vec2(0., 1.)), dh2(i + 1.), f.x), f.y); }
       ${pc ? `uniform vec4 uPc[4];
@@ -7426,7 +7427,7 @@ const foule = !LIBRE ? null : (() => {
       const large = 1 + Math.max(p.chute, p.lit ?? 0) * .9; mD.makeScale(large, 1, large); mD.setPosition(p.x, p.solY + .012, p.z); disque.setMatrixAt(r, mD); r++;
     }
     for (const n in LOTS) for (const q of ['proche', 'loin', 'fin']) { const l = LOTS[n][q]; l.g.instanceCount = l.n; l.m.visible = l.n > 0; if (l.n) l.a.needsUpdate = true; }
-    disque.count = r; disque.instanceMatrix.needsUpdate = true; texPoses.needsUpdate = true;
+    disque.count = r; disque.instanceMatrix.needsUpdate = true; texPoses.needsUpdate = true; foule.neuve = texPoses;
   }
   return { point, ROLES, creer, apparence, coul, HEROS, afficher, MAXI, LOTS, get triangles() { return Object.entries(LOTS).map(([n, l]) => [n, l.proche.g.index.count / 3, l.loin.g.index.count / 3]); } };
 })();
@@ -8022,15 +8023,16 @@ const libre = !LIBRE ? null : (() => {
   function majInterface(dt) {
     let t = '', d = ''; if (volant) t = (volant.engin === 'helico' || enAvion(volant)) && volant.alt - CITE.sol(volant.x, volant.z) > 12 ? 'Sauter' : 'Descendre'; else if (!H.entree && H.chute === 0) { const e = voitureProche(); if (e) { t = conducteur(e) || seraitVol(e) ? 'Voler' : 'Monter'; d = { moto: 'moto', scooter: 'moto', bateau: 'bateau', jetski: 'bateau', avion: 'avion', voltige: 'avion', jet: 'avion', helico: 'volant' }[e.engin] ?? 'auto'; } } if (volant) d = t === 'Sauter' ? 'voile' : 'sortir'; if (t + d !== vMonter) { vMonter = t + d; ui.monter.hidden = !t; if (t) { ui.txt.textContent = t; ui.monter.setAttribute('aria-label', t); poserDessin(ui.monter, d); } }
     if (tLieu > 0) tLieu -= dt; for (let i = 1; i < 7; i++) if (i !== 4) ecrire(ui.stocks[i], !possede(i) ? '' : ARMES[i].recharge > 0 ? '…' : `${ARMES[i].charge} / ${ARMES[i].res ? sac[ARMES[i].res] : '∞'}`); majBarres(dt); majEpure(); majAnneau();
-    const vise = !volant && (H.arme || casier === 4), c = vise ? cible ?? cibleV : null; if (c) { vEcran.set(...(c.tronc ?? [c.x, c.y + 1.2, c.z])).project(camera); ui.viseur.style.transform = `translate(${((vEcran.x * .5 + .5) * innerWidth).toFixed(1)}px, ${((.5 - vEcran.y * .5) * innerHeight).toFixed(1)}px)`; } ui.viseur.hidden = !vise; ui.viseur.classList.toggle('sur', !!c); if (!c) ui.viseur.style.transform = `translate(${innerWidth / 2}px, ${innerHeight * HAUT_V}px)`;
+    const vise = !volant && (H.arme || casier === 4), c = vise ? cible ?? cibleV : null; if (c) { vEcran.set(...(c.tronc ?? [c.x, c.y + 1.2, c.z])).project(camera); ui.viseur.style.transform = `translate(${((vEcran.x * .5 + .5) * innerWidth).toFixed(1)}px, ${((.5 - vEcran.y * .5) * innerHeight).toFixed(1)}px)`; } if (ui.viseur.hidden === vise) ui.viseur.hidden = !vise; if (vise) ui.viseur.classList.toggle('sur', !!c); if (vise && !c) ui.viseur.style.transform = `translate(${innerWidth / 2}px, ${innerHeight * HAUT_V}px)`;
     if (volant) { ecrire(hud.v, String(Math.round(Math.hypot(auto.vx, auto.vz) * 3.6))); ecrire(hud.r, auto.vLong < -.3 ? 'R' : String(auto.rapport + 1)); hud.r.classList.toggle('monter', prefs.manuel && auto.regime > .9 && auto.rapport < 5); hud.reg.setAttribute('stroke-dasharray', `${(100 * borne(auto.regime, 0, 1)).toFixed(1)} 200`); hud.cpt.classList.toggle('zone', auto.regime > .9); }
   }
   const carte = $('#minimap'), cx2 = carte.getContext('2d'); let dprC = 0;
   const LM = 240, HM = 150, CY_M = .64, serre_ = { x: 0, z: 0 };
   /** Ramène un point (dx, dz depuis le centre) dans le cadre de la mini-carte ; m : marge en pixels. */
   function serrer(dx, dz, e, lac, m = 13) { const co = Math.cos(lac) * e, si = Math.sin(lac) * e, X = Math.abs(-co * dx + si * dz), Y = -si * dx - co * dz, k = Math.min(1, (LM / 2 - m) / (X || 1), (Y < 0 ? HM * CY_M - m : HM * (1 - CY_M) - m) / (Math.abs(Y) || 1)); serre_.x = dx * k; serre_.z = dz * k; serre_.k = k; return serre_; }
+  let tPlan = 0;
   function dessinerPlan() {
-    if (ouverte === 'carte') { majCarte(); return; } const d = Math.min(2, devicePixelRatio || 1), L = LM, Hc = HM, x = cx2; if (d !== dprC) { dprC = d; carte.width = L * d; carte.height = Hc * d; } const c = centre(), lac = volant ? Math.atan2(cam.dir.x, cam.dir.z) : vue.lacet, e = echelleMini(), R = 200 / e;
+    if (ouverte === 'carte') { majCarte(); return; } const tP = performance.now(); if (tP - tPlan < 46) return; tPlan = tP; const d = Math.min(2, devicePixelRatio || 1), L = LM, Hc = HM, x = cx2; if (d !== dprC) { dprC = d; carte.width = L * d; carte.height = Hc * d; } const c = centre(), lac = volant ? Math.atan2(cam.dir.x, cam.dir.z) : vue.lacet, e = echelleMini(), R = 200 / e;
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, L, Hc); x.save(); x.beginPath(); x.rect(0, 0, L, Hc); x.clip(); x.fillStyle = 'rgba(13,18,24,.80)'; x.fillRect(0, 0, L, Hc); const co = Math.cos(lac) * e, si = Math.sin(lac) * e; x.transform(-co, -si, si, -co, L / 2, Hc * CY_M); x.translate(-c.x, -c.z);
     fondMini(x, c, e, R); { const r = 170 / e; dessinerVille(x, e, c.x - r, c.z - r, c.x + r, c.z + r, COUL_M, r); }
     for (const q of pres) { if (q === volant || (q.etat === 'gare' && !q.perso)) continue; x.save(); x.translate(q.x, q.z); x.rotate(-q.cap); x.fillStyle = q.perso ? '#4db4ff' : '#dfe6ea'; x.fillRect(-1.6, -2.8, 3.2, 5.6); x.restore(); }
@@ -12793,6 +12795,13 @@ function appliquerQualite() {
     // Puce graphique intégrée : Élevée garde ses effets, avec une image et des ombres moins lourdes
     { const gl = rendu.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), nom = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; if (/intel|uhd|iris|swiftshader|basic render|llvmpipe/i.test(nom) && !/\barc\b/i.test(nom)) Object.assign(QUALITES.elevee, { ratio: () => Math.min(devicePixelRatio, 1), ombres: 2048, zone: 50 }); }
     aaActuel = aaPage;
+    /* Neuf envois de positions sur dix étaient identiques à l'image d'avant ; sur iPhone chacun fait créer un nouveau tampon. On n'envoie que ce qui a changé (26.22). */
+    { const gl = rendu.getContext(), { bindBuffer, bufferData, bufferSubData, ARRAY_BUFFER: AB } = gl, copies = new WeakMap(); let lie = null;
+      gl.bindBuffer = (t, b) => { if (t === AB) lie = b; bindBuffer.call(gl, t, b); };
+      gl.bufferData = (t, ...a) => { if (t === AB && lie) copies.delete(lie); bufferData.call(gl, t, ...a); };
+      gl.bufferSubData = (t, o, d, ...r) => {
+        if (t === AB && lie) { if (o || r.length || d.byteLength > 16384 || !d.length) copies.delete(lie); else { const c = copies.get(lie), n = d.length; if (c?.length === n) { let i = 0; while (i < n && c[i] === d[i]) i++; if (i === n) return; c.set(d); } else copies.set(lie, d.slice()); } }
+        bufferSubData.call(gl, t, o, d, ...r); }; }
     rendu.toneMapping = LIBRE ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping;
     rendu.toneMappingExposure = 1.12;
     rendu.outputColorSpace = THREE.SRGBColorSpace;
@@ -13011,6 +13020,7 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
       premier = true;
     },
     rendre(dt, tout = false) {
+      if (LIBRE && foule.neuve) { rendu.initTexture(foule.neuve); foule.neuve = null; }      // envoyée avant de commencer l'image, pas au milieu
       rendu.setRenderTarget(actif && c ? c.scene : L); occlusion?.avant(); try { rendu.render(scene, camera); } finally { occlusion?.apres(); }
       if (!actif && L) { mNet.uniforms.t.value = L.texture; mNet.uniforms.uT.value.set(L.width, L.height); tracer(mNet, null); }
       if (!actif || !c) return;
@@ -13191,6 +13201,13 @@ const occlusion = !LIBRE ? null : (() => {
     apres: rendreTout,
   };
 })();
+/* Positions dans le monde (26.22) : la scène est à l'origine, donc un objet fixe n'a rien à recalculer, et ce qui est caché attend de revenir. Avant, 3 000 objets étaient recalculés à chaque image. */
+if (LIBRE) { scene.updateMatrix(); scene.matrixAutoUpdate = false; scene.updateMatrixWorld = function () {
+  for (const o of this.children) {
+    if (!o.matrixAutoUpdate && !o.matrixWorldNeedsUpdate && !o.children.length) { const a = o.matrix.elements, b = o.matrixWorld.elements; if (a[0] === b[0] && a[1] === b[1] && a[4] === b[4] && a[5] === b[5] && a[8] === b[8] && a[10] === b[10] && a[12] === b[12] && a[13] === b[13] && a[14] === b[14]) continue; }
+    else if (!o.visible && o.children.length && !o.isLight) continue;
+    o.updateMatrixWorld(true);
+  } }; }
 // Le décor ne bouge jamais : inutile de recalculer ses matrices à chaque image
 for (const o of scene.children) if (o.isMesh && o !== ciel && !o.userData.mobile) { o.updateMatrix(); o.matrixAutoUpdate = false; }
 
@@ -13838,12 +13855,14 @@ const confort = (() => {
   /* ---------- Réglages ---------- */
   const DESC = { auto: "L'image perd un peu de finesse si l'appareil peine, puis la retrouve.", stable: '30 images par seconde, régulières. Chauffe moins, use moins la batterie.', net: "La finesse ne baisse jamais, même si l'image saccade." };
   function maj() { const seg = (id, k, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[k]) === String(v))), f = prefs.fluide ?? 'auto'; seg('r-fluide', 'f', f); $('#desc-fluide').textContent = DESC[f]; seg('r-fps', 'v', prefs.fps ? 1 : 0); seg('r-mpours', 'v', prefs.musiqueP === false ? 0 : 1); seg('r-foule', 'v', prefs.foule ?? 1); seg('r-inverse', 'v', prefs.inverse ? 1 : 0); const D_ = prefs.difficulte ?? 'normale'; seg('r-diff', 'd', D_); $('#desc-diff').textContent = { facile: 'Tu encaisses un tiers de dégâts en moins, ils visent moins bien.', normale: 'Le réglage prévu, à pied dans la Ville libre.', dure: 'Ils visent mieux, tirent plus souvent et font plus mal.' }[D_]; $('#r-sens').value = Math.round((prefs.sensib ?? 1) * 100); $('#r-sens-val').textContent = $('#r-sens').value + ' %'; cpt.hidden = !prefs.fps; }
-  const cpt = document.createElement('div'); cpt.id = 'fps'; cpt.hidden = true; document.body.append(cpt); let nI = 0, tI = 0; const regler = (id, f) => { $('#' + id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; f(b.dataset); maj(); sauver(); }); };
+  const cpt = document.createElement('div'); cpt.id = 'fps'; cpt.hidden = true; document.body.append(cpt); let nI = 0, tI = 0, sommeJ = 0, tB = 0, ecran = 0; const bats = []; const regler = (id, f) => { $('#' + id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; f(b.dataset); maj(); sauver(); }); };
   regler('r-fluide', (d) => { prefs.fluide = d.f; cadence.oublier(); if (d.f === 'net' && cadence.facteur < 1) { cadence.facteur = 1; redimensionner(); } }); regler('r-mpours', (d) => { prefs.musiqueP = d.v === '1'; }); regler('r-fps', (d) => { prefs.fps = d.v === '1'; }); regler('r-foule', (d) => { prefs.foule = +d.v; $('#desc-foule').textContent = 'Pris en compte au prochain chargement de la ville.'; }); regler('r-diff', (d) => { prefs.difficulte = d.d; }); regler('r-inverse', (d) => { prefs.inverse = d.v === '1'; }); $('#r-sens').oninput = (e) => { prefs.sensib = e.target.value / 100; maj(); sauver(); }; $('#r-boutons').onclick = ouvrirE; maj();
   return { ouvrir: ouvrirE, fermer: fermerE, appliquer, maj, get actif() { return !!garde; },
     /** Appelé à chaque image de l'écran : vrai s'il faut la sauter pour rester à 30 par seconde. */
     sauter: (dt) => dt > 0 && (prefs.fluide === 'stable' && dt < 30 || MOBILE && dt < 9.5 || etat === 'pause' && dt < 60),
-    compter(t) { if (!prefs.fps) return; nI++; if (t - tI > 500) { if (tI) cpt.textContent = `${Math.round(nI * 1000 / (t - tI))} images/s · finesse ${Math.round(cadence.facteur * 100)} %`; nI = 0; tI = t; } } };
+    compter(t) { if (!prefs.fps) return; nI++; if (t - tI > 500) { if (tI) cpt.textContent = etat === 'pause' ? ecran ? `écran ${ecran} Hz${ecran > 24 && ecran < 40 ? ' (bridé : économie d’énergie ou chauffe)' : ''}` : '' : `${Math.round(nI * 1000 / (t - tI))} images/s · calcul ${(sommeJ / nI).toFixed(1)} ms · finesse ${Math.round(cadence.facteur * 100)} %`; nI = 0; tI = t; sommeJ = 0; } },
+    /** Temps de calcul de l'image, et rythme brut de l'écran, mesuré en pause où le jeu ne le freine pas. */
+    chrono(ms) { sommeJ += ms; }, battre(t) { if (etat === 'pause' && t - tB < 200) { bats.push(t - tB); if (bats.length > 40) { ecran = Math.round(1000 / bats.sort((a, b) => a - b)[20]); bats.length = 0; } } else if (etat !== 'pause') { bats.length = 0; ecran = 0; } tB = t; } };
 })();
 
 let dernier = performance.now();
@@ -13851,9 +13870,10 @@ function image(t) {
   if (fini.signal.aborted) return;
   requestAnimationFrame(image);
   if (enPreparation) { dernier = t; return; }
+  if (prefs.fps) confort.battre(t);
   if (confort.sauter(t - dernier)) return; confort.compter(t);
   if (etat !== 'pause') surveillerCadence(t - dernier);
-  let dt = borne((t - dernier) / 1000, 0, DT_MAX);
+  const debutJ = performance.now(); let dt = borne((t - dernier) / 1000, 0, DT_MAX);
   dernier = t;
   if (dt === 0) return;
   if (pad.actif) lireManette();
@@ -13871,6 +13891,7 @@ function image(t) {
   decor.suivre(camera.position); gazon?.suivre(auto.sol.s || 0, post.allege);
   eclat.maj(dt);
   if (!(LIBRE && libre.carteOuverte)) post.rendre(dt);
+  if (prefs.fps) confort.chrono(performance.now() - debutJ);
 }
 
 const essai = { poser() { try { localStorage.setItem('epingle-essai', '1'); } catch { /* idem */ } }, lever() { try { localStorage.removeItem('epingle-essai'); } catch { /* idem */ } } };
