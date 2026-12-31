@@ -1038,7 +1038,10 @@ const dessinDe = (mot) => DESSINS.find(([m]) => m.test(mot))?.[1] ?? 'main';
 const relance = window.epingleRelance || null; window.epingleRelance = null;
 const fini = new AbortController();
 /** Toutes les images dessinées par le jeu : relancer les vide, car Safari compte leur mémoire tant qu'elles existent. */
-const toiles_ = [], nouvelleToile = () => { const c = document.createElement('canvas'); toiles_.push(new WeakRef(c)); return c; };
+/* v26.19 : sur iPhone, une toile dessinée par la puce graphique peut être vidée par le téléphone avant d'être envoyée comme texture (enseignes, peinture des voitures et chaussée noires).
+   Les toiles restent donc en mémoire ordinaire ; quelques témoins opaques disent si l'une d'elles a quand même été vidée. */
+const toiles_ = [], temoins = [], nouvelleToile = () => { const c = document.createElement('canvas'), ouvrir = c.getContext; c.getContext = (g, o) => ouvrir.call(c, g, g === '2d' ? { willReadFrequently: true, ...o } : o); toiles_.push(new WeakRef(c)); return c; };
+const temoin = (c) => { temoins.push(new WeakRef(c)); return c; }, toilesVidees = () => temoins.some((t) => { const c = t.deref(); try { return !!c?.width && c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] === 0; } catch { return false; } });
 const pageVierge = relance?.page ?? [$('#menus'), $('#hud')].map((e) => e.outerHTML);
 const addEventListener = (type, fn, o = {}) => window.addEventListener(type, fn, { ...o, signal: fini.signal });
 /** Appareil principalement tactile : téléphone ou tablette. */
@@ -1121,7 +1124,7 @@ const CYCLE = (() => {
     float ombreVille(vec3 v, vec3 n){ vec3 w = (vec4(v, 0.) * viewMatrix).xyz + cameraPosition, m = (vec4(n, 0.) * viewMatrix).xyz; if (w.x > 1500.) return 0.; vec2 nu = w.xz * .0052 + uTps * vec2(.014, .006); float ng = sin(nu.x + 1.7 * sin(nu.y * .8)) + sin(nu.y * 1.3 + 1.4 * sin(nu.x * .7 + 2.)) + .5 * sin(nu.x * 3.1 + nu.y * 2.3); ng = 1. - .52 * smoothstep(.75, 1.5, ng) * (1. - uNuit); vec2 q = (w.xz + m.xz * 1.5 - uOmbR.xy) * uOmbR.zw; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return ng;
       return ng * smoothstep(-.9, .9, w.y - texture2D(uOmbV, q).r); }\n` + base.pars;
   ShaderChunk.lights_fragment_begin = base.debut.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= ombreV;').replace('IncidentLight directLight;', 'IncidentLight directLight; float ombreV = ombreVille(- vViewPosition, normal); bool dansPiece = cameraPosition.x > 1500.;')
-    .replace(/(vec3 irradiance = getAmbientLightIrradiance\( ambientLightColor \);)/, '$1 if (dansPiece) irradiance += vec3(1.62, 1.40, 1.14) * (.72 + .28 * dot(normal, (viewMatrix * vec4(.25, .9, .35, 0.)).xyz));').replace(/irradiance \+= getHemisphereLightIrradiance\( ([^;]*);/, 'if (!dansPiece) irradiance += getHemisphereLightIrradiance( $1;');
+    .replace(/(vec3 irradiance = getAmbientLightIrradiance\( ambientLightColor \);)/, '$1 if (dansPiece) irradiance += vec3(1.62, 1.40, 1.14) * (.72 + .28 * dot(normal, (viewMatrix * vec4(.25, .9, .35, 0.)).xyz));').replace(/irradiance \+= getHemisphereLightIrradiance\( ([^;]*);/, 'if (!dansPiece) irradiance += getHemisphereLightIrradiance( $1; if (!dansPiece) irradiance += uNuit * vec3(.40, .37, .52) * (.72 + .28 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));');
   /* heure, horizon, soleil, force, haut, bas, ambiante, halo (4), brume */
   const NUIT = ['#1c1a2b', '#9db8ea', .42, '#6a6ea2', '#7a5a44', 1.2, .16, .13, .22, .4, 1.7], K = [
     [0, ...NUIT], [5.2, ...NUIT], [5.9, '#4a4458', '#ff9a5a', 0, '#5f6494', '#473b34', .85, .5, .35, .35, .5, 1.7], [6.8, '#b39089', '#ffa468', 2.4, '#8f93c0', '#54463c', .95, 1, .62, .4, .7, 1.6], [8.2, '#cbc6c2', '#ffd8a8', 4.9, '#a9c1ea', '#75644e', 1.18, 1, .8, .56, .7, 1.3], [11, '#b9d3ea', '#fff0d8', 5.9, '#a9ccf6', '#857660', 1.32, 1, .92, .76, .5, 1.05],
@@ -3603,8 +3606,11 @@ ${!VILLEPH ? '' : `      { vec2 ca = floor(vec2(vT.x, vT.y) / vec2(1.15, .9)), f
   /* Filet lumineux des bordures, repris de la Ville de nuit : ambre d'un côté de la rue, bleu de l'autre */
   const shaderBordure = (s) => { s.vertexShader = greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vB;'), '#include <begin_vertex>', '#include <begin_vertex>\n  vB = vec2(position.y, normal.x + normal.z);');
     s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vB;'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float w = fwidth(vB.x) + .002; totalEmissiveRadiance += uNuit * mix(vec3(.10, .42, 1.), vec3(1., .50, .16), step(0., vB.y)) * smoothstep(.024 + w, .024, abs(vB.x - .115)) * min(1., .05 / w) * .8; }'); }; shaderBordure.cle = 'bordureCite';
+  /* Cours et parkings la nuit : la clarté orangée de la rue y est peinte, plus ou moins forte selon l'endroit, sans lampe calculée */
+  const clarteNuit = (cle, force) => { const f = (s) => { s.vertexShader = greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vR;'), '#include <begin_vertex>', '#include <begin_vertex>\n  vR = position.xz;');
+    s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vR;'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float l = sin(vR.x * .23 + 1.3 * sin(vR.y * .11)) * sin(vR.y * .21 + 1.1 * sin(vR.x * .13)); totalEmissiveRadiance += uNuit * diffuseColor.rgb * mix(vec3(.46, .42, .52), vec3(1.15, .88, .62), .5 + .5 * l) * ' + force + '; }'); }; f.cle = cle; return f; }, shaderCour = clarteNuit('courCite', '.85'), shaderPelouse = clarteNuit('pelouseCite', '.95');
   dalles.repeat.set(.42, .42);
-  const trottoir = quads(matiere(new THREE.MeshStandardMaterial({ map: dalles, roughness: .5, envMapIntensity: .8 }), {}, shaderTrottoirC), 'aT', 3), bordure = quads(matiere(new THREE.MeshStandardMaterial({ color: '#8a8782', roughness: .6 }), {}, shaderBordure)), cour = quads(matiere(new THREE.MeshStandardMaterial({ map: dalles, color: '#a39c90', roughness: .85 }))), pelouse = quads(matiere(new THREE.MeshStandardMaterial({ map: textures.herbe, color: '#7f8a6a', roughness: 1 })));
+  const trottoir = quads(matiere(new THREE.MeshStandardMaterial({ map: dalles, roughness: .5, envMapIntensity: .8 }), {}, shaderTrottoirC), 'aT', 3), bordure = quads(matiere(new THREE.MeshStandardMaterial({ color: '#8a8782', roughness: .6 }), {}, shaderBordure)), cour = quads(matiere(new THREE.MeshStandardMaterial({ map: dalles, color: '#a39c90', roughness: .85 }), {}, shaderCour)), pelouse = quads(matiere(new THREE.MeshStandardMaterial({ map: textures.herbe, color: '#7f8a6a', roughness: 1 }), {}, shaderPelouse));
   const H = .16;
   /** Trottoir d'un îlot : une bande de dalles par côté, un éventail par coin arrondi, et la bordure de granit. */
   const anneau = (S, T = TR) => {
@@ -3972,7 +3978,7 @@ function decorVille() {
 
   /* ---------- Enseignes : planche de néons, en drapeau ou à plat ---------- */
   const NOMS = [['HÔTEL', '#ff3b6b'], ['BAR NOVA', '#35b8ff'], ['CINÉMA', '#ffb020'], ['24/7', '#38ffa0'], ['CLUB 88', '#c04bff'], ['RAMEN', '#ff5a2a'], ['ARCADE', '#2affe0'], ['JAZZ', '#ffd24a'], ['KARAOKÉ', '#ff4bd0'], ['GARAGE', '#ffffff'], ['LUNA', '#7f8bff'], ['PIZZA', '#ff4438'], ['MOTEL', '#46ff7a'], ['TOKYO', '#ff2f55'], ['NÉON', '#4be3ff'], ['OPÉRA', '#ffc27a']];
-  const planche = (vertical) => { const c = nouvelleToile(), W = 1024, Hc = vertical ? 1024 : 512; c.width = W; c.height = Hc; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, Hc); x.textAlign = 'center'; x.textBaseline = 'middle';
+  const planche = (vertical) => { const c = temoin(nouvelleToile()), W = 1024, Hc = vertical ? 1024 : 512; c.width = W; c.height = Hc; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, Hc); x.textAlign = 'center'; x.textBaseline = 'middle';
     NOMS.forEach(([t, k], i) => { const l = vertical ? W / 8 : W / 4, h = vertical ? Hc / 2 : Hc / 4, a = (vertical ? i % 8 : i % 4) * l, b = Math.floor(i / (vertical ? 8 : 4)) * h; x.save(); x.beginPath(); x.rect(a, b, l, h); x.clip(); x.fillStyle = '#08080c'; x.fillRect(a, b, l, h); x.strokeStyle = k; x.shadowColor = k;
       for (const [w, f] of [[7, 22], [3, 8]]) { x.lineWidth = w; x.shadowBlur = f; x.beginPath(); x.roundRect(a + 13, b + 13, l - 26, h - 26, 14); x.stroke(); }
       const lettres = vertical ? [...t.replace(' ', '')] : [t], n = lettres.length, px = vertical ? Math.min(84, (h - 60) / n * 1.05) : Math.min(76, (l - 60) / t.length * 1.55); x.font = `700 ${px}px "Avenir Next","Segoe UI",Arial`;
@@ -5780,7 +5786,7 @@ function dessinerPlanches(type, G, L, W, H, vue, plaque) {
 }
 /** Damier et bandeau du taxi (planche de couleur, comme la livrée de police). */
 function livreeTaxi() {
-  const N = 512, c = nouvelleToile(), { L, W, H } = TYPES.taxi, x = c.getContext('2d'); c.width = c.height = N; x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); x.setTransform(N / L, 0, 0, -N / 2 / H, N / 2, N); x.fillStyle = '#101113';
+  const N = 512, c = temoin(nouvelleToile()), { L, W, H } = TYPES.taxi, x = c.getContext('2d'); c.width = c.height = N; x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); x.setTransform(N / L, 0, 0, -N / 2 / H, N / 2, N); x.fillStyle = '#101113';
   for (let i = 0; i < 44; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) x.fillRect(-1.9 + i * .085, .60 + j * .075, .085, .075); x.fillRect(-1.9, .585, 3.74, .014); x.fillRect(-1.9, .752, 3.74, .014);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -12702,7 +12708,7 @@ function appliquerQualite() {
     rendu.outputColorSpace = THREE.SRGBColorSpace;
     document.body.prepend(rendu.domElement);
     // Un téléphone peut reprendre la mémoire graphique en arrière-plan : on reconstruit le rendu au retour
-    rendu.domElement.addEventListener('webglcontextrestored', () => { if (secouru) return; aaActuel = null; appliquerQualite(); }, { signal: fini.signal });
+    rendu.domElement.addEventListener('webglcontextrestored', () => { if (secouru) return; aaActuel = null; appliquerQualite(); preparation.then(() => { if (fini.signal.aborted || secouru) return; $('#message').hidden = true; dernier = performance.now(); }).catch(() => { if (!fini.signal.aborted) secourir('Le jeu est de retour après une pause.', false); }); }, { signal: fini.signal });
     rendu.domElement.addEventListener('webglcontextlost', (e) => { if (e.target === rendu.domElement && !document.hidden && !secouru && performance.now() - dernierRetour > 1500) setTimeout(() => { if (!document.hidden && !fini.signal.aborted) secourir('La carte graphique a décroché'); }, 400); }, { signal: fini.signal });
     // Carte d'environnement : ciel avec soleil éblouissant, montagnes et route, filtrée par PMREM.
     // C'est elle qui se reflète dans le vernis, les vitres, les chromes et la glissière.
@@ -12956,13 +12962,16 @@ async function finirPlusTard(moi, mort, cible_) {
   while (!mort() && textures.avancerUne(moi)) await pause(etat === 'jeu' ? 220 : 60);
   if (mort()) return; rendreLoin();
 }
+/** Des images dessinées ont été vidées par le téléphone : on recharge une seule fois plutôt que d'afficher des enseignes et des voitures noires. */
+function toilesPerdues() { try { if (sessionStorage.getItem('epingle-toiles')) return false; sessionStorage.setItem('epingle-toiles', '1'); } catch { return false; } secourir('Le téléphone avait effacé des images : elles sont revenues.', false); return true; }
+setTimeout(() => { try { sessionStorage.removeItem('epingle-toiles'); } catch { /* idem */ } }, 180000);
 /** Envoie le décor proche à la carte graphique dès le chargement, plutôt qu'à sa première apparition en roulant. */
 function prechauffer() {
   enPreparation = true; const moi = rendu, souffle = (ms = 0) => new Promise((ok) => setTimeout(ok, ms)), mort = () => fini.signal.aborted || rendu !== moi || moi.getContext().isContextLost();
   const attendre = async (S, vue_, cible_) => { moi.setRenderTarget(cible_); const p = compilerSans(moi, S, vue_); moi.setRenderTarget(null); await Promise.race([p, souffle(40000)]); }, compiler = async (cible_) => { const tout = scene.traverse; scene.traverse = scene.traverseVisible; let p; try { moi.setRenderTarget(cible_); p = compilerSans(moi, scene, camera); } finally { scene.traverse = tout; moi.setRenderTarget(null); } await Promise.race([p, souffle(40000)]); };
   return preparation = (async () => {
     try {
-      $('#message').textContent = 'Préparation de l\'image…'; $('#message').hidden = false; await souffle(30); if (mort()) return; camera.updateMatrixWorld(); scene.updateMatrixWorld();
+      $('#message').textContent = 'Préparation de l\'image…'; $('#message').hidden = false; await souffle(30); if (mort()) return; if (toilesVidees() && toilesPerdues()) throw new Error('toiles vidées'); camera.updateMatrixWorld(); scene.updateMatrixWorld();
       const tri = trier(), cible_ = post.actif ? post.cibles[0] : null; for (const o of tri.loin) scene.remove(o); aFinir.push(...tri.loin);
       try { await compiler(cible_); if (mort()) return; if (post.actif) await post.preparer(attendre); if (mort()) return; } catch (e) { rendreLoin(); throw e; }
       for (const o of tri.pres) o.frustumCulled = false; post.rendre(0, false); for (const o of tri.pres) o.frustumCulled = true;
