@@ -1,3 +1,5 @@
+Musique : composée et fabriquée pour le jeu par outils/musique.py, sans échantillon ni morceau existant.
+
 CRÉDITS
 
 Voiture « Concept » : « Car Concept », Khronos Group, d'après « Free Concept Car 004 » de Unity Fan.
