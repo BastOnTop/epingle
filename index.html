@@ -12863,7 +12863,7 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
       c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy + uT, vec2(.06711056, .00583715)))) - .5) * .016;
       gl_FragColor = vec4(c, 1.);
     }`);
-  /* ---------- Contours lisses (v26.15, Moyenne ; Faible sur téléphone) ----------
+  /* ---------- Contours lisses (v26.18, Moyenne ; Faible sur téléphone) ----------
      Sur une capture d'iPhone, les bords étaient en escalier malgré l'anticrénelage demandé à la page. La scène est donc dessinée dans notre propre image, avec
      quatre échantillons par point, puis agrandie à la taille exacte de l'écran par un filtre bicubique, plus net que l'agrandissement du navigateur. */
   let lisse = false, L = null, ratioS = 1;
@@ -13120,7 +13120,7 @@ const occlusion = !LIBRE ? null : (() => {
 // Le décor ne bouge jamais : inutile de recalculer ses matrices à chaque image
 for (const o of scene.children) if (o.isMesh && o !== ciel && !o.userData.mobile) { o.updateMatrix(); o.matrixAutoUpdate = false; }
 
-/* Résolution adaptative (revue en 26.15) : si la carte graphique ne suit pas, l'image perd un peu de finesse plutôt que de saccader.
+/* Résolution adaptative (revue en 26.18) : si la carte graphique ne suit pas, l'image perd un peu de finesse plutôt que de saccader.
    Chaque baisse est un essai : si le jeu ne va pas plus vite avec 40 % de points en moins, ce n'est pas la carte graphique qui freine et la finesse est rendue.
    Et dès que tout va bien, la finesse remonte par paliers. Avant, un simple à-coup au chargement laissait l'image grossière pour toute la partie. */
 const cadence = { facteur: 1, T: [], saut: 0, essai: null, attente: 0, repit: 12, calme: 0, repos: 3, oublier() { this.T.length = this.calme = this.lentes = 0; this.essai = null; } };
