@@ -16,6 +16,9 @@ Sols, roches, gravier et ciels (jour, coucher de soleil, nuit) : Poly Haven (htt
 Écorces : Poly Haven et texturecan.com, distribuées avec EZ-Tree.
 Moteur 3D : Three.js, licence MIT.
 
+Dessins des boutons : Phosphor Icons (https://phosphoricons.com), Copyright (c) 2023 Phosphor Icons, licence MIT (même texte que ci-dessous).
+Les armes, les pédales et les figures de vol ont été dessinées pour le jeu dans le même style.
+
 Arbres : générés avec EZ-Tree, avec ses photos de feuilles.
 MIT License
 
