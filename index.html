@@ -8081,11 +8081,59 @@ const libre = !LIBRE ? null : (() => {
   const feu = (h, e, l, y, g) => { h.visible = true; h.position.set(e.x + l + entre(-.2, .2), e.y + y + entre(0, .45), e.z + entre(-.2, .2)); h.scale.setScalar(g * entre(.7, 1.3)); h.material.opacity = entre(.6, 1); };
 
   /* ---------- Argent à ramasser ---------- */
-  const billets = [], NBI = 30, mBillet = (() => { const c = nouvelleToile(); c.width = 128; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#7fd08a'; x.fillRect(0, 0, 128, 64); x.strokeStyle = '#1d5b2b'; x.lineWidth = 5; x.strokeRect(6, 6, 116, 52); x.fillStyle = '#1d5b2b'; x.font = '700 42px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('€', 64, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.42, .21), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), NBI); m.frustumCulled = false; m.count = 0; scene.add(m); return m; })();
-  function lacher(x, z, somme) { const a = al() * 6.28; billets.push({ x: x + Math.sin(a) * .7, z: z + Math.cos(a) * .7, somme, t: 45 }); if (billets.length > NBI) billets.shift(); }
+  /* Une somme lâchée = une poignée de vraies coupures : elles jaillissent, voltigent, se posent à plat, puis filent vers le héros quand il les ramasse.
+     Un seul appel de dessin pour tous les billets ; une fois posés, plus aucun calcul (le coin qui se soulève est fait par la carte graphique). */
+  const billets = [], NBI = 30, COUPURES = [5, 10, 20, 50], NCOUP = prefs.qualite === 'faible' ? 5 : 8, Qb = new THREE.Quaternion(), Vn = new THREE.Vector3(), HAUTb = new THREE.Vector3(0, 1, 0); let nbVu = 0;
+  const dessinBillets = () => {
+    const c = nouvelleToile(), L = 256, h = 128; c.width = L; c.height = h * 4; const x = c.getContext('2d');
+    [['#bfeccb', '#52b878', '#0f5a30'], ['#ffc9ba', '#ea6a55', '#8c1f1a'], ['#bfe0fb', '#4a96dc', '#123f7a'], ['#ffdf9e', '#f09a32', '#874308']].forEach(([clair, moyen, fonce], k) => {
+      x.save(); x.translate(0, k * h); x.beginPath(); x.rect(0, 0, L, h); x.clip();
+      const g = x.createLinearGradient(0, 0, L, 0); g.addColorStop(0, clair); g.addColorStop(.55, moyen); g.addColorStop(1, clair); x.fillStyle = '#f4f0e4'; x.fillRect(0, 0, L, h); x.fillStyle = g; x.fillRect(5, 5, L - 10, h - 10);
+      x.strokeStyle = fonce; x.lineWidth = 1; x.globalAlpha = .28; for (let j = 0; j < 9; j++) { x.beginPath(); for (let i = 6; i <= L - 6; i += 5) x.lineTo(i, 64 + Math.sin(i * .045 + j * .7) * (14 + j * 5)); x.stroke(); }      // fines vagues gravées
+      x.globalAlpha = .5; x.fillStyle = '#fffdf2'; x.beginPath(); x.arc(162, 64, 43, 0, 7); x.fill(); x.globalAlpha = .8; x.fillStyle = fonce;      // le phare de la ville
+      x.beginPath(); x.moveTo(150, 100); x.lineTo(156, 46); x.lineTo(168, 46); x.lineTo(174, 100); x.fill(); x.fillRect(152, 41, 20, 4); x.fillRect(156, 31, 12, 9); x.beginPath(); x.arc(162, 31, 6, Math.PI, 0); x.fill();
+      x.globalAlpha = .4; for (const d of [-1, 1]) { x.beginPath(); x.moveTo(162 + d * 8, 35); x.lineTo(162 + d * 38, 24); x.lineTo(162 + d * 38, 46); x.fill(); } x.fillRect(128, 100, 68, 3);
+      x.globalAlpha = 1; const b = x.createLinearGradient(220, 0, 238, h); b.addColorStop(0, '#f2f4f5'); b.addColorStop(.5, '#a9b4bc'); b.addColorStop(1, '#eef1f2'); x.fillStyle = b; x.fillRect(220, 5, 17, h - 10);      // bande argentée
+      x.fillStyle = fonce; x.font = '800 62px Arial'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(COUPURES[k], 17, 56); x.font = '700 22px Arial'; x.fillText('€', 19, 102); x.strokeStyle = fonce; x.globalAlpha = .55; x.lineWidth = 2; x.strokeRect(7, 7, L - 14, h - 14); x.restore();
+    });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  };
+  const mBillet = (() => {
+    const g = new THREE.PlaneGeometry(.46, .23, 6, 1).rotateX(-Math.PI / 2), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const u = P.getX(i) / .23; P.setY(i, .024 * u * u + .008 * u); } g.computeVertexNormals();      // papier légèrement cintré
+    g.setAttribute('coupure', new THREE.InstancedBufferAttribute(new Float32Array(NBI * NCOUP), 1).setUsage(THREE.DynamicDrawUsage));
+    const papier = (s) => { s.uniforms.uTemps = uTemps; s.vertexShader = greffe(greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nattribute float coupure; uniform float uTemps;'), '#include <uv_vertex>', '#include <uv_vertex>\n vMapUv.y = (vMapUv.y + 3. - coupure) * .25;'),
+      '#include <begin_vertex>', '#include <begin_vertex>\n { float u = max(0., position.x * 4.35), q = uTemps * 1.7 + instanceMatrix[3].x * 5. + instanceMatrix[3].z * 3.; transformed.y += u * u * .05 * max(0., sin(q) * sin(q * .37)); }');
+      s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <map_fragment>', ' diffuseColor *= texture2D(map, vec2(gl_FrontFacing ? vMapUv.x : 1. - vMapUv.x, vMapUv.y));'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * mix(.10, .45, uNuit);'); }; papier.cle = 'billets';      // encore lisibles la nuit
+    const m = new THREE.InstancedMesh(g, matiere(new THREE.MeshLambertMaterial({ map: dessinBillets(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), {}, papier), NBI * NCOUP); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; scene.add(m); return m;
+  })();
+  /** La somme en coupures (rang dans COUPURES) : au moins cinq billets, jamais plus de NCOUP. */
+  function enCoupures(somme) {
+    const L = []; for (let k = 3; k >= 0; k--) while (somme >= COUPURES[k] && L.length < NCOUP) { L.push(k); somme -= COUPURES[k]; }
+    for (let i = 0; i < L.length && L.length < 6; i++) { const E = [null, [0, 0], [1, 1], [2, 2, 1]][L[i]]; if (E && L.length + E.length - 1 <= NCOUP) { L.splice(i, 1, ...E); i = -1; } } while (L.length < 5) L.push(0); return L;
+  }
+  function lacher(x, z, somme) {
+    const a = al() * 6.28, d0 = Math.min(.7, Math.max(0, rayon(x, z, Math.sin(a), Math.cos(a), 1) - .3)), b = { x: x + Math.sin(a) * d0, z: z + Math.cos(a) * d0, somme, t: 45, age: 0, pris: 0, L: [] }, K = enCoupures(somme), a0 = al() * 6.28;
+    K.forEach((k, i) => {      // chaque billet connaît dès le départ sa place au sol, jamais dans un mur
+      const c = a0 + i * 2.4 + entre(-.4, .4), sx = Math.sin(c), cz = Math.cos(c), d = Math.min(.25 + Math.sqrt((i + al()) / K.length), Math.max(0, rayon(b.x, b.z, sx, cz, 1.6) - .3)), X = b.x + sx * d, Z = b.z + cz * d, y = CITE.sol(X, Z);
+      Vn.set(CITE.sol(X - .15, Z) - CITE.sol(X + .15, Z), .3, CITE.sol(X, Z - .15) - CITE.sol(X, Z + .15)).normalize(); const q = new THREE.Quaternion(); if (Vn.y > .85) q.setFromUnitVectors(HAUTb, Vn); q.multiply(Qb.setFromAxisAngle(HAUTb, al() * 6.28));
+      b.L.push({ k, x0: x, y0: CITE.sol(x, z) + entre(.8, 1.15), z0: z, x: X, y: y + .012 + i * .005, z: Z, q, T: entre(.95, 1.6), h: entre(.45, .95), ph: al() * 6.28, tours: al() < .5 ? 6.283 : -6.283 });
+    });
+    billets.push(b); if (billets.length > NBI) billets.shift();
+  }
   function majBillets(dt) {
-    for (let i = billets.length - 1; i >= 0; i--) { const b = billets[i]; b.t -= dt; if (!volant && !etatH.fin && Math.hypot(b.x - H.x, b.z - H.z) < 1.25) { gagner(b.somme); son.bip(1250, .06); billets.splice(i, 1); } else if (b.t < 0) billets.splice(i, 1); }
-    mBillet.count = billets.length; billets.forEach((b, i) => { E3.set(0, horloge * 2.2 + i, 0); M.compose(V.set(b.x, CITE.sol(b.x, b.z) + .55 + Math.sin(horloge * 3 + i) * .06, b.z), Q.setFromEuler(E3), U.set(1, 1, 1)); mBillet.setMatrixAt(i, M); }); if (billets.length) mBillet.instanceMatrix.needsUpdate = true;
+    let bouge = billets.length !== nbVu;
+    for (let i = billets.length - 1; i >= 0; i--) {
+      const b = billets[i]; b.t -= dt; b.age += dt; if (b.age < 1.8 || b.t < .6 || b.pris) bouge = true;
+      if (b.pris) { if ((b.pris += dt) > .55) billets.splice(i, 1); } else if (b.age > 1.2 && !volant && !etatH.fin && Math.hypot(b.x - H.x, b.z - H.z) < 1.4) { gagner(b.somme); son.bip(1250, .06); b.pris = .001; bouge = true; } else if (b.t < 0) billets.splice(i, 1);
+    }
+    nbVu = billets.length; if (!bouge) return; let n = 0; const C = mBillet.geometry.attributes.coupure;
+    for (const b of billets) b.L.forEach((o, i) => {
+      const u = Math.min(1, b.age / o.T), r = 1 - u, f = 1 - r * r, bal = Math.sin(u * 10 + o.ph); let k = b.t < .6 ? Math.max(.01, b.t / .6) : 1;
+      V.set(o.x0 + (o.x - o.x0) * f + bal * .16 * r * u * 2, o.y + (o.y0 - o.y) * r + o.h * 4 * u * r * r, o.z0 + (o.z - o.z0) * f + Math.cos(u * 8 + o.ph) * .16 * r * u * 2); Q.copy(o.q); if (r > 0) Q.multiply(Qb.setFromEuler(E3.set(bal * 1.1 * r + o.tours * r * r, 0, Math.cos(u * 9 + o.ph) * .9 * r)));
+      if (b.pris) { const w = borne((b.pris - i * .025) / .36, 0, 1), e = w * w; V.x += (H.x - V.x) * e; V.y += (H.y + 1 - V.y) * e + Math.sin(w * 3.14) * .25; V.z += (H.z - V.z) * e; Q.multiply(Qb.setFromEuler(E3.set(w * 5, w * 3, 0))); k *= 1 - .75 * e; if (w === 1) k = 0; }
+      if (k) { mBillet.setMatrixAt(n, M.compose(V, Q, U.set(k, k, k))); C.array[n++] = o.k; }
+    });
+    mBillet.count = n; mBillet.instanceMatrix.needsUpdate = C.needsUpdate = true;
   }
   /** Le héros vient de toucher cette personne : le délit est compté, l'argent tombe quand elle est à terre. */
   function noter(p, poing) {
