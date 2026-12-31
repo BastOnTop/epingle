@@ -1568,21 +1568,19 @@ const textures = (() => {
     }
     x.restore();
     // Touffe de feuilles (0,512)-(512,896)
-    if (N >= 1024) {
+    {      // en petit format : des feuilles moins nombreuses et plus larges
+      const G = N < 1024 ? 1.4 : 1, NB = N < 1024 ? .5 : 1;
       // Rameaux qui rayonnent, chargés de petites feuilles : contour irrégulier et trouées de lumière
       const feuille = (px, py, d, l, t) => { const chaud = r() * 18; x.fillStyle = `rgb(${(66 + chaud) * l | 0},${(92 + chaud * .7) * l | 0},${36 * l | 0})`; x.save(); x.translate(px, py); x.rotate(d); x.beginPath(); x.moveTo(-t, 0); x.quadraticCurveTo(0, -t * .62, t, 0); x.quadraticCurveTo(0, t * .62, -t, 0); x.fill(); x.restore(); };
-      for (let i = 0; i < 620; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * .72; feuille(256 + Math.cos(a) * d * 215, 704 + Math.sin(a) * d * 155, r() * 6.3, .42 + r() * .25, 8 + r() * 4); }
+      for (let i = 0; i < 620 * NB; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * .72; feuille(256 + Math.cos(a) * d * 215, 704 + Math.sin(a) * d * 155, r() * 6.3, .42 + r() * .25, (8 + r() * 4) * G); }
       for (let i = 0; i < 58; i++) {
         let d = i * 2.4 + r(), px = 256 + (r() - .5) * 130, py = 704 + (r() - .5) * 90; const n = 13 + r() * 13 | 0, l0 = .55 + i / 58 * .5;
         for (let j = 0; j < n; j++) {
           d += (r() - .5) * .35; const ax = px + Math.cos(d) * 9, ay = py + Math.sin(d) * 7; if (Math.hypot((ax - 256) / 246, (ay - 704) / 180) > 1) break;
           x.strokeStyle = '#3a2e1c'; x.lineWidth = 1.6; x.beginPath(); x.moveTo(px, py); x.lineTo(ax, ay); x.stroke(); px = ax; py = ay;
-          for (const c of [-1, 1]) for (let q = 0; q < 2; q++) { const e = d + c * (.7 + r() * .6), t = 5 + r() * 4.5; feuille(px + Math.cos(e) * t * 1.3, py + Math.sin(e) * t * 1.3, e, l0 + j / n * .3 + r() * .2, t); }
+          for (const c of [-1, 1]) for (let q = 0; q < 2; q++) { const e = d + c * (.7 + r() * .6), t = (5 + r() * 4.5) * G; feuille(px + Math.cos(e) * t * 1.3, py + Math.sin(e) * t * 1.3, e, l0 + j / n * .3 + r() * .2, t); }
         }
       }
-    } else for (let i = 0; i < 2100; i++) {
-      const a = r() * 6.283, d = Math.sqrt(r()), px = 256 + Math.cos(a) * d * 225, py = 704 + Math.sin(a) * d * 165, l = .5 + i / 2100 * .75 + r() * .2; if (r() < d * .55) continue;
-      x.fillStyle = `rgb(${70 * l | 0},${94 * l | 0},${40 * l | 0})`; x.beginPath(); x.ellipse(px, py, 12 + r() * 6, 5 + r() * 3, r() * 6.3, 0, 6.3); x.fill();
     }
     // Écorce (0,904)-(512,1024)
     x.fillStyle = '#4c3b2b'; x.fillRect(0, 904, 512, 120);
@@ -1854,7 +1852,7 @@ shaderTerrain.cle = 'terrain';
 const matTerrain = (defines, params = {}) => matiere(new THREE.MeshLambertMaterial(params), { RELIEF: '', ...defines }, shaderTerrain);
 
 /* Feuillage : cartes découpées éclairées comme un volume, léger balancement au vent. */
-const defHerbe = (s) => s.uniforms.map.value === textures.brins;
+const defHerbe = (s) => s.uniforms.map.value === textures.brins || !!s.uniforms.map.value?.userData.touffes;
 const uPerce = { value: 0 }, PERCE = 'uniform float uPerce;', PERCER = `{ float lp = -vViewPosition.z, lq = length(vViewPosition); if (uPerce > .5 && lq < uPerce - .5) { float bord = length(vViewPosition.xy) / max(.4, lq) - .30, k = max(smoothstep(.16, -.04, bord), smoothstep(1.6, .7, lq)); if (k > .02 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < k * 1.02) discard; } }`;
 const shaderFeuillage = (s) => {
   s.uniforms.uTemps = uTemps; s.uniforms.uSol = { value: DIR_SOLEIL }; s.uniforms.uPerce = uPerce;
@@ -3599,6 +3597,54 @@ function decorPlaces(O) {
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(amp, 3)); const m = new THREE.Points(g, CYCLE.lampe(new THREE.PointsMaterial({ map: texHalo, size: 1.05, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: coul('#ffc070').multiplyScalar(BEAU ? 3.4 : 2.4) }), .10)); m.renderOrder = 5; scene.add(m); }
 }
 
+/* =====================================================================
+   VERDURE : touffes d'herbe, fleurs, massifs et ombre au pied des arbres
+   Tout est fixe et groupé : un modèle de touffes, deux de massifs, un seul maillage d'ombres.
+   Hasard à part : le reste de la ville garde exactement sa place.
+   ===================================================================== */
+/** Planche de 4 x 2 dessins : herbe, herbe à pâquerettes, puis fleurs. */
+const planchePousses = () => {
+  const c = nouvelleToile(), S = 128, r = hasard(77); c.width = S * 4; c.height = S * 2; const x = c.getContext('2d'); x.lineCap = 'round';
+  const brin = (a, L, p, w, coul) => { x.strokeStyle = coul; x.lineWidth = w; x.beginPath(); x.moveTo(a, S + 2); x.quadraticCurveTo(a + p * .2, S - L * .6, a + p, S - L); x.stroke(); return [a + p, S - L]; }, vert = (l) => `rgb(${88 * l | 0},${124 * l | 0},${54 * l | 0})`;
+  const FL = [null, ['#f6f3ea', '#f2c230'], ['#e5342b', '#2a1a14'], ['#8d6bdc', '#c3adf2'], ['#f6c42c', '#8a5a14'], ['#f08cb8', '#fff0c8'], ['#ff7a2f', '#7a2c10'], ['#f4f1ff', '#b9a4ea']];
+  for (let k = 0; k < 8; k++) { x.save(); x.translate(k % 4 * S, (k >> 2) * S); x.beginPath(); x.rect(3, 3, S - 6, S - 3); x.clip();
+    const n = k < 2 ? 46 : 30; for (let i = 0; i < n; i++) brin(16 + r() * (S - 32), (k < 2 ? 34 + r() * 66 : 26 + r() * 42) * (1 - Math.abs(i / n - .5) * .3), (r() - .5) * 44, 3.2 + r() * 2.8, vert(.62 + .55 * i / n + r() * .2));
+    const f = FL[k]; if (f) for (let i = 0; i < (k === 1 ? 5 : 11); i++) { const a = 14 + r() * (S - 28), L = 46 + r() * 58, [X, Y] = brin(a, L, (r() - .5) * 20, 2.4, vert(.8)), R = k === 1 ? 7 : 9 + r() * 4;
+      if (k === 3 || k === 7) { for (let j = 0; j < 8; j++) { x.fillStyle = f[j % 3 ? 0 : 1]; x.beginPath(); x.ellipse(X + (r() - .5) * 6, Y + j * 5, 6 - Math.abs(j - 4) * .5, 4.6, 0, 0, 7); x.fill(); } continue; }
+      x.fillStyle = f[0]; for (let j = 0; j < 6; j++) { const b = j * 1.047 + r() * .3; x.beginPath(); x.ellipse(X + Math.cos(b) * R * .6, Y + Math.sin(b) * R * .5, R * .56, R * .42, b, 0, 7); x.fill(); } x.fillStyle = f[1]; x.beginPath(); x.arc(X, Y, R * .34, 0, 7); x.fill(); }
+    x.restore(); }
+  // Le fond transparent prend la teinte de l'herbe : pas de liseré sombre au loin
+  const d = x.getImageData(0, 0, c.width, c.height); for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3] < 8) { d.data[i] = 92; d.data[i + 1] = 120; d.data[i + 2] = 52; } const t = new THREE.DataTexture(new Uint8Array(d.data.buffer), c.width, c.height); c.width = c.height = 1;
+  t.flipY = true; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.userData.touffes = true; t.needsUpdate = true; return t;
+};
+function verdure(O) {
+  const { T, C: coul, instancier } = O, FAIBLE = prefs.qualite === 'faible', al = hasard(6067), en = (a, b) => a + (b - a) * al(), PI = Math.PI, H = .165;
+  /* ---------- Modèles : quelques cartes croisées, plantées dans un rond ---------- */
+  const modele = (nb, rayon, cases, l, h, graine) => { const r = hasard(graine), p = [], n = [], u = [], c = [], id = []; for (let i = 0; i < nb; i++) { const a = i * 2.4 + r(), d = rayon * Math.sqrt((i + .4) / nb), x = Math.cos(a) * d, z = Math.sin(a) * d, k = cases[i % cases.length], L = l * (.8 + r() * .45) / 2, Y = h * (.75 + r() * .5), o = r() * 3.14; for (const q of [0, 1.5708]) { const X = Math.cos(o + q) * L, Z = Math.sin(o + q) * L, b = p.length / 3; p.push(x - X, -.02, z - Z, x + X, -.02, z + Z, x + X, Y, z + Z, x - X, Y, z - Z); for (const y of [.50, .50, .98, .98]) { n.push(0, 1, 0); c.push(y, y, y); } const U = k % 4 / 4, V = 1 - (k >> 2) / 2; u.push(U + .006, V - .5, U + .244, V - .5, U + .244, V - .012, U + .006, V - .012); id.push(b, b + 1, b + 2, b, b + 2, b + 3); } }
+    const g = new THREE.BufferGeometry(); for (const [k, v, t] of [['position', p, 3], ['normal', n, 3], ['uv', u, 2], ['color', c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, t)); g.setIndex(id); return g; };
+  const mat = matiere(new THREE.MeshLambertMaterial({ map: planchePousses(), vertexColors: true, alphaTest: .4, side: THREE.DoubleSide }), { VENT: '.10' }, feuillageRue);
+  const TOUFFES = modele(FAIBLE ? 5 : 8, 1.35, [0, 0, 1, 0, 0, 4, 0, 3], .74, .30, 5), MASSIFS = [modele(FAIBLE ? 6 : 9, .62, [2, 4, 6, 1, 2, 4], .62, .56, 8), modele(FAIBLE ? 6 : 9, .62, [3, 5, 7, 3, 5, 1], .62, .56, 9)];
+  const touffes = [], massifs = [[], []], libre = (x, z, r) => { for (const o of CITE.poteaux(x, z, r + 1.2)) if (Math.hypot(o.x - x, o.z - z) < o.r + r) return false; for (const w of CITE.mursPres(x, z, r + 1)) { const X = x - w.x, Z = z - w.z; if (w.ry !== undefined && Math.abs(X * w.c - Z * w.s) < w.l / 2 + r && Math.abs(X * w.s + Z * w.c) < w.p / 2 + r) return false; } return !CITE.surChaussee(x, z); };
+  const poser = (L, x, z, k = 1, y = H) => { const t = en(.86, 1.12); L.push({ x, y, z, ry: al() * 6.28, sx: k, sy: k * en(.85, 1.2), c: coul('#ffffff').setRGB(t, t, t * .96) }); }, massif = (g, x, z, k, y) => { if (y !== undefined || libre(x, z, .3)) poser(massifs[g], x, z, k, y); };
+  /* ---------- Semis ---------- */
+  for (const b of CITE.ilots) { const ty = b.type, g = b.id % 2 || 0;
+    if (/^(parc|villas|cap|lisiere)$/.test(ty)) { const n = b.aire / (ty === 'parc' ? 17 : ty === 'villas' ? 34 : 40); for (let k = 0; k < n; k++) { const x = en(b.x0, b.x1), z = en(b.z0, b.z1); if (b.dans(x, z, 1.4) && !b.surAllee?.(x, z, .9) && !b.villas?.some((v) => Math.hypot(v.x - x, v.z - z) < 12.5) && libre(x, z, .5)) poser(touffes, x, z, en(.8, 1.25)); } }
+    if (ty === 'parc') {      // une couronne de fleurs autour de la place ronde, et deux bandes le long de chaque allée
+      const mx = b.cx, mz = b.cz; for (let k = 0; k < 66; k++) { const a = k / 66 * 2 * PI, x = mx + Math.cos(a) * 11.75, z = mz + Math.sin(a) * 11.75; if (!b.surAllee(x, z, .6)) massif(g, x, z, en(.9, 1.15)); }
+      for (const c of b.S) if (c.tr && c.L > 20) { const q = c.pt(c.L / 2, TR), d = Math.hypot(q.x - mx, q.z - mz), a = (q.x - mx) / d, e = (q.z - mz) / d; for (let s = 14.5; s < d - 4; s += 1.15) if (s % 9 < 5.4) for (const l of [-2.7, 2.7]) { const x = mx + a * s - e * l, z = mz + e * s + a * l; if (!b.surAllee(x, z, .45)) massif(1 - g, x, z, en(.8, 1)); } }
+    } else if (b.placette) for (let k = 0; k < 20; k++) { const a = k * 2.4, r = k < 13 ? 2.55 : 1.45; massif(g, b.cx + Math.cos(k < 13 ? k / 13 * 2 * PI : a) * r, b.cz + Math.sin(k < 13 ? k / 13 * 2 * PI : a) * r, 1, .58); }      // dans le bassin de pierre, au pied du grand arbre
+    else if (ty === 'rond') { const { x, z, R } = CITE.ROND, M = R - DR - TR - 2.6; for (const [r, k] of [[M, 1 - g], [M - 1.15, g], [M - 2.3, g]]) if (r > 9.4) for (let i = 0, n = Math.round(2 * PI * r / 1.12); i < n; i++) { const a = i / n * 2 * PI; massif(k, x + Math.cos(a) * r, z + Math.sin(a) * r, en(.9, 1.1)); } }
+  }
+  for (const a of T.arbres) if (a.fleuri === undefined && al() < .2 && CITE.ilotDe(a.x, a.z) && /^(parc|place|villas)$/.test(CITE.ilotDe(a.x, a.z).type) && Math.abs(a.y - .16) < .01) a.fleuri = true;
+  instancier(touffes, TOUFFES, 55, { type: 'touffe', mat, ombre: false }); massifs.forEach((L, i) => L.length && instancier(L, MASSIFS[i], 120, { type: 'massif', mat, ombre: false }));
+  /* ---------- Ombre au pied des arbres : une tache peinte, trouée de lumière ; elle ne coûte ni lampe ni calcul d'ombre ---------- */
+  { const N = 128, d = new Uint8Array(N * N * 4), r = hasard(12), T_ = Array.from({ length: 70 }, () => [r() * 2 - 1, r() * 2 - 1, .035 + r() * .07, .35 + r() * .5]); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = (i + .5) / N * 2 - 1, v = (j + .5) / N * 2 - 1, a = Math.atan2(v, u), q = Math.hypot(u, v) * (1 + .07 * Math.sin(a * 5) + .05 * Math.sin(a * 9 + 2)); let o = 1 - lisse(.42, .96, q); for (const [x, y, s, f] of T_) { const e = Math.hypot(u - x, v - y); if (e < s) o *= 1 - f * lisse(s, s * .35, e); } d[(j * N + i) * 4 + 3] = o * 255; }
+    const t = new THREE.DataTexture(d, N, N); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+    const p = [], u = [], id = []; for (const a of T.arbres) { if (Math.abs(a.y - .16) > .01 || a.z > 660) continue; const l = (BEAU ? 3.9 : 3.5) * a.sx, k = Math.cos(a.ry) * l, s = Math.sin(a.ry) * l, b = p.length / 3; for (const [e, f] of [[-1, -1], [-1, 1], [1, 1], [1, -1]]) { p.push(a.x + e * k + f * s, .20, a.z - e * s + f * k); u.push((e + 1) / 2, (f + 1) / 2); } id.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(id); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, color: '#0a0d14', transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); m.renderOrder = 1; scene.add(m); }
+  CITE.verdure = { touffes: touffes.length, massifs: massifs.map((L) => L.length) };
+}
+
 /** Décor de la ville libre. O : outils partagés avec la ville du boulevard (voir decorVille). */
 const PAS_PLI = BEAU ? 5 : prefs.qualite === 'faible' ? 10 : 7, PAS_RUE = prefs.qualite === 'faible' ? 5 : 3.6, SEG_FACADE = prefs.qualite === 'faible' ? 3 : 6;
 function decorCite(O) {
@@ -3651,9 +3697,15 @@ ${!VILLEPH ? '' : `      { vec2 ca = floor(vec2(vT.x, vT.y) / vec2(1.15, .9)), f
     s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vB;'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float w = fwidth(vB.x) + .002; totalEmissiveRadiance += uNuit * mix(vec3(.10, .42, 1.), vec3(1., .50, .16), step(0., vB.y)) * smoothstep(.024 + w, .024, abs(vB.x - .115)) * min(1., .05 / w) * .8; }'); }; shaderBordure.cle = 'bordureCite';
   /* Cours et parkings la nuit : la clarté orangée de la rue y est peinte, plus ou moins forte selon l'endroit, sans lampe calculée */
   const clarteNuit = (cle, force) => { const f = (s) => { s.vertexShader = greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vR;'), '#include <begin_vertex>', '#include <begin_vertex>\n  vR = position.xz;');
-    s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vR;'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float l = sin(vR.x * .23 + 1.3 * sin(vR.y * .11)) * sin(vR.y * .21 + 1.1 * sin(vR.x * .13)); totalEmissiveRadiance += uNuit * diffuseColor.rgb * mix(vec3(.46, .42, .52), vec3(1.15, .88, .62), .5 + .5 * l) * ' + force + '; }'); }; f.cle = cle; return f; }, shaderCour = clarteNuit('courCite', '.85'), shaderPelouse = clarteNuit('pelouseCite', '.95');
+    s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vR;'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float l = sin(vR.x * .23 + 1.3 * sin(vR.y * .11)) * sin(vR.y * .21 + 1.1 * sin(vR.x * .13)); totalEmissiveRadiance += uNuit * diffuseColor.rgb * mix(vec3(.46, .42, .52), vec3(1.15, .88, .62), .5 + .5 * l) * ' + force + '; }'); }; f.cle = cle; return f; }, shaderCour = clarteNuit('courCite', '.85'), clartePelouse = clarteNuit('', '.95');
+  /* Pelouse : bandes de tonte à peine visibles, herbe plus claire ou plus sèche par endroits, pâquerettes et trèfles vus de près */
+  const shaderPelouse = (s) => { clartePelouse(s); s.fragmentShader = greffe(s.fragmentShader, '#include <color_fragment>', `#include <color_fragment>
+      { float lo = length(vViewPosition), a = sin(vR.x * .31 + 1.7 * sin(vR.y * .17)) * sin(vR.y * .27 + 1.3 * sin(vR.x * .19 + 2.)), b = sin(vR.x * 1.13 + 2. * sin(vR.y * .71)) * sin(vR.y * 1.27 + 1.6 * sin(vR.x * .83));
+        float t = (vR.x * .82 + vR.y * .57) / 1.9, w = fwidth(t), bande = smoothstep(-.5, .5, sin(t * 3.14159) * 2.2) * smoothstep(.9, .25, w);
+        diffuseColor.rgb *= mix(vec3(.80, .92, .78), vec3(1.13, 1.08, .92), .5 + .32 * a + .18 * b) * (.93 + .13 * bande);
+        float pr = smoothstep(26., 10., lo); if (pr > 0.) { vec2 g = vR * 2.3, id = floor(g), f = fract(g); float h = fract(sin(dot(id, vec2(41.7, 289.3))) * 43758.5), h2 = fract(h * 91.7), h3 = fract(h * 317.3); if (h > .90 - .10 * a) { float d = length(f - .22 - .56 * vec2(h2, h3)), e = fwidth(g.x) + .012; diffuseColor.rgb = mix(diffuseColor.rgb, h2 > .72 ? vec3(.80, .58, .10) : vec3(.80, .80, .74), pr * smoothstep(.042 + e, .042 - e * .5, d)); } } }`); }; shaderPelouse.cle = 'pelouseCite2';
   dalles.repeat.set(.42, .42);
-  const trottoir = quads(matiere(new THREE.MeshStandardMaterial({ map: dalles, roughness: .5, envMapIntensity: .8 }), {}, shaderTrottoirC), 'aT', 3), bordure = quads(matiere(new THREE.MeshStandardMaterial({ color: '#8a8782', roughness: .6 }), {}, shaderBordure)), cour = quads(matiere(new THREE.MeshStandardMaterial({ map: dalles, color: '#a39c90', roughness: .85 }), {}, shaderCour)), pelouse = quads(matiere(new THREE.MeshStandardMaterial({ map: textures.herbe, color: '#7f8a6a', roughness: 1 }), {}, shaderPelouse));
+  const trottoir = quads(matiere(new THREE.MeshStandardMaterial({ map: dalles, roughness: .5, envMapIntensity: .8 }), {}, shaderTrottoirC), 'aT', 3), bordure = quads(matiere(new THREE.MeshStandardMaterial({ color: '#8a8782', roughness: .6 }), {}, shaderBordure)), cour = quads(matiere(new THREE.MeshStandardMaterial({ map: dalles, color: '#a39c90', roughness: .85 }), {}, shaderCour)), pelouse = quads(matiere(new THREE.MeshStandardMaterial({ map: textures.herbe, color: '#738f59', roughness: 1 }), {}, shaderPelouse));
   const H = .16;
   /** Trottoir d'un îlot : une bande de dalles par côté, un éventail par coin arrondi, et la bordure de granit. */
   const anneau = (S, T = TR) => {
@@ -3735,7 +3787,7 @@ ${!VILLEPH ? '' : `      { vec2 ca = floor(vec2(vT.x, vT.y) / vec2(1.15, .9)), f
     else if (rnd() < .5) banc(x, z, Math.atan2(c * q.tz, -c * q.tx));
     else { T.poubelles.push({ x, y: .16, z, ry: 0, sx: 1, sy: 1, c: C('#ffffff') }); CITE.poteau(x, z, .3); }
   }
-  for (const f of CITE.feux) enMonde(f, .14); poserT(); deLampes();
+  for (const f of CITE.feux) enMonde(f, .14); poserT(); deLampes(); verdure(O);
   CITE.ceinture.push(...QR.murs.filter((w) => !CITE.ceinture.includes(w))); O.apres();
 }
 
@@ -4183,7 +4235,7 @@ function decorVille() {
   const instLum = (L, geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((o, i) => m.setMatrixAt(i, m4.compose(v1.set(o.x, o.y, o.z), qt.setFromAxisAngle(HAUT, o.ry), v2.set(1, 1, 1)))); m.frustumCulled = false; scene.add(m); return m; };
   const LAMPE = (m, j) => LIBRE ? CYCLE.lampe(m, j) : m; instLum(T.lampes, B(.95, .03, .22, 2.9, 8.27, 0), LAMPE(lumiere('#ffcf94', BEAU ? 9 : 2), .06));
   { const pos = []; for (const o of T.lampes) pos.push(o.x + Math.cos(o.ry) * 2.9, 8.35, o.z - Math.sin(o.ry) * 2.9); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const p = new THREE.Points(g, LAMPE(new THREE.PointsMaterial({ map: texHalo, color: C('#ffb468').multiplyScalar(.55), size: 5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 0)); p.frustumCulled = false; p.renderOrder = 5; scene.add(p); }
-  if (PHOTO) { const p = T.arbres; instancier(p.filter((_, i) => i % 2), CHENE, 72, { type: 'arbre', mat: matPlante, ombre: false }); instancier(p.filter((_, i) => !(i % 2)), FRENE, 72, { type: 'arbre', mat: matPlante, ombre: false }); } else instancier(T.arbres, FEUILLU, 150, { type: 'arbre', mat: matPlante, ombre: false });
+  if (PHOTO) { const p = T.arbres; instancier(p.filter((_, i) => i % 2), CHENE, 72, { type: 'arbre', mat: matPlante, ombre: false }); instancier(p.filter((_, i) => !(i % 2)), FRENE, 72, { type: 'arbre', mat: matPlante, ombre: false }); } else { const o = { type: 'arbre', mat: matPlante, ombre: false }; instancier(T.arbres.filter((a) => !a.fleuri), FEUILLU, 150, o); instancier(T.arbres.filter((a) => a.fleuri), VEG.FLEURI, 220, o); }
   if (!LIBRE) for (const o of T.haie) o.y = .32; instancier(T.haie, BUISSON, 110, { type: 'fixe', mat: matPlante, ombre: false });
   instancier(T.feux, assembler([[new THREE.CylinderGeometry(.08, .1, 6.2, 8).translate(0, 3.1, 0), sombre], [B(6.4, .1, .1, 3.2, 6.1, 0), sombre], ...[3, 6].map((x) => [B(.36, 1, .28, x, 5.75, 0), '#0c0d0f'])]), 400, { type: 'fixe', ombre: false });
   instLum(T.feux, (() => { const a = [3, 6].map((x) => new THREE.CircleGeometry(.12, 14).rotateY(Math.PI).translate(x, 5.44, -.15)), g = new THREE.BufferGeometry(), p = [], n = [], id = []; for (const q of a) { const b = p.length / 3; p.push(...q.attributes.position.array); n.push(...q.attributes.normal.array); id.push(...[...q.index.array].map((v) => v + b)); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(id); return g; })(), lumiere('#2dff9a', BEAU ? 6 : 1.6));
@@ -4304,8 +4356,22 @@ function creerVegetation(C, bruit) {
       }
       return K.fin();
     };
-    return BEAU ? { proche: faire(84, 1.02), loin: faire(26, 1.55) } : { proche: faire(30, 1.35), loin: faire(13, 1.95) };
+    /* Feuillage fourni (Moyenne et Faible) : cinq masses arrondies, chacune faite d'un cœur plein et de cartes tournées vers le dehors. Le cœur bouche les trous, il faut donc peu de cartes. */
+    const fourni = (nb, taille, det) => {
+      const r = hasard(21), K = cartes(), M = [[0, 4.9, 0, 1.75, 2.0], [1.15, 4.15, .5, 1.4, 1.45], [-1.0, 4.45, .85, 1.35, 1.5], [-.45, 4.0, -1.2, 1.4, 1.4], [.35, 6.2, -.3, 1.25, 1.2]];
+      for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, b = (i + 1) / 5 * 6.283, q = (t, y, k) => [Math.cos(t) * .2 * k, y, Math.sin(t) * .2 * k]; K.carte([q(a, -.6, 1.35), q(b, -.6, 1.35), q(b, 3.9, .7), q(a, 3.9, .7)], [8 + i * 80, 908, 78, 110], (v) => [v[0], 0, v[2]], [1.7, 1.7, 1.2, 1.2]); }
+      const clair = (y) => .66 + .56 * lisse(2.6, 6.9, y);
+      for (const [X, Y, Z, R, H] of det ? M : [[.1, 4.75, 0, 2.55, 2.6]]) { const n = det ? 5 : 8, m = det ? 3 : 4; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const q = (u, v) => { const a = (u + (v % 2) * .5) / n * 6.283, e = -1.5708 + v / m * 3.1416, k = .68 + .09 * Math.sin(u % n * 2.7 + v * 1.9); return [X + Math.cos(a) * Math.cos(e) * R * k, Y + Math.sin(e) * H * k, Z + Math.sin(a) * Math.cos(e) * R * k]; }, L = [q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)]; K.carte(L, [90, 590, 330, 228], (v) => [v[0] - X * .6, (v[1] - 3.9) * .7 + .6, v[2] - Z * .6], L.map((v) => clair(v[1]) * .62)); } }
+      for (let i = 0; i < nb; i++) {      // cartes posées sur la surface des masses, dressées et un peu penchées
+        const [X, Y, Z, R, H] = M[i % 5], a = i * 2.4 + r() * .6, e = Math.asin(borne(-.55 + 1.5 * ((Math.floor(i / 5) + r()) / Math.ceil(nb / 5)), -.98, .98)), ce = Math.cos(e), nx = Math.cos(a) * ce, nz = Math.sin(a) * ce, x = X + nx * R * .86, y = Y + Math.sin(e) * H * .92, z = Z + nz * R * .86, t = taille * (.82 + r() * .36), b = a + 1.5708 + (r() - .5) * 1.3, cx = Math.cos(b) * t, cz = Math.sin(b) * t, pen = .15 + .75 * Math.max(0, Math.sin(e)), dx = -Math.cos(a) * pen * t * .7, dz = -Math.sin(a) * pen * t * .7, h = t * .74 * (1 - pen * .25);
+        const L = [[x - cx - dx, y - h, z - cz - dz], [x + cx - dx, y - h, z + cz - dz], [x + cx + dx, y + h, z + cz + dz], [x - cx + dx, y + h, z - cz + dz]]; K.carte(L, [2, 520, 508, 368], (v) => [v[0] - X * .5, (v[1] - 3.9) * .7 + .75, v[2] - Z * .5], L.map((v) => clair(v[1])));
+      }
+      return K.fin();
+    };
+    return BEAU ? { proche: faire(84, 1.02), loin: faire(26, 1.55) } : { proche: fourni(prefs.qualite === 'faible' ? 30 : 45, prefs.qualite === 'faible' ? 1.12 : 1.0, 1), loin: fourni(15, 1.25, 0), seuil: prefs.qualite === 'faible' ? 80 : 110 };
   })();
+  /** Le même arbre en fleurs : seules les feuilles changent de teinte, le tronc reste brun. */
+  const FLEURI = (() => { const rose = (g) => { const q = g.clone(), c = q.attributes.color, u = q.attributes.uv; for (let i = 0; i < c.count; i++) if (u.getY(i) > .125) c.setXYZ(i, c.getX(i) * 5.4, c.getY(i) * 1.6, c.getZ(i) * 27); return q; }; return { proche: rose(FEUILLU.proche), loin: rose(FEUILLU.loin), seuil: FEUILLU.seuil }; })();
   const SAPIN = { proche: conifere(2.75, .55, BEAU ? 27 : 20, 4), loin: silhouette(2.65) }, PIN = { proche: conifere(2.15, .8, BEAU ? 25 : 19, 9), loin: silhouette(2.05) };
   /** Buisson : cartes de feuillage disposées sur une demi-sphère aplatie. */
   const BUISSON = (() => {
@@ -4354,7 +4420,7 @@ function creerVegetation(C, bruit) {
     };
     return { assembler, HERBES, ROCHERS, matPlante, matHerbe, matRocher, SAPIN: espece('sapin', 0, 7.42, 2.9), PIN: espece('pin', 1, 7.42, 2.74), CHENE: espece('chene', 2, 7.84, 4.02), FRENE: espece('frene', 3, 8.15, 4.25), TREMBLE: espece('tremble', 4, 8.25, 2.14), BUISSON: espece('buisson', -1) };
   }
-  return { assembler, SAPIN, PIN, BUISSON, FEUILLU, HERBES, ROCHERS, matPlante, matHerbe, matRocher };
+  return { assembler, SAPIN, PIN, BUISSON, FEUILLU, FLEURI, HERBES, ROCHERS, matPlante, matHerbe, matRocher };
 }
 /** Semis d'objets instanciés par tuile. */
 function creerSemis() {
@@ -4458,7 +4524,7 @@ function gererDecor(lots, lointains) {
       camera.far = q.vue + 40;
       for (const l of lots) {
         // Les instances sont dans un ordre aléatoire : en dessiner moins éclaircit la forêt uniformément
-        l.m.count = l.type === 'fixe' ? l.n : l.type === 'herbe' && !q.herbe ? 0 : Math.max(1, Math.round(l.n * q.densite));
+        l.m.count = l.type === 'fixe' || l.type === 'touffe' || l.type === 'massif' ? l.n : l.type === 'herbe' && !q.herbe ? 0 : Math.max(1, Math.round(l.n * q.densite));
         l.m.castShadow = q.ombres > 0 && l.ombre; l.m.receiveShadow = q.ombres > 0;
       }
       const e = camera.far / 1040; ciel.scale.setScalar(e); lointains.scale.setScalar(e);
@@ -4474,6 +4540,8 @@ function gererDecor(lots, lointains) {
         else if (l.geo.loin) l.m.geometry = d < (l.geo.seuil ?? (l.type === 'arbre' ? portee + 45 : portee * .5 + 60)) ? l.geo.proche : l.geo.loin;
         if (l.type === 'petit') l.m.visible = d < portee * 2.4 + 100;
         else if (l.type === 'menu') l.m.visible = d < 125;
+        else if (l.type === 'touffe') l.m.visible = d < portee * .5 + 25 + l.m.boundingSphere.radius;
+        else if (l.type === 'massif') l.m.visible = d < portee + 60 + l.m.boundingSphere.radius;
         else if (l.type === 'herbe') l.m.visible = d < portee * .7 + 35;
       }
       if (!LIBRE || !BEAU) return;
