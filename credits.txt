@@ -10,6 +10,8 @@ Ville (textures/ville.webp, textures/ville-legere.webp) - planches de neuf photo
 
 Sable de la plage (textures/sable.webp) : Poly Haven, sand_01, CC0 1.0. Éclairci pour le jeu.
 
+Personnages (modeles/personnages.bin, textures/visages.webp, textures/tissus.webp) : MakeHuman (https://static.makehumancommunity.org/) et sa communauté, CC0 1.0, d'après le paquet ara3d-data. Reposés, allégés et recomposés pour le jeu.
+
 Sons, voix et radios de la ville : composés en direct par le jeu, aucun enregistrement.
 
 Sols, roches, gravier et ciels (jour, coucher de soleil, nuit) : Poly Haven (https://polyhaven.com), domaine public CC0.
