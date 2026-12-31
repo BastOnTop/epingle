@@ -12142,7 +12142,7 @@ const libre = !LIBRE ? null : (() => {
   };
 })();
 
-/* ---------- Air vivant de la Ville libre : pollen et feuilles le jour, lucioles à la campagne la nuit, vapeur des bouches d'égout ----------
+/* ---------- Air vivant de la Ville libre : pollen et feuilles le jour, lucioles à la campagne la nuit ----------
    Tout bouge dans la carte graphique : un seul appel de dessin par effet, aucun calcul par image côté processeur. */
 const AIR = (() => {
   if (!LIBRE || prefs.qualite === 'faible') return { maj() {} };
@@ -12159,13 +12159,95 @@ const AIR = (() => {
       else { float l = length(p); a = smoothstep(.5, .05, l); c = vK.y > .01 ? vec3(.80, 1., .35) : uCs * vec3(1., .97, .86); if (vK.y > .01) a = pow(a, 2.); }
       gl_FragColor = vec4(c, a * vA); }` });
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 6; pts.userData.mobile = true; scene.add(pts);
-  // Vapeur : quelques bouches d'égout du centre fument, surtout la nuit et le matin
-  if (BEAU) { const L = CITE.lampes.filter((l, i) => i % 9 === 4 && l.z < 470).slice(0, 26), P = 7, geo = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1); geo.index = pl.index; geo.setAttribute('position', pl.attributes.position); geo.setAttribute('uv', pl.attributes.uv);
-    const o = new Float32Array(L.length * P * 4); L.forEach((l, i) => { for (let k = 0; k < P; k++) o.set([l.x + l.dx * 3.4, l.z + l.dz * 3.4, k / P, r()], (i * P + k) * 4); }); geo.setAttribute('o', new THREE.InstancedBufferAttribute(o, 4)); geo.instanceCount = L.length * P;
-    const v = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { ...uni, uBruit: { value: textures.bruit } }, transparent: true, depthWrite: false, fog: false,
-      vertexShader: `attribute vec4 o; uniform float uTemps, uNuit, uCre; varying vec2 vU; varying float vA, vG; void main(){ float t = fract(uTemps * .16 + o.z + o.w * .06), s = .45 + 1.7 * t; vec3 b = vec3(o.x + t * t * 1.3 + .15 * sin(uTemps + o.w * 9.), .1 + t * 2.9, o.y + t * .5); vec4 q = viewMatrix * vec4(b, 1.); vA = smoothstep(75., 45., -q.z) * smoothstep(1.5, 4., -q.z) * smoothstep(0., .12, t) * pow(1. - t, 1.6) * (.10 + .24 * max(uNuit, uCre)); vG = o.w * 7. + o.z * 3.; vU = uv; if (vA > .003) q.xy += position.xy * s; gl_Position = projectionMatrix * q; }`,
-      fragmentShader: `uniform sampler2D uBruit; uniform float uTemps, uNuit; varying vec2 vU; varying float vA, vG; void main(){ float l = length(vU - .5) * 2., n = texture2D(uBruit, vU * .16 + vG + vec2(0., -uTemps * .012)).r; float a = smoothstep(1., .1, l + (n - .5) * 1.1) * vA; if (a < .004) discard; gl_FragColor = vec4(mix(vec3(.86, .88, .90), vec3(.62, .52, .46), uNuit), a); }` })); v.frustumCulled = false; v.renderOrder = 5; v.userData.mobile = true; scene.add(v); }
   return { maj() { const c = camera.position; uC.value.copy(c); uC.value.y = c.y - 2; uPays.value = c.z > 690 && c.x < 1400 ? 1 : 0; uH.value = rendu.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); pts.visible = c.x < 1500; } };
+})();
+
+/* ---------- Rues : feuilles et papiers soulevés par les voitures, plaques d'égout, vapeur la nuit ----------
+   Chaque feuille est posée à un endroit fixe de la ville. Le processeur ne fait que noter « soulevée à tel instant, retombe là » ;
+   le vol se calcule dans la carte graphique. Trois appels de dessin en tout. */
+const RUES = (() => {
+  if (!LIBRE) return { maj() {} };
+  const FAIBLE = prefs.qualite === 'faible', al = hasard(2612), en = (a, b) => a + (b - a) * al(), N = FAIBLE ? 380 : BEAU ? 1400 : 1000, CASE = 16, PORTEE = 40, W = {}, T_ = CITE.troncons.filter((t) => !t.colline);
+  /* ---------- Où sont les feuilles : [x, y, z, taille, genre, graine] ---------- */
+  const F = [], cases = new Map(), semer = (t, s, lat, papier) => {
+    const p = t.pt(borne(s, .5, t.L - .5), lat, W), x = p.x, z = p.z, n = CITE.nature(x, z); if (n !== 0 && n !== CITE.PAVE && !(n > 0 && n < 201)) return; const y = CITE.sol(x, z); if (!isFinite(y)) return;
+    const k = Math.floor(x / CASE) * 4099 + Math.floor(z / CASE), f = { x, y, z, t: papier ? en(.26, .37) : en(.15, .25), g: (papier ? 1 : 0) + al() * .98, r: al(), px: x, py: y, pz: z, dx: x, dy: y, dz: z, t0: -99, h: 0, d: 1 }; F.push(f); (cases.get(k) ?? cases.set(k, []).get(k)).push(f); };
+  for (const t of T_) {
+    const q = t.cote[0]?.quartier ?? t.cote[1]?.quartier, vert = t.cote.some((b) => b && ['parc', 'villas', 'place', 'promenade'].includes(b.type)), papier = { plage: .22, villas: .05, port: .34, docks: .34, arcades: .36, bureaux: .26 }[q] ?? .18, dens = (vert ? 1.35 : 1) * (q === 'port' || q === 'docks' ? .7 : 1);
+    for (let i = Math.round(t.L * dens * .62); i > 0; i--) { const s = en(2, t.L - 2), c = al() < .5 ? 1 : -1, bord = !t.ferme && al() < .45, l = bord ? c * (t.dem - .3) : en(-.8, .8) * t.dem, n = 3 + Math.floor(al() * 9); for (let k = 0; k < n; k++) { const e = (al() + al() - 1); semer(t, s + e * (bord ? 3.2 : 2.6), l + (al() + al() - 1) * (bord ? .5 : 2), al() < papier); } }
+  }
+  /* ---------- La réserve dessinée : seulement ce qui est à moins de 40 m ---------- */
+  const quad = (seg) => { const g = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(1, 1, seg, 1); g.index = p.index; g.setAttribute('position', p.attributes.position); g.setAttribute('uv', p.attributes.uv); return g; };
+  const geo = quad(2), attr = ['a', 'b', 'c'].map((n) => { const A = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); A.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, A); return A; }), actifs = []; geo.instanceCount = 0;
+  const uSoleil = { value: new THREE.Color() }, uCiel = { value: new THREE.Color() }, uPhare = { value: new THREE.Vector4(0, 0, 0, 1) }, uForce = { value: 0 }, uAuto = { value: new THREE.Vector4(0, 0, 0, 0) }, uni = { ...CYCLE.U, uTemps, uSoleil, uCiel, uPhare, uForce, uAuto };
+  const m = new THREE.ShaderMaterial({ uniforms: uni, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+    vertexShader: `attribute vec4 a, b, c; uniform sampler2D uOmbV; uniform vec4 uOmbR, uPhare; uniform float uTemps, uNuit, uForce; uniform vec3 uSoleil, uCiel; varying vec2 vU; varying vec3 vL; varying float vG;
+    void main(){ float g = fract(c.w) , pap = step(1., c.w), u = clamp((uTemps - b.w) / c.y, 0., 1.), e = 1. - pow(1. - u, 2.4), v = smoothstep(0., .10, u) * (1. - smoothstep(.55, 1., u)), an = c.z * 6.283;
+      vec3 w = mix(a.xyz, b.xyz, e); w.y += c.x * (1. - exp(-11. * u)) * pow(1. - u, 1.35) + .018; float ph = uTemps * (3. + g * 3.) + an * 3.; w.xz += vec2(sin(ph), cos(ph * .83)) * .38 * v; w.y += .10 * sin(ph * 1.6) * v;
+      float d = distance(w, cameraPosition), s = a.w * (1. + .45 * v) * smoothstep(${PORTEE}., ${PORTEE - 9}., d) * smoothstep(.5, 1.5, d), ro = (uTemps * (5. + g * 6.) + an) * step(.001, v), ti = sin(ro) * 1.5 * v + (c.z - .5) * .22, ya = an + e * 7. * step(.02, c.x);
+      vec3 p = vec3(position.x * mix(1., .74, pap), (abs(position.x) * (.35 + .4 * v) - .04) * mix(.6, 1., c.z), position.y) * s; p = vec3(p.x, p.y * cos(ti) - p.z * sin(ti), p.y * sin(ti) + p.z * cos(ti)); p.y = max(p.y, -.012 - 9. * v); p = vec3(p.x * cos(ya) + p.z * sin(ya), p.y, p.z * cos(ya) - p.x * sin(ya));
+      w += p; vec2 q = (w.xz - uOmbR.xy) * uOmbR.zw; float so = q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1. ? 1. : smoothstep(-.9, .9, w.y - texture2D(uOmbV, q).r);
+      vec2 f = w.xz - uPhare.xy; float av = dot(f, uPhare.zw), la = abs(f.x * uPhare.w - f.y * uPhare.z);
+      vL = uSoleil * so * (.75 + .25 * cos(ti)) + uCiel + vec3(.62, .45, .30) * uNuit + vec3(1., .9, .72) * uForce * smoothstep(1., 4., av) * smoothstep(26., 6., av) * smoothstep(.34, .12, la / max(av, .1));
+      vU = uv - .5; vG = c.w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+    fragmentShader: `varying vec2 vU; varying vec3 vL; varying float vG; void main(){ vec3 k; vec2 p = vU; float g = fract(vG);
+      if (vG >= 1.) { k = mix(vec3(.80, .77, .68), vec3(.62, .46, .28), step(.72, g)); if (g < .45) { float l = step(.45, fract(p.y * 9.)) * step(abs(p.x), .38) * step(p.y, .26); k *= 1. - .45 * l; if (p.y > .30 && p.y < .42 && abs(p.x) < .36) k = vec3(.10); } }
+      else { float l = .30 * pow(max(0., 1. - 4.2 * p.x * p.x), .7) * (1. + .16 * sin(p.x * 34.)); if (abs(p.y) > max(l, .018 * step(p.x, .49))) discard; k = g < .34 ? vec3(.72, .25, .04) : g < .62 ? vec3(.80, .47, .06) : g < .84 ? vec3(.42, .19, .06) : vec3(.36, .40, .09); k *= abs(p.y) < .022 ? .7 : 1. - .25 * step(.5, fract((p.x + abs(p.y)) * 7.)) ; }
+      gl_FragColor = vec4(k * vL, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
+  const pts = new THREE.Mesh(geo, m); pts.frustumCulled = false; pts.userData.mobile = true; scene.add(pts);
+  const ecrire = (f, i) => { attr[0].setXYZW(i, f.px, f.py, f.pz, f.t); attr[1].setXYZW(i, f.dx, f.dy, f.dz, f.t0); attr[2].setXYZW(i, f.h, f.d, f.r, f.g); };
+  let caseX = NaN, caseZ = NaN;
+  const ordre = []; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (Math.hypot(i, j) * CASE < PORTEE + 8) ordre.push([i, j]); ordre.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  function remplir(i, j) { caseX = i; caseZ = j; actifs.length = 0; for (const [a, b] of ordre) { const L = cases.get((i + a) * 4099 + j + b); if (L) for (const f of L) { if (actifs.length >= N) break; ecrire(f, actifs.length); actifs.push(f); } } geo.instanceCount = actifs.length; for (const A of attr) A.needsUpdate = true; }
+  /** Une voiture passe : ce qui est sous elle et juste derrière s'envole. */
+  function souffler(x, y, z, vx, vz, W_) {
+    const v = Math.hypot(vx, vz); if (v < 2.5) return false; const ux = vx / v, uz = vz / v, F_ = Math.min(1, v / 24) * (1 - .55 * CYCLE.U.uPl.value), R = W_ / 2 + .7 + 2.1 * F_, t = uTemps.value; let fait = false;
+    for (let i = 0; i < actifs.length; i++) {
+      const f = actifs[i], ex = f.dx - x, ez = f.dz - z, av = ex * ux + ez * uz; if (av > .6 || av < -3.4) continue; const la = ex * uz - ez * ux, al_ = Math.abs(la); if (al_ > R || Math.abs(f.dy - y) > 1.6) continue;
+      const u = (t - f.t0) / f.d; if (u < .4) continue; if (u < 1) { const e = 1 - (1 - u) ** 2.4; f.px += (f.dx - f.px) * e; f.pz += (f.dz - f.pz) * e; f.py += (f.dy - f.py) * e + f.h * (1 - Math.exp(-11 * u)) * (1 - u) ** 1.35; } else { f.px = f.dx; f.py = f.dy; f.pz = f.dz; }
+      // Elle retombe toujours près de sa place : les rues ne se vident jamais
+      const pres = 1 - al_ / R, k = Math.random(), devant = (1.2 + 4.2 * F_ * k), cote = (la < 0 ? -1 : 1) * (.3 + 1.5 * F_ * Math.random()); let X = f.x + ux * devant + uz * cote, Z = f.z + uz * devant - ux * cote, n = CITE.nature(X, Z), Y = CITE.sol(X, Z); if (n < 0 || n === CITE.EAU || !isFinite(Y) || Math.abs(Y - f.y) > .4) { X = f.x; Z = f.z; Y = f.y; }
+      f.dx = X; f.dy = Y; f.dz = Z; f.t0 = t; f.h = (.30 + 2.7 * F_ * (.35 + .65 * Math.random())) * (.45 + .55 * pres); f.d = .9 + f.h * .75 + Math.random() * .5; ecrire(f, i); fait = true;
+    }
+    return fait;
+  }
+  /* ---------- Plaques d'égout, posées le long du bord des grandes rues ; une sur deux fume ---------- */
+  const plaques = []; for (const t of T_) if (!t.ferme && !t.rond && t.L > 24) for (let s = 12 + al() * 14; s < t.L - 10; s += en(34, 52)) { const c = al() < .5 ? 1 : -1, p = t.pt(s, c * (t.dem - 2.5), {}); if (CITE.nature(p.x, p.z) !== 0) continue; const y = CITE.sol(p.x, p.z); if (isFinite(y)) plaques.push({ x: p.x, y, z: p.z, a: Math.atan2(p.tx, p.tz) }); }
+  { const S = 128, c = nouvelleToile(), x = c.getContext('2d'); c.width = c.height = S; x.translate(S / 2, S / 2); const rond = (r, k) => { x.fillStyle = k; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill(); }; rond(62, '#17181a'); rond(57, '#6b6d70'); rond(50, '#2a2c2f'); rond(47, '#55575a');
+    x.fillStyle = '#2b2d30'; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (Math.hypot(i, j) < 4.3) x.fillRect(i * 10 - 3.4, j * 10 - 3.4, 6.8, 6.8); x.fillStyle = '#0c0d0e'; for (const a of [0, 1.571, 3.142, 4.712]) { x.save(); x.rotate(a); x.fillRect(-3, 30, 6, 11); x.restore(); }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const P = [], U = [], I = [], Nn = [];
+    plaques.forEach((q, i) => { const s = Math.sin(q.a) * .42, k = Math.cos(q.a) * .42; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(q.x + k * a + s * b, q.y + .012, q.z - s * a + k * b); U.push(a / 2 + .5, b / 2 + .5); Nn.push(0, 1, 0); } I.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setIndex(I);
+    const nuitee = (s) => { s.fragmentShader = greffe(s.fragmentShader, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(.95, .72, .46) * uNuit;'); }; nuitee.cle = 'plaqueRue';
+    const o = new THREE.Mesh(g, matiere(new THREE.MeshLambertMaterial({ map: tex, alphaTest: .5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), {}, nuitee)); o.receiveShadow = !FAIBLE; scene.add(o); }
+  /* ---------- Vapeur : elle monte des plaques la nuit, un peu à l'aube, presque rien en plein jour ---------- */
+  const fume = plaques.filter((q, i) => i % 2 === 1), P = FAIBLE ? 4 : BEAU ? 8 : 6, gv = quad(1), o = new Float32Array(fume.length * P * 4), hy = new Float32Array(fume.length * P); fume.forEach((q, i) => { for (let k = 0; k < P; k++) { o.set([q.x, q.z, k / P, al()], (i * P + k) * 4); hy[i * P + k] = q.y; } });
+  gv.setAttribute('o', new THREE.InstancedBufferAttribute(o, 4)); gv.setAttribute('hy', new THREE.InstancedBufferAttribute(hy, 1)); gv.instanceCount = fume.length * P;
+  const vap = new THREE.Mesh(gv, new THREE.ShaderMaterial({ uniforms: { ...uni, uBruit: { value: textures.bruit } }, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `attribute vec4 o; attribute float hy; uniform float uTemps, uNuit, uCre, uPl; uniform vec4 uAuto; varying vec2 vU; varying float vA, vG, vH; void main(){ float t = fract(uTemps * .15 + o.z + o.w * .07), s = .55 + 2.5 * t; vec3 b = vec3(o.x + t * t * 1.1 + .16 * sin(uTemps * .9 + o.w * 9.), hy + .08 + t * 3.9, o.y + t * .45);
+      vec2 f = b.xz - uAuto.xy; float r = length(f), k = smoothstep(4.5, 1., r) * smoothstep(3.4, .4, b.y - hy); b.xz += (uAuto.zw * .11 + f / max(r, .3) * .9 * min(1., length(uAuto.zw) * .1)) * k;      // la voiture la bouscule
+      vec4 q = viewMatrix * vec4(b, 1.); vA = smoothstep(80., 50., -q.z) * smoothstep(2., 6., -q.z) * smoothstep(0., .10, t) * pow(1. - t, 1.1) * (.03 + .80 * max(uNuit, uCre * .5)) * (1. - .5 * uPl) * (1. - .5 * k); vG = o.w * 7. + o.z * 3.; vH = t; vU = uv; if (vA > .003) q.xy += position.xy * vec2(s, s * 1.15); gl_Position = projectionMatrix * q; }`,
+    fragmentShader: `uniform sampler2D uBruit; uniform vec3 uSoleil, uCiel; uniform float uTemps, uNuit; varying vec2 vU; varying float vA, vG, vH; void main(){ float l = length(vU - .5) * 2.; if (l > 1.) discard; float n = texture2D(uBruit, vU * .16 + vG + vec2(0., -uTemps * .012)).r, a = smoothstep(1., .1, l + (n - .5) * 1.1) * smoothstep(1., .8, l) * vA; if (a < .004) discard;
+      gl_FragColor = vec4(mix(uSoleil * .35 + uCiel * .8, mix(vec3(1.15, .92, .72), vec3(.78, .74, .92), vH), uNuit), a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` })); vap.frustumCulled = false; vap.renderOrder = 5; vap.userData.mobile = true; scene.add(vap);
+  return {
+    feuilles: F, plaques, fume, actifs,
+    maj() {
+      const c = camera.position, ici = c.x < 1500 && c.z < 760; pts.visible = vap.visible = ici; if (!ici) return;
+      const i = Math.floor(c.x / CASE), j = Math.floor(c.z / CASE); if (i !== caseX || j !== caseZ) remplir(i, j);
+      uSoleil.value.copy(soleil.color).multiplyScalar(soleil.intensity * Math.max(.12, DIR_SOLEIL.y) / Math.PI); uCiel.value.copy(voute.color).multiplyScalar(voute.intensity / Math.PI);
+      const V = libre.volant, H = libre.H; let fait = false;
+      if (V) { const v = Math.hypot(auto.vx, auto.vz), s = Math.sin(auto.lacet), k = Math.cos(auto.lacet); fait = souffler(auto.x, auto.y, auto.z, auto.vx, auto.vz, V.W ?? 1.8); uAuto.value.set(auto.x, auto.z, auto.vx, auto.vz); uPhare.value.set(auto.x, auto.z, v > 1 ? auto.vx / v : s, v > 1 ? auto.vz / v : k); uForce.value = CYCLE.phares ? 1.1 : 0; }
+      else { uForce.value = 0; uAuto.value.set(H.x, H.z, 0, 0); if (H.v > 3.4) fait = souffler(H.x, H.y, H.z, Math.sin(H.cap) * H.v, Math.cos(H.cap) * H.v, .3); }
+      for (const e of libre.mobiles) if (e !== V && e.v > 4 && Math.abs(e.x - c.x) < 34 && Math.abs(e.z - c.z) < 34) fait = souffler(e.x, e.y || 0, e.z, Math.sin(e.cap) * e.v, Math.cos(e.cap) * e.v, e.W ?? 1.8) || fait;
+      if (fait) for (const A of attr) A.needsUpdate = true;
+    },
+  };
 })();
 
 /* =====================================================================
@@ -13178,7 +13260,7 @@ function image(t) {
     if (commandes.gaz) chronoLance = true;
     if (chronoLance) temps += dt;
     if (temps > 9) $('#aide').style.opacity = 0;
-    libre.maj(dt); AIR.maj(); libre.majInterface(dt); libre.dessinerPlan();
+    libre.maj(dt); AIR.maj(); RUES.maj(); libre.majInterface(dt); libre.dessinerPlan();
   } else if (!enPartie()) { majModele(); majCameraMenu(dt); if (LIBRE) libre.afficherTout(dt); }
   if (etat !== 'pause') degats.maj(dt);
   son.maj(etat === 'jeu' && !!libre.volant); if (LIBRE && etat !== 'jeu') son.taire();
