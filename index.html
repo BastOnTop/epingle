@@ -12562,22 +12562,100 @@ function peindreVoiture(i, c) { const v = VOITURES[i]; v.couleur = c; modeles[i]
 function ouvrirVolet(n) { document.querySelectorAll('.onglets button').forEach((b) => { const o = b.dataset.volet === n; b.setAttribute('aria-selected', o); b.tabIndex = o ? 0 : -1; }); document.querySelectorAll('.volet').forEach((v) => { v.hidden = v.id !== 'volet-' + n; }); if (n === 'partie') majPartie(); }
 $('.onglets').onclick = (e) => { const n = e.target.dataset.volet; if (n) ouvrirVolet(n); }; ouvrirVolet('image');
 /* ---------- Code de sauvegarde (Options > Partie) ----------
-   Le code contient toute la progression : EPINGLE1-<longueur>-<contrôle>-<données>. La longueur et le contrôle repèrent un code coupé ou abîmé.
+   Le code contient toute la progression : EP2<contrôle : 4 signes><données>, lettres et chiffres seulement. Le contrôle repère un code coupé ou abîmé.
+   Les anciens codes, EPINGLE1-<longueur>-<contrôle>-<données>, se chargent toujours. */
+/** Texte <-> suite courte de lettres et de chiffres. Un modèle devine chaque bit d'après ce qui précède, et seules ses surprises prennent de la place ;
+    il apprend d'abord LEXIQUE, des parties d'exemple, donc tout ce qui leur ressemble ne coûte presque rien. Un champ inconnu passe aussi, en un peu plus long.
+    NE RIEN CHANGER ICI, pas même une lettre de LEXIQUE ou une constante : les codes déjà donnés deviendraient illisibles. Pour faire mieux, créer un EP3 à côté.
+    Seulement + - * / et des entiers : Math.exp et Math.log ne donnent pas partout les mêmes derniers chiffres. */
+const CODE_COURT = (() => {
+  const LEXIQUE = String.raw`["Plus vite que la photo","Légende de rue","Le casse du siècle","Pied-à-terre","Touche-à-tout du crime","Dernier debout","Le registre","Meilleur ami","Bien accompagné","Tireur d'élite","Roi des quilles","Assidu","Comme une plume","Facteur du ciel","Tête en bas","Maître","Complet"]
+courses superette superette2 superette3 armurerie2 armurerie3 atelier2 mode2 commissariat bijouterie pharmacie electro epiceriefine peche1 peche2 mer1 mer2 engin1 repaire foyer4 foyer5 refuge panier marche footing avion1 avion2 avion3
+{"voiture":4,"police":true,"degats":true,"peintures":{"rs6":"#17181b"},"libre":{"argent":131455,"pm":true,"pompe":true,"resPm":121,"resPompe":23,"eagle":true,"lanceR":true,"resEagle":53,"resRoq":8,"reussies":23,"garage":[{"type":"limousine","coul":"#2f6fb5","achat":true},{"type":"limousine","coul":"#d8423a","achat":true,"blinde":true},{"type":"suv","coul":"#d8423a","achat":true,"blinde":true},{"type":"limousine","coul":"#2f6fb5","achat":true,"blinde":true}],"gren":4,"paquets":[1,6,11,18,10,12,2,15,14,0,3,19,16,17],"volees":91,"perso":{"blinde":true,"prepa":true,"nitro":true},"autos":{"4":{"blinde":true,"prepa":true},"7":{}},"auto":4,"courses":{"course20":4,"course10":2,"course22":1,"course31":4,"course11":2,"course21":2},"biens":{"mode":{"niv":1,"caisse":837.55,"casse":false},"pharmacie":{"niv":3,"caisse":511.71,"casse":false},"pizzeria":{"niv":1,"caisse":607.92,"casse":false},"tabac":{"niv":2,"caisse":322,"casse":true},"superette":{"niv":2,"caisse":777.04,"casse":false},"boulangerie":{"niv":2,"caisse":804.65,"casse":false},"garagePied":{"niv":1,"caisse":430.55,"casse":false},"fleuriste":{"niv":1,"caisse":272.33,"casse":false},"epicerie":{"niv":2,"caisse":579.84,"casse":false}},"tAttaque":161.29,"vues":["collines","lac","bois","place","phare","sommet","aerodrome"],"habits":["h0","b0","t0","c0","l0","t2","h1","t1","b3","b2","b1","l1","h5","h3","c1","h2","h6","h7","h4"],"tenue":{"haut":"h3","bas":"b0","tete":"t2","pieds":"c0","yeux":"l0"},"radio":0,"rep":{"superette2":{"s":35.217,"a":30,"b":0,"j":40},"superette":{"s":-39.148,"a":13,"b":0.4,"j":21},"plage":{"s":7.9166,"a":29,"b":0,"j":27},"mode":{"s":-36.568,"a":23,"b":0.4,"j":22},"garage":{"s":1.8091,"a":28,"b":0,"j":38},"pizzeria":{"s":6.7289,"a":5,"b":0,"j":34},"soins":{"s":36.42,"a":5,"b":0,"j":25},"atelier":{"s":-2.2885,"a":27,"b":0,"j":30},"villas":{"s":-17.856,"a":15,"b":0,"j":34},"quai":{"s":-4.539,"a":14,"b":0,"j":40}},"nuits":30,"stats":{"km":179955.9,"moto":8521.3,"nage":862.4,"haut":5.8775,"sauts":107,"voiles":15,"saut":78.562,"derive":661,"poissons":38,"gros":31.4,"photos":51,"boulots":54,"coursesG":11,"abattus":266,"contrats":21,"vagues":6,"balles":4658,"jeux":34,"mises":18},"histoire":14,"trophees":["Jackpot","Chef de bande","Le gros","Cerveau","Homme-oiseau","Collectionneur","Premier coup","Touche-à-tout","Décorateur","Boulimique","Casse-cou","Fidèle","Flashé","Tête en travers","Maître de la ville","Propriétaire","Légende","Brevet en poche","Sportif","Doué","Fortune","Premiers pas","Naturaliste","Ami des chats","Grand voyageur","Pêcheur du dimanche","Paparazzi","Roi du tremplin","Haut perché","Champion de rue","Chez soi","Magnat","Justicier","Le dernier virage","Commerçant"],"rampes":{"0":45.1,"1":48.5,"2":28.3,"3":26.8,"5":65.1,"6":19.6,"7":58.6,"8":10.7,"9":12.6,"10":30.8},"radars":{"0":220,"1":178,"2":192,"3":103,"4":286,"5":236,"6":125,"7":141,"8":105,"9":229,"10":273},"planques":["planque1","planque3","planque2"],"boulots":{"footing":11,"ligne":2,"colis":4,"pizza":2,"prime":1,"fret":6,"saut":1},"poissons":{"Daurade":30.2,"Brochet":29.5,"Sardine":14.1,"Thon":26.5,"Maquereau":9.6,"Truite":11.5,"Bar":11.3},"respect":2610,"equipe":{"tarek":{"niv":3,"xp":4},"ines":{"niv":2,"xp":35},"vasco":{"niv":4,"xp":39},"jo":{"niv":5,"xp":54},"lou":{"niv":3,"xp":6}},"suivent":["tarek"],"quartiers":{"1":{"caisse":666.35,"gardes":0},"2":{"caisse":766.55,"gardes":2},"3":{"caisse":121.03,"gardes":2},"4":{"caisse":74.22,"gardes":0},"5":{"caisse":222.51,"gardes":0},"6":{"caisse":134.4,"gardes":1},"8":{"caisse":634.11,"gardes":1},"9":{"caisse":62.616,"gardes":1}},"casses":{"fourgon":{"p":[true,true,true],"n":2},"cargo":{"p":[true,true,true],"n":2},"forge":{"p":[true,true,true],"n":0},"banque":{"p":[true,true,true],"n":0},"bijou":{"p":[true,true,true],"n":2},"aero":{"p":[true,true,true],"n":2}},"contrats":{"commande":5,"fourgonC":5,"dettes":2,"evasion":1,"mer":3,"sabotage":4,"villas":4,"gofast":4},"choix":{"toutPris":1},"tRiposte":33.393,"foyers":{"foyer3":{"m":{"lit":6,"plante":4,"tele":4,"tapis":3},"mur":2,"sol":3},"foyer1":{"m":{"canape":5,"table":0,"tele":6,"cuisine":5},"mur":0,"sol":3},"foyer2":{"m":{"cuisine":5,"table":3,"lit":1,"canape":6,"tapis":6},"mur":3,"sol":0}},"jeux":{"quilles":{"n":1,"r":190,"f":0,"q":2968018},"tir":{"n":1,"r":62,"f":0,"q":2968828},"bowling":{"n":9,"r":170,"f":0,"q":2968327},"basket":{"n":7,"r":140,"f":0,"q":2968252},"course":{"n":2,"r":93,"f":0,"q":2968128},"penalty":{"n":4,"r":38,"f":0,"q":2968030}},"sorties":{"bowling":6,"club":9,"roue":8,"arcade":8},"amis":{"Milo":{"p":15,"c":20261230},"Sacha":{"p":54,"c":20261230},"Karim":{"p":18,"c":20261230},"Nour":{"p":90,"c":20261230}},"chats":[0,2,3,4,5],"especes":["Chat","Chien","Lapin","Biche","Mouton","Dauphin"],"prets":{"Karim":1798694195,"Nour":1798692609},"bourse":{"p":[35.42,29.87,15.92,67.99,168.19],"n":[4,0,0,13,0]},"vol":{"brevet":1,"figures":17,"record":3826,"poses":11,"parfaits":3,"colis":10,"raid":0},"comp":{"conduite":3826,"tir":2627,"force":843,"discretion":550,"pilotage":1090},"accueil17":1,"accueil21":1,"accueilV":1,"accueilVol":1,"accueilAbri":1,"accueil23":1,"heure":18.78,"jour":{"d":20261230,"L":[0,4,9],"b":[1,2,3],"ok":[1,0,0],"s":2},"contratJour":20817,"forme":4,"chien":{"nom":"Filou","robe":2,"lien":64},"depart":"planque1","ditVol":true}}
+{"voiture":4,"police":true,"degats":true,"peintures":{"rs6":"#17181b"},"libre":{"argent":115296,"pm":true,"pompe":false,"resPm":58,"resPompe":22,"eagle":false,"lanceR":false,"resEagle":12,"resRoq":3,"reussies":16,"garage":[{"type":"coupe"},{"type":"coupe","blinde":true}],"gren":3,"paquets":[17,7,3,2,14,10],"volees":26,"perso":{"blinde":true,"prepa":true,"nitro":false},"autos":{"4":{"blinde":true,"prepa":true},"7":{}},"auto":4,"courses":{"course21":4,"course12":4,"course30":4},"biens":{"pharmacie":{"niv":1,"caisse":403.56,"casse":false},"superette":{"niv":1,"caisse":59.223,"casse":true},"boulangerie":{"niv":3,"caisse":74.94,"casse":false},"pizzeria":{"niv":2,"caisse":107.45,"casse":false}},"tAttaque":337.38,"vues":["bois"],"habits":["h0","b0","t0","c0","l0","h4","b1","t2","h2","h3","h6"],"tenue":{"haut":"h3","bas":"b0","tete":"t2","pieds":"c0","yeux":"l0"},"radio":2,"rep":{"superette2":{"s":-7.2706,"a":8,"b":0.4,"j":16},"soins":{"s":59.879,"a":25,"b":0,"j":10},"atelier":{"s":-13.445,"a":13,"b":0,"j":6},"superette":{"s":11.13,"a":12,"b":0,"j":9},"pizzeria":{"s":14.224,"a":3,"b":0.4,"j":6}},"nuits":8,"stats":{"km":102981.4,"moto":7412.7,"nage":744.88,"haut":127.99,"sauts":38,"voiles":5,"saut":50.479,"derive":314,"poissons":10,"gros":31.4,"photos":20,"boulots":7,"coursesG":4,"abattus":82,"contrats":9,"vagues":3,"balles":1387,"jeux":12,"mises":6},"histoire":6,"trophees":["Doué","Premier coup","Sportif","Champion de rue","Fidèle","Homme-oiseau","Le gros","Collectionneur","Chez soi","Jackpot","Pêcheur du dimanche","Boulimique","Commerçant","Justicier","Casse-cou","Homme de main","Paparazzi","Tête en travers","Touche-à-tout","Brevet en poche"],"rampes":{"0":33.2,"5":55},"radars":{"4":101,"8":121,"9":186},"planques":["planque2"],"boulots":{},"poissons":{"Brochet":4.8,"Sardine":15},"respect":952,"equipe":{"jo":{"niv":4,"xp":26},"ines":{"niv":5,"xp":4},"lou":{"niv":3,"xp":63}},"suivent":["tarek"],"quartiers":{"1":{"caisse":44.793,"gardes":2}},"casses":{"fourgon":{"p":[true,true,true],"n":1},"forge":{"p":[true,true,true],"n":2}},"contrats":{"mer":3,"sabotage":5,"dettes":2},"choix":{"toutPris":1},"tRiposte":86.564,"foyers":{"foyer2":{"m":{"plante":7,"cuisine":3,"canape":6,"table":5,"lit":7},"mur":3,"sol":0},"foyer1":{"m":{"tapis":5,"lit":3,"table":6,"lampe":3,"cuisine":7,"plante":1,"tele":4},"mur":1,"sol":0}},"jeux":{"course":{"n":7,"r":189,"f":0,"q":2968096}},"sorties":{"club":1},"amis":{},"chats":[5],"especes":["Mouton","Lapin","Chat"],"prets":{"Nour":1798695047},"bourse":{"p":[42.82,32.2,12.76,78.5,208.79],"n":[1,0,0,20,0]},"vol":{"brevet":1,"figures":7,"record":1273,"poses":5,"parfaits":2,"colis":3,"raid":0},"comp":{"conduite":1129,"tir":723,"force":352,"discretion":354,"pilotage":350},"accueil17":1,"accueil21":1,"accueilV":1,"accueilVol":1,"accueilAbri":1,"accueil23":1,"heure":20.53,"jour":{"d":20261230,"L":[0,4,9],"b":[1,2,3],"ok":[1,0,0],"s":2},"contratJour":20817,"forme":4,"chien":{"nom":"Filou","robe":2,"lien":64},"depart":"planque1","ditVol":true}}
+{"voiture":0,"police":true,"degats":true,"libre":{"argent":0,"pm":false,"pompe":false,"resPm":0,"resPompe":0,"eagle":false,"lanceR":false,"resEagle":0,"resRoq":0,"reussies":0,"garage":[],"gren":0,"paquets":[],"volees":0,"perso":{},"autos":{},"auto":null,"courses":{},"biens":{},"tAttaque":300,"vues":[],"habits":["h0","b0","t0","c0","l0"],"tenue":{"haut":"h0","bas":"b0","tete":"t0","pieds":"c0","yeux":"l0"},"radio":0,"rep":{},"nuits":0,"stats":{"km":0,"moto":0,"nage":0,"haut":0,"sauts":0,"voiles":0,"saut":0,"derive":0,"poissons":0,"gros":0,"photos":0,"boulots":0,"coursesG":0,"abattus":0,"contrats":0,"vagues":0},"histoire":0,"trophees":[],"rampes":{},"radars":{},"planques":[],"boulots":{},"poissons":{},"respect":0,"equipe":{},"suivent":[],"quartiers":{},"casses":{},"contrats":{},"choix":{},"tRiposte":480,"foyers":{},"jeux":{},"sorties":{},"amis":{},"chats":[],"especes":[],"prets":{},"bourse":{"p":[41.85,27.56,13.94,69.24,182.97],"n":[0,0,0,0,0]},"vol":{"brevet":0,"figures":0,"record":0,"poses":0,"parfaits":0,"colis":0,"raid":0},"comp":{"conduite":0,"tir":0,"force":0,"discretion":0,"pilotage":0}}}`;
+  const SIGNES = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', TETE = 62 ** 7, NB = 9, T = 1 << 17, M = NB * 2 + 1;
+  const exp = (x) => { let y = 1 + x / 1024; for (let i = 0; i < 10; i++) y *= y; return y; }, pli = (x) => 1 / (1 + exp(-x));
+  const mele = (a, b) => Math.imul(a ^ (b + 0x9e3779b9 + (a << 6) + (a >>> 2)), 0x2c1b3c6d) >>> 0;
+  let ouvre = null;                                          // inverse de pli, calculé au premier usage
+  function modele() {
+    if (!ouvre) { ouvre = new Float64Array(4097); for (let i = 0; i <= 4096; i++) { let a = -12, b = 12; for (let k = 0; k < 26; k++) { const m = (a + b) / 2; if (pli(m) < i / 4096) a = m; else b = m; } ouvre[i] = a; } }
+    const P = new Float64Array(NB * T).fill(.5), vus = new Uint8Array(NB * T), X = new Float64Array(M), W = new Float64Array(M * 2 * NB).fill(.18), h = new Uint32Array(NB), S = new Uint32Array(NB), H = [0, 0, 0, 0, 0, 0], pile = [];
+    let c = 1, cle = 0, parent = 0, mot = 0, dans = false, depuis = 0, w = 0, p = .5;
+    /** Contextes du prochain octet : le nom du champ et la place dans sa valeur, les 1 à 6 derniers octets, le mot en cours. */
+    const situer = () => { const f = [mele(cle, depuis)]; let v = 0; for (let i = 0; i < 6; i++) f.push(v = mele(v, H[i] + 1)); f.push(mele(mot, cle), mele(parent, mot)); for (let i = 0; i < NB; i++) h[i] = mele(f[i], i * 7919 + 1); };
+    situer();
+    return {
+      /** Probabilité que le prochain bit soit 1. */
+      prevoir() {
+        let s = 0, sur = 0;
+        for (let i = 0; i < NB; i++) {
+          const k = S[i] = i * T + ((Math.imul(h[i] ^ Math.imul(c, 0x3d4d51cb), 0x9e3779b1) >>> 0) >>> 15), n = vus[k], q = P[k];
+          if (n && i < 7) sur = i; X[i * 2] = n ? ouvre[Math.round(q * 4096)] : 0; X[i * 2 + 1] = n ? (q - .5) * Math.min(n, 4) : 0;
+        }
+        X[M - 1] = .3; w = (sur * 2 + (dans ? 1 : 0)) * M; for (let i = 0; i < M; i++) s += X[i] * W[w + i]; return p = pli(Math.max(-11, Math.min(11, s)));
+      },
+      /** Apprend le vrai bit ; rend l'octet quand il est complet, -1 sinon. */
+      noter(y) {
+        const e = (y - p) * .02; for (let i = 0; i < M; i++) W[w + i] += e * X[i];
+        for (let i = 0; i < NB; i++) { const k = S[i], n = vus[k]; P[k] += (y - P[k]) / (n + 1.4); if (n < 60) vus[k] = n + 1; }
+        c = c * 2 + y; if (c < 256) return -1;
+        const o = c - 256; c = 1; H.pop(); H.unshift(o); depuis++;
+        if (o === 34) { dans = !dans; if (dans) mot = 0; } else if (dans) mot = mele(mot, o);
+        else if (o === 58) { cle = mot; depuis = 0; } else if (o === 123 || o === 91) { pile.push([parent, cle]); parent = cle; mot = depuis = 0; } else if (o === 125 || o === 93) { [parent, cle] = pile.pop() ?? [0, 0]; mot = 0; depuis = 99; }
+        else if (o === 44) { mot = 1; if (depuis < 90) depuis = 50; } else mot = mele(mot, o);
+        situer(); return o;
+      },
+    };
+  }
+  const octets = (t) => new TextEncoder().encode(t), savant = () => { const m = modele(); for (const o of octets(LEXIQUE)) for (let b = 7; b >= 0; b--) { m.prevoir(); m.noter(o >> b & 1); } return m; };
+  /* Chaque bit réduit l'intervalle [bas, haut] selon sa probabilité ; un signe sort dès que les deux bornes commencent pareil. Un octet nul marque la fin. */
+  const coupe = (bas, haut, p) => Math.min(haut - 1, bas + Math.floor((haut - bas) * p));
+  return {
+    serrer(t) {
+      const m = savant(); let bas = 0, haut = 62 ** 8 - 1, s = '';
+      for (const o of [...octets(t), 0]) for (let b = 7; b >= 0; b--) {
+        const y = o >> b & 1, mi = coupe(bas, haut, m.prevoir()); if (y) haut = mi; else bas = mi + 1; m.noter(y);
+        for (let d; (d = Math.floor(bas / TETE)) === Math.floor(haut / TETE);) { s += SIGNES[d]; bas = (bas - d * TETE) * 62; haut = (haut - d * TETE) * 62 + 61; }
+      }
+      for (let k = 1, u = TETE; ; k++, u /= 62) { let v = Math.ceil(bas / u), f = ''; if ((v + 1) * u - 1 > haut) continue; for (; k--; v = Math.floor(v / 62)) f = SIGNES[v % 62] + f; return s + f; }
+    },
+    /** Ce qui suit la fin du code est ignoré : un mot collé derrière ne gêne pas. */
+    ouvrir(s) {
+      const m = savant(), L = []; let bas = 0, haut = 62 ** 8 - 1, v = 0, i = 0; const lu = () => Math.max(0, SIGNES.indexOf(s[i++] ?? '0')); while (i < 8) v = v * 62 + lu();
+      while (L.length < 60000 && i < s.length + 9) {
+        let o = -1; while (o < 0) {
+          const mi = coupe(bas, haut, m.prevoir()), y = v <= mi ? 1 : 0; if (y) haut = mi; else bas = mi + 1; o = m.noter(y);
+          for (let d; (d = Math.floor(bas / TETE)) === Math.floor(haut / TETE);) { bas = (bas - d * TETE) * 62; haut = (haut - d * TETE) * 62 + 61; v = (v - d * TETE) * 62 + lu(); }
+        }
+        if (!o) return new TextDecoder().decode(new Uint8Array(L)); L.push(o);
+      }
+      throw 0;
+    },
+  };
+})();
+/* La suite du code de sauvegarde.
    Les réglages propres à l'appareil (qualité, son…) ne voyagent pas. La partie remplacée est gardée sous « epingle-avant ». */
 {
   const LOCAUX = ['baseMoyenne', 'difficulte', 'hud', 'hudV', 'sensib', 'inverse', 'fluide', 'fps', 'musiqueP', 'foule', 'qualite', 'volume', 'muet', 'epure', 'manuel', 'carte', 'vuConduite'], AVANT = 'epingle-avant', dire = $('#s-note'), zone = $('#s-code');
   const controle = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); };
+  const controle2 = (t) => { let n = parseInt(controle(t), 36), s = ''; for (let i = 0; i < 4; i++) { const c = n % 62; s += c < 36 ? c.toString(36) : (c - 26).toString(36).toUpperCase(); n = Math.floor(n / 62); } return s; };
+  /** Cinq chiffres suffisent aux nombres à virgule (mètres roulés, caisses) : le reste ne ferait qu'allonger le code. */
+  const arrondi = (k, v) => typeof v !== 'number' || Number.isInteger(v) ? v : Math.abs(v) < 1000 ? +v.toPrecision(5) : Math.round(v);
   const coder = () => {
     const p = { ...prefs }; for (const k of LOCAUX) delete p[k];
+    try { const t = JSON.stringify(p, arrondi), d = CODE_COURT.serrer(t); if (CODE_COURT.ouvrir(d) === t) return 'EP2' + controle2(t) + d; } catch { /* le code long prend le relais */ }
     let b = ''; for (const o of new TextEncoder().encode(JSON.stringify(p))) b += String.fromCharCode(o);
     const d = btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); return `EPINGLE1-${d.length.toString(36)}-${controle(d)}-${d}`;
   };
   const objet = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
   /** Partie contenue dans un texte collé ; lève une erreur dont le message est affiché au joueur. */
   const lire = (texte) => {
-    const m = /EPINGLE1-([0-9a-z]+)-([0-9a-z]+)-([\w-]+)/.exec(texte.replace(/\s+/g, '')); if (!m) throw Error(texte.trim() ? "Ce texte n'est pas un code du jeu." : "Colle d'abord ton code dans le cadre.");
-    const n = parseInt(m[1], 36), d = m[3].slice(0, n); if (d.length < n || controle(d) !== m[2]) throw Error('Ce code est incomplet ou abîmé. Copie-le à nouveau en entier.');
-    let p; try { const t = new TextDecoder().decode(Uint8Array.from(atob(d.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))); if (t.includes('<')) throw 0; p = JSON.parse(t); } catch { p = null; }
+    const colle = texte.replace(/\s+/g, ''), m = /EPINGLE1-([0-9a-z]+)-([0-9a-z]+)-([\w-]+)/.exec(colle), court = m ? null : /EP2([0-9A-Za-z]{4})([0-9A-Za-z]+)/.exec(colle); if (!m && !court) throw Error(texte.trim() ? "Ce texte n'est pas un code du jeu." : "Colle d'abord ton code dans le cadre.");
+    const abime = 'Ce code est incomplet ou abîmé. Copie-le à nouveau en entier.'; let clair = null;
+    if (court) { try { clair = CODE_COURT.ouvrir(court[2]); } catch { /* code coupé */ } if (clair === null || controle2(clair) !== court[1]) throw Error(abime); }
+    const n = m && parseInt(m[1], 36), d = m && m[3].slice(0, n); if (m && (d.length < n || controle(d) !== m[2])) throw Error(abime);
+    let p; try { const t = clair ?? new TextDecoder().decode(Uint8Array.from(atob(d.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))); if (t.includes('<')) throw 0; p = JSON.parse(t); } catch { p = null; }
     if (!objet(p) || (p.libre !== undefined && !(objet(p.libre) && Number.isFinite(p.libre.argent)))) throw Error("Ce code n'est pas lisible.");
     for (const k of LOCAUX) delete p[k]; if (!VOITURES[p.voiture]) delete p.voiture; if (!AMBIANCES[p.heure]) delete p.heure; return p;
   };
