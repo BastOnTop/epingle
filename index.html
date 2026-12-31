@@ -7401,7 +7401,7 @@ const libre = !LIBRE ? null : (() => {
   /** Lance-roquettes : tube posé sur l'épaule, dans l'axe de l'avant-bras. La roquette visible disparaît quand il est vide. */
   /** Une seule pièce par matière : moins d'appels de dessin. */
   const souder = (g) => {
-    const L = new Map(); for (const o of g.children) (L.get(o.material) ?? L.set(o.material, []).get(o.material)).push(o.geometry.toNonIndexed()); g.clear();
+    const L = new Map(); for (const o of g.children) (L.get(o.material) ?? L.set(o.material, []).get(o.material)).push(o.geometry.index ? o.geometry.toNonIndexed() : o.geometry); g.clear();
     for (const [mat, G] of L) { const b = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) { const t = new Float32Array(G.reduce((n, q) => n + q.attributes[k].array.length, 0)); let n = 0; for (const q of G) { t.set(q.attributes[k].array, n); n += q.attributes[k].array.length; } b.setAttribute(k, new THREE.BufferAttribute(t, 3)); } g.add(new THREE.Mesh(b, mat)); } return g; };
   const roquetteM = (() => {
     const g = new THREE.Group(), vert = new THREE.MeshStandardMaterial({ color: '#56613a', roughness: .7, metalness: .15 }), rouge = new THREE.MeshStandardMaterial({ color: '#a8452c', roughness: .6, metalness: .1 }), T = (a, b, l, z, m) => new THREE.Mesh(new THREE.CylinderGeometry(a, b, l, 14).rotateX(Math.PI / 2).translate(0, 0, z), m);
