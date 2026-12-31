@@ -1131,13 +1131,13 @@ const CYCLE = (() => {
   // Pièces fermées : elles sont construites loin de la ville (x > 1500) et gardent leur propre éclairage
   ShaderChunk.lights_pars_begin = `uniform sampler2D uOmbV; uniform vec4 uOmbR; uniform float uNuit, uEau, uPl, uTps;
     float ombreVille(vec3 v, vec3 n){ vec3 w = (vec4(v, 0.) * viewMatrix).xyz + cameraPosition, m = (vec4(n, 0.) * viewMatrix).xyz; if (w.x > 1500.) return 0.; vec2 nu = w.xz * .0052 + uTps * vec2(.014, .006); float ng = sin(nu.x + 1.7 * sin(nu.y * .8)) + sin(nu.y * 1.3 + 1.4 * sin(nu.x * .7 + 2.)) + .5 * sin(nu.x * 3.1 + nu.y * 2.3); ng = 1. - .52 * smoothstep(.75, 1.5, ng) * (1. - uNuit); vec2 q = (w.xz + m.xz * 1.5 - uOmbR.xy) * uOmbR.zw; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) return ng;
-      return ng * smoothstep(-.9, .9, w.y - texture2D(uOmbV, q).r); }\n` + base.pars;
+      return ng * dot(smoothstep(vec4(-.9), vec4(.9), w.y - texture2D(uOmbV, q)), vec4(.25)); }\n` + base.pars;
   ShaderChunk.lights_fragment_begin = base.debut.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= ombreV;').replace('IncidentLight directLight;', 'IncidentLight directLight; float ombreV = ombreVille(- vViewPosition, normal); bool dansPiece = cameraPosition.x > 1500.;')
     .replace(/(vec3 irradiance = getAmbientLightIrradiance\( ambientLightColor \);)/, '$1 if (dansPiece) irradiance += vec3(1.62, 1.40, 1.14) * (.72 + .28 * dot(normal, (viewMatrix * vec4(.25, .9, .35, 0.)).xyz));').replace(/irradiance \+= getHemisphereLightIrradiance\( ([^;]*);/, 'if (!dansPiece) irradiance += getHemisphereLightIrradiance( $1; if (!dansPiece) irradiance += uNuit * vec3(.40, .37, .52) * (.72 + .28 * dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));');
   /* heure, horizon, soleil, force, haut, bas, ambiante, halo (4), brume */
   const NUIT = ['#1c1a2b', '#9db8ea', .42, '#6a6ea2', '#7a5a44', 1.2, .16, .13, .22, .4, 1.7], K = [
-    [0, ...NUIT], [5.2, ...NUIT], [5.9, '#4a4458', '#ff9a5a', 0, '#5f6494', '#473b34', .85, .5, .35, .35, .5, 1.7], [6.8, '#b39089', '#ffa468', 2.4, '#8f93c0', '#54463c', .95, 1, .62, .4, .7, 1.6], [8.2, '#cbc6c2', '#ffd8a8', 4.9, '#a9c1ea', '#75644e', 1.18, 1, .8, .56, .7, 1.3], [11, '#b9d3ea', '#fff0d8', 5.9, '#a9ccf6', '#857660', 1.32, 1, .92, .76, .5, 1.05],
-    [16, '#c3d2df', '#ffe2b8', 5.8, '#a8c8f4', '#80705a', 1.28, 1, .87, .66, .68, 1.05], [18, '#d8b9a0', '#ffb468', 5.3, '#aab4e6', '#735a45', 1.15, 1, .72, .44, .8, 1.2], [19.2, '#cf9a8e', '#ff9455', 4.0, '#ac94d8', '#6c4c40', 1.08, 1, .52, .28, .85, 1.35], [20.05, '#7a5870', '#ff6a3a', 0, '#6a64a0', '#50403a', .88, .9, .4, .3, .7, 1.5], [20.9, '#2a2338', '#9db8ea', .25, '#6a68a0', '#74553f', 1.1, .25, .17, .24, .5, 1.65], [21.6, ...NUIT], [24, ...NUIT]];
+    [0, ...NUIT], [5.2, ...NUIT], [5.9, '#4a4458', '#ff9a5a', 0, '#5f6494', '#473b34', .85, .5, .35, .35, .5, 1.7], [6.8, '#b39089', '#ffa468', 2.4, '#8f93c0', '#54463c', .95, 1, .62, .4, .7, 1.6], [8.2, '#d2c9bd', '#ffcd92', 4.9, '#abc2ea', '#86705a', 1.42, 1, .8, .54, .72, 1.3], [11, '#bdd4e6', '#ffe4ba', 5.35, '#abccf4', '#957f66', 1.62, 1, .91, .72, .5, 1.05],
+    [15, '#c2d2dd', '#ffdaa6', 5.35, '#aac9f2', '#937c60', 1.60, 1, .87, .62, .6, 1.05], [17, '#d9c9ae', '#ffc278', 5.6, '#b0bfe8', '#94765a', 1.46, 1, .78, .46, .78, 1.12], [18.3, '#e0b78c', '#ffa958', 5.4, '#b3b0dc', '#8c694e', 1.34, 1, .68, .34, .85, 1.22], [19.2, '#d99a78', '#ff8f42', 4.4, '#aa9ace', '#7a5744', 1.22, 1, .54, .24, .88, 1.35], [20.05, '#7a5870', '#ff6a3a', 0, '#6a64a0', '#50403a', .88, .9, .4, .3, .7, 1.5], [20.9, '#2a2338', '#9db8ea', .25, '#6a68a0', '#74553f', 1.1, .25, .17, .24, .5, 1.65], [21.6, ...NUIT], [24, ...NUIT]];
   const C = K.map((k) => [k[0], ...k.slice(1).map((v) => typeof v === 'string' ? [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16) / 255) : v)]), lu = (i) => { let k = 0; while (C[k + 1][0] <= CY.heure) k++; const u = lisse_(0, 1, (CY.heure - C[k][0]) / (C[k + 1][0] - C[k][0])), a = C[k][i], b = C[k + 1][i]; return typeof a === 'number' ? a + (b - a) * u : a.map((v, j) => v + (b[j] - v) * u); };
   const lisse_ = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, mel = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   const RES = prefs.qualite === 'elevee' ? [1024, 768] : [768, 576], lum = [], SRGB = THREE.SRGBColorSpace; let cibles = null, quad = null, bande = 0, tO = 9, tEnv = 0, envDu = true;
@@ -1166,16 +1166,18 @@ const CYCLE = (() => {
         const vers = (u, b, v) => { u.value += Math.max(-v * dt, Math.min(v * dt, b - u.value)); }; vers(U.uCouv, CY.voulue, CY.voulue ? 1 / 16 : 1 / 30); vers(U.uPl, CY.voulue && U.uCouv.value > .75 ? 1 : 0, 1 / 9); vers(U.uEau, U.uPl.value > .15 ? 1 : .42 * CY.nuit, U.uPl.value > .15 ? U.uPl.value / 14 : 1 / 100); }
       CY.placer(); if (rendu && CY.carteH) { CY.ombrer(dt); CY.reflets(dt); }
     },
-    /** Ombre des immeubles : pour chaque point du plan, hauteur sous laquelle on est à l'ombre. Calculée par bandes. */
+    /** Ombre des immeubles : pour chaque point du plan, hauteur sous laquelle on est à l'ombre. Calculée par bandes.
+        Quatre rayons un peu écartés, un par canal : le bord s'adoucit en s'éloignant de l'immeuble, pour une seule lecture de texture dans les matières (26.25). */
     ombrer(dt) {
       if (!quad) {
-        quad = { s: new THREE.Scene(), c: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), m: new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uH: { value: CY.carteH }, d: { value: new THREE.Vector3() } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-          fragmentShader: `uniform highp sampler2D uH; uniform vec3 d; varying vec2 u; void main(){ float s = -7.; for (int i = 1; i < 61; i++) { float k = float(i) / 60., t = d.z * k * (.35 + .65 * k); s = max(s, texture2D(uH, u + d.xy * t).r - t * ${'uT'}); } gl_FragColor = vec4(s, 0., 0., 1.); }`.replace('uniform vec3 d;', 'uniform vec3 d; uniform float uT;') }) }; quad.m.uniforms.uT = { value: 1 };
+        quad = { s: new THREE.Scene(), c: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), m: new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { uH: { value: CY.carteH }, uE: { value: new THREE.Vector4() }, d: { value: new THREE.Vector3() } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+          fragmentShader: `uniform highp sampler2D uH; uniform vec3 d; uniform vec4 uE; uniform float uT; varying vec2 u;
+          void main(){ vec4 s = vec4(-7.); vec2 e = d.xy, c = uE.xy; for (int i = 1; i < 49; i++) { float k = float(i) / 48., t = d.z * k * (.35 + .65 * k); vec2 p = u + e * t, o = c * t; s = max(s, vec4(texture2D(uH, p - o * 1.5).r, texture2D(uH, p - o * .5).r, texture2D(uH, p + o * .5).r, texture2D(uH, p + o * 1.5).r) - t * uT); } gl_FragColor = s; }` }) }; quad.m.uniforms.uT = { value: 1 };
         const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), quad.m); q.frustumCulled = false; quad.s.add(q);
       }
-      if (!cibles) { cibles = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(...RES, { format: THREE.RedFormat, type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); t.scissorTest = true; return t; }); bande = 0; CY.ombreForcee = true; }
-      tO += dt; if (bande === 0 && tO < .8 && !CY.ombreForcee) return; const NB = 8, tout = CY.ombreForcee;
-      if (bande === 0) { tO = 0; const h = Math.hypot(DIR_SOLEIL.x, DIR_SOLEIL.z), tan = DIR_SOLEIL.y / h; quad.m.uniforms.uT.value = tan; quad.m.uniforms.d.value.set(DIR_SOLEIL.x / h * U.uOmbR.value.z, DIR_SOLEIL.z / h * U.uOmbR.value.w, Math.min(330, 125 / tan)); }
+      if (!cibles) { cibles = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(...RES, { format: THREE.RGBAFormat, type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); t.scissorTest = true; return t; }); bande = 0; CY.ombreForcee = true; }
+      tO += dt; if (bande === 0 && tO < .8 && !CY.ombreForcee) return; const NB = 16, tout = CY.ombreForcee;
+      if (bande === 0) { tO = 0; const h = Math.hypot(DIR_SOLEIL.x, DIR_SOLEIL.z), tan = DIR_SOLEIL.y / h; quad.m.uniforms.uT.value = tan; quad.m.uniforms.d.value.set(DIR_SOLEIL.x / h * U.uOmbR.value.z, DIR_SOLEIL.z / h * U.uOmbR.value.w, Math.min(330, 125 / tan)); const R = U.uOmbR.value; quad.m.uniforms.uE.value.set(-DIR_SOLEIL.z / h * R.z * .032, DIR_SOLEIL.x / h * R.w * .032, 0, 0); }
       const t = cibles[1], avant = rendu.getRenderTarget(), ac = rendu.autoClear; rendu.autoClear = false; const y = Math.floor(RES[1] * bande / NB); t.scissor.set(0, tout ? 0 : y, RES[0], tout ? RES[1] : Math.ceil(RES[1] / NB) + 1); t.viewport.set(0, 0, ...RES); rendu.setRenderTarget(t); rendu.render(quad.s, quad.c); rendu.setRenderTarget(avant); rendu.autoClear = ac;
       if (tout || ++bande >= NB) { bande = 0; cibles.reverse(); U.uOmbV.value = cibles[0].texture; CY.ombreForcee = false; }
     },
@@ -1218,7 +1220,7 @@ const CIEL_LIBRE = `uniform vec3 uBas, uSoleil; uniform sampler2D uBruit; unifor
         j = mix(uBas, vec3(.33, .61, .90), smoothstep(0., .22, h)); j = mix(j, vec3(.055, .245, .60), smoothstep(.08, .95, h)); j = mix(j, vec3(1., .90, .72), .42 * pow(s, 12.) * (1. - .4 * h) + .16 * pow(1. - h, 12.) * (.25 + s));
         float ci = texture2D(uBruit, p * vec2(.5, 1.9) + .37).r * .6 + texture2D(uBruit, p * vec2(1.9, 7.) + .1).r * .4; j = mix(j, vec3(.95, .97, 1.), .34 * smoothstep(.52, .82, ci) * smoothstep(.08, .4, h));
         vec4 nv = d.y > .008 && uCouv < .98 ? cumulus(d, h, p, s) : vec4(0.); float voN = smoothstep(.01, .13, d.y); vec3 nu = nv.a > .01 ? nv.rgb / nv.a : vec3(.9); float cv = nv.a * voN; j = mix(j, mix(uBas, nu, .35 + .65 * smoothstep(.02, .3, h)), cv * .96); j += vec3(1., .93, .78) * (1. - uCouv) * (1. - cv * .85) * (smoothstep(.99955, .9998, s) * (uHdr > .9 ? 41. : 1.) + .5 * pow(s, 420.) + .10 * pow(s, 40.));
-        vec3 cr = mix(j * vec3(.78, .66, .78), mix(vec3(1., .47, .22), vec3(.62, .42, .55), smoothstep(0., .5, h)), .62 * (1. - .7 * h)); cr = mix(cr, nu * vec3(1., .55, .5), cv * .55); j = mix(j, cr, uCre);
+        vec3 cr = mix(j * vec3(.84, .74, .80), mix(vec3(1., .60, .27), vec3(.70, .52, .56), smoothstep(0., .5, h)), .62 * (1. - .7 * h)); cr = mix(cr, nu * vec3(1., .68, .48), cv * .6); j = mix(j, cr, uCre);
       #ifdef PHOTO
         j = mix(j, jp, uPhoto); }
       #endif
@@ -7253,6 +7255,19 @@ const foule = !LIBRE ? null : (() => {
   piece('pantalon', pantalon, [-.21, .03, -.15, .21, 1.03, .15], .0145, jb, M.bas); piece('jupe', jupe, [-.27, .53, -.24, .27, 1.03, .24], .016, [0, 9, 12], M.bas); piece('jambes', jambesNues, [-.20, .05, -.10, .20, .88, .10], .013, jb, M.collant); piece('chaussures', chaussure, [-.18, -.012, -.13, .18, .18, .19], .0095, [10, 11, 13, 14], M.cuir);
   for (const n in COIFFURES) piece(n, COIFFURES[n], BT, .0092, [2], ['casquette', 'bonnet', 'paille', 'casque'].includes(n) ? M.coiffe : M.poil);
 
+  /* ---------- Ombre portée des personnages (26.25) ----------
+     Seuls le joueur et les plus proches en ont une, de jour, avec le corps le plus léger. Ces pièces ne sont dessinées que dans la carte d'ombre :
+     leur calque est vide pour l'image, soleil.shadow le rend juste avant les ombres. */
+  const OMBRES_P = 5, PORTEES = [], profP = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+  profP.onBeforeCompile = (s) => { s.uniforms.uPoses = { value: texPoses };
+    s.vertexShader = greffe(greffe(s.vertexShader, '#include <common>', `#include <common>
+      uniform highp sampler2D uPoses; attribute vec3 aOs, aPoids; attribute float rang; vec4 lu(float c){ return texelFetch(uPoses, ivec2(int(c), int(rang)), 0); }
+      vec3 parOs(float o, vec4 p){ return vec3(dot(lu(o * 3.), p), dot(lu(o * 3. + 1.), p), dot(lu(o * 3. + 2.), p)); }`), '#include <begin_vertex>', `vec4 p0 = vec4(position, 1.); vec3 transformed = parOs(aOs.x, p0) * aPoids.x; if (aPoids.y > 0.) transformed += parOs(aOs.y, p0) * aPoids.y; if (aPoids.z > 0.) transformed += parOs(aOs.z, p0) * aPoids.z;`); };
+  const cacherO = function () { this.layers.mask = 0; };
+  for (const n in LOTS) { if (n === 'mains' || n === 'lunettes' || n === 'sacdos') continue; const g0 = LOTS[n].fin.g, g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'aOs', 'aPoids']) g.setAttribute(k, g0.attributes[k]); g.setIndex(g0.index);
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(OMBRES_P), 1).setUsage(THREE.DynamicDrawUsage), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); g.setAttribute('rang', a); g.instanceCount = 0; m.customDepthMaterial = profP; m.frustumCulled = false; m.castShadow = true; m.visible = false; m.layers.mask = 0; m.onAfterShadow = cacherO; m.userData.passant = true; scene.add(m); PORTEES.push(LOTS[n].ombre = { m, g, a, n: 0 }); }
+  { const maj = soleil.shadow.updateMatrices; soleil.shadow.updateMatrices = function (l) { for (const o of PORTEES) if (o.n) o.m.layers.mask = 1; return maj.call(this, l); }; }
+
   /* ---------- Squelette ---------- */
   const mats = new Float64Array(NOS * 12), PI = Math.PI;
   /** Place l'os o : tourne de (rx, ry, rz) autour de son articulation, dans le repère de son père. ech : échelle [x, y, z]. */
@@ -7421,13 +7436,14 @@ const foule = !LIBRE ? null : (() => {
   /* ---------- Affichage : on range chaque personnage dans les pièces qu'il porte ---------- */
   const disque = (() => { const c = nouvelleToile(); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [t, a] of [[0, .85], [.35, .6], [.7, .18], [1, 0]]) g.addColorStop(t, `rgba(4,5,7,${a})`); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), MAXI); m.frustumCulled = false; m.count = 0; m.renderOrder = 1; scene.add(m); return m; })(), mD = new THREE.Matrix4();
   function afficher(liste, dt, ox, oz) {
-    tour++; for (const n in LOTS) LOTS[n].proche.n = LOTS[n].loin.n = LOTS[n].fin.n = 0; let r = 0;
+    tour++; for (const n in LOTS) LOTS[n].proche.n = LOTS[n].loin.n = LOTS[n].fin.n = 0; let r = 0, nO = 0; for (const o of PORTEES) o.n = 0; const avecO = soleil.castShadow && CYCLE.nuit < .95 && ox < 1400;
     for (const p of liste) {
       if (!p.visible || r >= MAXI) continue; const d = Math.hypot(p.x - ox, p.z - oz); if (d > 46 && CITE.derriere?.(p.x, p.z, 1.6, p.y + 2.6)) continue; animer(p, dt, r); const q = d < (BEAU ? 24 : 13) ? 'proche' : d < (BEAU ? 44 : 30) ? 'loin' : 'fin', X = p.app.pieces;
-      const mettre = (n) => { const l = LOTS[n][q]; l.a.array[l.n++] = r; }; mettre('tete'); mettre('mains'); mettre(X.haut); if (X.haut === 'tshirt' || X.haut === 'debardeur' || X.haut === 'torse') mettre('bras'); if (X.haut === 'debardeur') mettre('torse'); if (X.sac) mettre('sacdos'); if (X.lunettes && d < 45) mettre('lunettes'); if (X.haut !== 'manteau' || X.bas !== 'jupe') mettre(X.bas); if (X.bas === 'jupe' || X.bas === 'short') mettre('jambes'); mettre('chaussures'); if (X.tete) mettre(X.tete);
+      const mettre = (n) => { const l = LOTS[n][q]; l.a.array[l.n++] = r; }; mettre('tete'); mettre('mains'); if (avecO && nO < OMBRES_P && d < 16) { nO++; for (const k of ['tete', X.haut, X.haut === 'tshirt' || X.haut === 'debardeur' ? 'bras' : null, X.bas, X.bas === 'jupe' || X.bas === 'short' ? 'jambes' : null, 'chaussures']) { const l = LOTS[k]?.ombre; if (l) l.a.array[l.n++] = r; } } mettre(X.haut); if (X.haut === 'tshirt' || X.haut === 'debardeur' || X.haut === 'torse') mettre('bras'); if (X.haut === 'debardeur') mettre('torse'); if (X.sac) mettre('sacdos'); if (X.lunettes && d < 45) mettre('lunettes'); if (X.haut !== 'manteau' || X.bas !== 'jupe') mettre(X.bas); if (X.bas === 'jupe' || X.bas === 'short') mettre('jambes'); mettre('chaussures'); if (X.tete) mettre(X.tete);
       const large = 1 + Math.max(p.chute, p.lit ?? 0) * .9; mD.makeScale(large, 1, large); mD.setPosition(p.x, p.solY + .012, p.z); disque.setMatrixAt(r, mD); r++;
     }
     for (const n in LOTS) for (const q of ['proche', 'loin', 'fin']) { const l = LOTS[n][q]; l.g.instanceCount = l.n; l.m.visible = l.n > 0; if (l.n) l.a.needsUpdate = true; }
+    for (const o of PORTEES) { o.g.instanceCount = o.n; o.m.visible = o.n > 0; if (o.n) o.a.needsUpdate = true; }
     disque.count = r; disque.instanceMatrix.needsUpdate = true; texPoses.needsUpdate = true; foule.neuve = texPoses;
   }
   return { point, ROLES, creer, apparence, coul, HEROS, afficher, MAXI, LOTS, get triangles() { return Object.entries(LOTS).map(([n, l]) => [n, l.proche.g.index.count / 3, l.loin.g.index.count / 3]); } };
@@ -12756,7 +12772,7 @@ avancee(.88);
 const QUALITES = {
   faible:  { ratio: () => Math.min(devicePixelRatio, 1) * .75, aa: false, ombres: 0,    zone: 45, densite: .3, vue: 620, detail: 30, herbe: false, vernis: 0,
     desc: 'Image allégée, sans ombres. Pour un ordinateur modeste.' },
-  moyenne: { ratio: () => Math.min(devicePixelRatio, 1),       aa: true, lisse: true,  ombres: 2048, zone: 50, densite: .62, vue: 1000, detail: 50, herbe: true, vernis: 1,
+  moyenne: { ratio: () => Math.min(devicePixelRatio, 1),       aa: true, lisse: true,  ombres: 1280, zone: 50, densite: .62, vue: 1000, detail: 50, herbe: true, vernis: 1,
     desc: 'Ombres et reflets, image nette. Le bon équilibre.' },
   elevee:  { ratio: () => Math.min(devicePixelRatio, 2),       aa: false, ombres: 4096, zone: 65, densite: 1, vue: 1700, detail: 95, herbe: true, vernis: 1,
     post: true,
@@ -12952,11 +12968,12 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
      Sur une capture d'iPhone, les bords étaient en escalier malgré l'anticrénelage demandé à la page. La scène est donc dessinée dans notre propre image, avec
      quatre échantillons par point, puis agrandie à la taille exacte de l'écran par un filtre bicubique, plus net que l'agrandissement du navigateur. */
   let lisseActif = false, L = null, ratioS = 1;
-  const mNet = passe(U({ t: null, uT: new THREE.Vector2() }), `uniform sampler2D t; uniform vec2 uT;
+  const mNet = passe(U({ t: null, uT: new THREE.Vector2(), uG: new THREE.Vector4() }), `uniform sampler2D t; uniform vec2 uT; uniform vec4 uG;
     void main(){ vec2 p = u * uT, c = floor(p - .5) + .5, f = p - c, w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f), w = w1 + w2;
       vec2 a = (c - 1.) / uT, m = (c + w2 / w) / uT, b = (c + 2.) / uT;
       vec4 k = vec4(texture2D(t, m).rgb, 1.) * (w.x * w.y) + vec4(texture2D(t, vec2(m.x, a.y)).rgb, 1.) * (w.x * w0.y) + vec4(texture2D(t, vec2(m.x, b.y)).rgb, 1.) * (w.x * w3.y) + vec4(texture2D(t, vec2(a.x, m.y)).rgb, 1.) * (w0.x * w.y) + vec4(texture2D(t, vec2(b.x, m.y)).rgb, 1.) * (w3.x * w.y);
-      gl_FragColor = vec4(clamp(k.rgb / k.a, 0., 1.), 1.); }`);
+      vec3 q = clamp(k.rgb / k.a, 0., 1.); float g = dot(q, vec3(.3, .59, .11));      // étalonnage du jour : couleurs plus franches, contraste doux, lumières dorées ; rien la nuit
+      q = mix(vec3(g), q, 1. + .12 * uG.w); q = max(mix(q, q * q * (3. - 2. * q), .20 * uG.w), 0.); gl_FragColor = vec4(q + uG.rgb * smoothstep(.15, .8, g), 1.); }`);
   const libererL = () => { L?.dispose(); L = null; };
   function dimensionnerL() {
     if (!lisseActif) return; const w = Math.max(2, Math.floor(innerWidth * ratioS)), h = Math.max(2, Math.floor(innerHeight * ratioS)); if (L && L.width === w && L.height === h) return;
@@ -13027,7 +13044,7 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
     rendre(dt, tout = false) {
       if (LIBRE && foule.neuve) { rendu.initTexture(foule.neuve); foule.neuve = null; }      // envoyée avant de commencer l'image, pas au milieu
       rendu.setRenderTarget(actif && c ? c.scene : L); occlusion?.avant(); try { rendu.render(scene, camera); } finally { occlusion?.apres(); }
-      if (!actif && L) { mNet.uniforms.t.value = L.texture; mNet.uniforms.uT.value.set(L.width, L.height); tracer(mNet, null); }
+      if (!actif && L) { mNet.uniforms.t.value = L.texture; mNet.uniforms.uT.value.set(L.width, L.height); { const j = libre.dedans || libre.piece ? 0 : (1 - CYCLE.nuit) * (1 - .7 * CYCLE.U.uCouv.value), o = j * (1 + 1.2 * CYCLE.U.uCre.value); mNet.uniforms.uG.value.set(.022 * o, .008 * o, -.030 * o, j); } tracer(mNet, null); }
       if (!actif || !c) return;
       if (tout || (!allege && !enPreparation)) reflets(tout);
       const P = camera.projectionMatrix.elements, prof = c.scene.depthTexture, src = c.scene.texture;
