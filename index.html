@@ -708,7 +708,7 @@
   .ca-tete i { height: 6px; background: rgba(121, 201, 138, .26); } .ca-tete em { display: block; height: 100%; background: var(--vert); transition: width .3s; } .ca-tete i.mal em { background: var(--rouge); }
   .ca-mots { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } #causerie button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px 0 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--noir); color: #fff; font: 700 15px/1.12 var(--police); text-align: left; touch-action: manipulation; }
   #causerie button > svg { flex: none; box-sizing: border-box; align-self: stretch; width: 40px; height: auto; padding: 8px; fill: none; stroke: #0f161d; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; color: #0f161d; background: #a5dbae; } #causerie button:active { background: rgba(255, 255, 255, .28); } #causerie kbd { margin-left: auto; opacity: .6; } #causerie button > span { flex: 1; } .tactile #causerie kbd { display: none; }
-  #causerie.drague .ca-tete { --vert: #ff7a9c; } #causerie.drague .ca-tete b { color: #ffc2d1; } #causerie.drague button > svg { background: #ffb3c6; } #causerie.drague button { min-height: 50px; } #causerie.drague button:last-child:nth-child(odd) { grid-column: 1 / 3; min-height: 38px; }
+  #causerie.drague .ca-tete { --vert: #ff7a9c; } #causerie.drague .ca-tete b { color: #ffc2d1; } #causerie.drague button > svg { background: #ffb3c6; } #causerie.drague button { min-height: 50px; } #causerie.drague button > span { padding: 5px 0; } #causerie.drague button:last-child:nth-child(odd) { grid-column: 1 / 3; min-height: 38px; }
   #causerie.attente .ca-mots { min-height: 0; } #hud #replique b { color: var(--vert); margin-right: 3px; } #hud #replique.moi b { color: var(--jaune); }
   #hud.pied:has(#causerie:not([hidden])) :is(#parler, #actions, #btn-arme, #btn-monter, #btn-magasin, #btn-ctx, #btn-voler, #nom-lieu) { visibility: hidden !important; }
   .tactile #hud.libre:has(#causerie:not([hidden])) #replique { top: 17%; bottom: auto; left: 54%; right: auto; width: max-content; max-width: 48vw; margin: 0; transform: translateX(-50%); }
@@ -11368,7 +11368,7 @@ const libre = !LIBRE ? null : (() => {
   function phrasesDrague() {
     const { p, dr: d } = ca, partir = ['retour', 'S\'arrêter là', () => echangeCa(piocher(DR.stop), piocher(DR.stopElle), { ...finirDrague(p, .4), geste: 'salut' })];
     if (d.n >= d.max) return [['numero', 'Demander son numéro', demanderNumero], partir];
-    if (!d.choix) tirerTons(d); return [...d.choix.map(([k, t]) => [TONS[k][0], t, () => repondreDrague(k, t)]), partir];
+    if (!d.choix) tirerTons(d); return [...d.choix.map(([k, t]) => [TONS[k][0], t.replace(/ (?=[?!:;])/g, '\u00a0'), () => repondreDrague(k, t)]), partir];
   }
   /* Les numéros obtenus : sac.numeros = [{ n prénom, g goût, a âge, t tenue }]. Chacune rejoint l'appli Amis, on peut l'appeler et sortir avec elle. */
   sac.numeros ??= []; const COUL_N = ['peau', 'poil', 'cHaut', 'cBas', 'cuir', 'cSec', 'cSac', 'collant'];
