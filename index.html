@@ -2135,6 +2135,23 @@ const texHalo = (() => {
   for (const [t, a] of [[0, 1], [.12, .55], [.3, .2], [.6, .05], [1, 0]]) g.addColorStop(t, `rgba(255,255,255,${a})`);
   x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c);
 })();
+/* Relief commun aux façades avec ou sans photos : mv, couleur du mur ; pierre, couleur des encadrements */
+const RELIEF = `        float gt = alea(vec3(graineI, 8., 2.)), dX = min(f.x, 1. - f.x) - m.x, dansX = smoothstep(-fw.x, fw.x, dX + .035), hc = vTaille.y - vL.y, kc = .5 + .8 * gt, reste = mod(vTaille.y - 5., et), sousT = step(max(kc, reste < 2.6 ? reste : 0.), hc);      // pas de rangée de fenêtres coupée par le toit
+        mv *= mix(1., gt < .18 ? 1.10 : gt < .5 ? .92 : 1., step(.5, gI.y));
+        if (betonF) {
+          float bas = m.y - f.y, haut_ = f.y - 1. + m.z, coin = min(u, larg - u);
+          if (typ > .34 && v > 5.) { float la = .42 + .24 * step(.5, fract(v / .9)); mv = mix(mv, pierre * (1. - .3 * smoothstep(.08, .02, abs(fract(v / .45) - .5) * .45) * net), smoothstep(la + fwidth(u), la, coin)); }      // chaînes d'angle
+          float appui = dansX * smoothstep(-fw.y, fw.y, bas) * smoothstep(.055 + fw.y, .055, bas), lint = dansX * smoothstep(-fw.y, fw.y, haut_) * smoothstep(.075 + fw.y, .075, haut_), jamb = smoothstep(-fw.x, fw.x, -dX) * dansX * step(bas, .055) * step(haut_, .075);
+          mv *= 1. - .42 * dansX * smoothstep(.17, .05, bas) * step(0., bas); mv = mix(mv, pierre * 1.08, max(max(appui, lint), jamb));
+          if (volF) { float lv = .26 * (1. - 2. * m.x) + .035, vo = smoothstep(-fw.x, fw.x, -dX - .012) * smoothstep(fw.x, -fw.x, -dX - lv) * smoothstep(fw.y, -fw.y, max(bas, haut_) - .004) * (1. - clos), lam = 1. - .40 * step(fract(f.y * et / .11), .32) * smoothstep(.012, .004, fw.y);
+            mv *= 1. - .30 * smoothstep(lv + .05, lv, -dX) * step(max(bas, haut_ + .03), .03) * step(dX, 0.); mv = mix(mv, volC * lam * mix(1.35, 1., uNuit), vo); if (clos > .5) { diffuseColor.rgb = mix(diffuseColor.rgb, volC * lam * (1. - .6 * smoothstep(.03, .0, abs(g.x - .5))) * mix(1.35, 1., uNuit), fen); verreF = 0.; } }
+          float ba2 = step(.55, fract(gt * 9.7)) * smoothstep(.05 + fw.y, .05, f.y) * step(5., v); mv = mix(mv, pierre, ba2);      // bandeau d'étage
+          float cadreF = fen * (1. - clos) * (1. - step(.055, min(g.x, 1. - g.x)) * step(.03, min(g.y, 1. - g.y)) * step(.022, abs(g.x - .5)) * step(.014, abs(g.y - .70))) * smoothstep(.09, .03, fw.x); vec3 huis = gz < .5 ? vec3(.42, .41, .38) : vec3(.07, .07, .075); diffuseColor.rgb = mix(diffuseColor.rgb, huis, cadreF); lueurF *= 1. - cadreF; verreF *= 1. - cadreF;
+        } else if (gI.y > .5) { float dalle = smoothstep(.09 + fw.y, .09, f.y); mv = mix(mv, pierre * .9, dalle * .8); mv *= 1. - .38 * smoothstep(.80, 1., f.y); }
+        // Épaisseur du mur autour de la vitre, ombre du linteau, ombres sous les balcons et sous la corniche
+        mv = mix(mv, (betonF ? pierre * .62 : mv * .55) * (fr.y > 1. - m.z ? .55 : 1.), ebr); float ombV = 1. - .55 * smoothstep(m.z + .16, m.z, 1. - fr.y) * net * step(.5, gI.y); diffuseColor.rgb *= mix(1., ombV, fen); lueurF *= mix(1., .5 + .5 * ombV, fen);
+        fen *= sousT; verreF *= sousT; lueurF *= sousT; float ligneC = smoothstep(.05, .0, abs(hc - kc * .45)); mv = mix(mv, pierre * (gI.y < .5 ? .55 : 1.05) * (1. - .45 * ligneC), step(hc, kc));
+        diffuseColor.rgb = mix(mv, diffuseColor.rgb, fen); { float omb = 1. - .50 * smoothstep(1.7, .45, hc); if (balF && balcF(id + vec2(0., 1.), nbF, mot, et)) omb *= 1. - .62 * smoothstep(1.5, .15, (1. - f.y) * et) * smoothstep(1.55, 1.1, abs(f.x - .5) * trame); diffuseColor.rgb *= omb; lueurF *= .4 + .6 * omb; }`;
 /* Façades calculées au pixel : trames de fenêtres, pièces en trompe-l'œil derrière les vitres, boutiques au pied.
    graine : hasard propre à l'immeuble, style (0 verre, 1 béton, 2 bandeaux), teinte, part de fenêtres allumées. */
 const shaderFacade = (s) => {
@@ -2168,17 +2185,35 @@ attribute vec4 graine; varying vec4 vG; varying vec3 vL, vNl, vCam, vTaille;
       float metierV(float i){ return 0.; }
     #endif
     float alea(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+    bool balcF(vec2 id, float n, float mot, float et){ if (id.y < -.5 || id.y > 6.5 || 10.6 + id.y * et >= vTaille.y) return false; float i = n - 1. - id.x; return mot < 1.5 ? mod(i, 2.) > .5 : mot < 2.5 ? i > .5 && i < n - 1.5 : mod(i + id.y, 2.) > .5; }      // même règle que « avecBalcon », côté décor
     vec3 neon(float t){ t = fract(t); return t < .2 ? vec3(1., .10, .42) : t < .4 ? vec3(.08, .62, 1.) : t < .55 ? vec3(1., .42, .06) : t < .7 ? vec3(.55, .16, 1.) : t < .85 ? vec3(.10, 1., .62) : vec3(1., .86, .62); }`), '#include <color_fragment>', `#include <color_fragment>
     lueurF = vec3(0.); verreF = 0.; vec4 gI = floor(vG * 1000. + .5) / 1000.; float graineI = floor(vG.x * 1000. + .5) * .37; bool flanc = abs(vNl.y) < .5;
     if (flanc) {
       bool cx = abs(vNl.x) > .5; float larg = cx ? vTaille.z : vTaille.x, u = (cx ? vL.z * sign(vNl.x) * -1. : vL.x * sign(vNl.z)) + larg * .5, v = vL.y - vBase;
       vec3 vue = normalize(vL - vCam); vec2 dirF = vec2(cx ? vue.z * sign(vNl.x) * -1. : vue.x * sign(vNl.z), vue.y); float prof = max(.04, -dot(vue, vNl));
       float trame = gI.y < .5 ? 1.7 : gI.y < 1.5 ? 3.1 : 4.2, et = 3.5; trame = larg / max(1., floor(larg / trame)); vec2 q = vec2(u / trame, (v - 5.) / et), id = floor(q), f = fract(q), fw = fwidth(q); float face = floor(dot(vNl, vec3(1., 0., 2.)) + .5); idV = id + face * 17.; teinteV = gI.y; graineF = gI.z; flancF = 1.;
-      vec2 m = gI.y < .5 ? vec2(.045, .10) : gI.y < 1.5 ? vec2(.20, .24) : vec2(.03, .28); vec2 a = smoothstep(m - fw, m + fw, f) * smoothstep(m - fw, m + fw, 1. - f); float fen = a.x * a.y; fen = mix(fen, (1. - 2. * m.x) * (1. - 2. * m.y), smoothstep(.35, 1.1, max(fw.x, fw.y)));
+      /* Relief (26.26). m : marges de la fenêtre (côtés, bas, haut), différentes d'un immeuble à l'autre ; devant un balcon, porte-fenêtre.
+         La vitre est en retrait dans le mur : le regard est prolongé jusqu'à elle, et ce qui sort de l'ouverture est l'épaisseur du mur. Ni texture ni géométrie. */
+      float gz = alea(vec3(graineI, 5., 1.)), typ = fract(gz * 7.3), mot = gI.y > .5 && gI.y < 1.5 ? floor(fract(gI.y) * 10. + .5) : 0., nbF = floor(larg / trame + .5), fwm = max(fw.x, fw.y), fin_ = smoothstep(.35, 1.1, fwm), net = smoothstep(.30, .10, fwm);
+      bool betonF = gI.y > .5 && gI.y < 1.5, balF = mot > .5 && vNl.z > .5, volF = betonF && typ < .70 && alea(vec3(graineI, 37., 2.)) > .42;
+      vec3 m = gI.y < .5 ? vec3(.045, .10, .10) : betonF ? (typ < .34 ? vec3(.21, .24, .22) : typ < .70 ? vec3(.27, .15, .13) : vec3(.14, .26, .20)) : vec3(.03, .30, .24);
+      if (balF && balcF(id, nbF, mot, et)) m.y = .035;
+      vec2 a = smoothstep(m.x - fw.x, m.x + fw.x, vec2(f.x, 1. - f.x)), b_ = smoothstep(m.yz - fw.y, m.yz + fw.y, vec2(f.y, 1. - f.y)); float ouv = a.x * a.y * b_.x * b_.y;
+      vec2 fr = f + clamp(dirF / prof, -3.5, 3.5) * (gI.y < .5 ? .05 : betonF ? .24 : .17) / vec2(trame, et) * net; a = smoothstep(m.x - fw.x, m.x + fw.x, vec2(fr.x, 1. - fr.x)); b_ = smoothstep(m.yz - fw.y, m.yz + fw.y, vec2(fr.y, 1. - fr.y));
+      float fen = ouv * a.x * a.y * b_.x * b_.y, ebr = (ouv - fen) * (1. - fin_); fen = mix(fen, (1. - 2. * m.x) * (1. - m.y - m.z), fin_);
+      // Derrière chaque vitre : rideaux tirés sur les côtés, voilage, store plus ou moins baissé, ou rien ; quelques volets fermés
+      vec2 g = clamp((fr - m.xy) / vec2(1. - 2. * m.x, 1. - m.y - m.z), 0., 1.), fg = fw * 1.6 + .004; float hr = alea(vec3(id.yx, 81. + graineI + face)), h2 = fract(hr * 43.7), h3 = fract(hr * 317.3), tis = 0., clos = 0., fin2 = smoothstep(.05, .015, fw.x); vec3 cT = h3 < .35 ? vec3(.62, .57, .48) : h3 < .6 ? vec3(.68, .68, .66) : h3 < .75 ? vec3(.60, .40, .20) : h3 < .88 ? vec3(.30, .38, .48) : vec3(.55, .28, .24);
+      if (betonF) {
+        if (volF && hr > .93) clos = 1.;
+        else if (hr < .42) { tis = smoothstep(fg.x, -fg.x, min(g.x, 1. - g.x) - .15 - .22 * h2); cT *= 1. + .24 * sin(g.x * 70.) * fin2; }
+        else if (hr < .58) { tis = .55; cT = vec3(.66, .65, .62) * (1. + .10 * sin(g.x * 90.) * fin2); }
+        else if (hr < .80) { float yb = .85 - .7 * h2; tis = smoothstep(-fg.y, fg.y, g.y - yb); cT = mix(cT, vec3(.62, .60, .55), .6) * (1. - .22 * step(fract(g.y * 13.), .3) * fin2); }
+      } else { float bd = alea(vec3(id.y, graineI, 85.)); if (hr < .52) { tis = smoothstep(-fg.y, fg.y, g.y - (bd < .4 ? .55 : .95 - .8 * h2)) * (gI.y < .5 ? .55 : .85); cT = mix(vec3(.46, .47, .48), vec3(.60, .57, .50), h3) * (1. - .2 * step(fract(g.y * 16.), .3) * fin2); } }
+      vec3 volC = gz < .22 ? vec3(.055, .16, .11) : gz < .45 ? vec3(.10, .21, .33) : gz < .62 ? vec3(.24, .11, .055) : gz < .82 ? vec3(.36, .37, .36) : vec3(.40, .09, .07);
       float h = alea(vec3(id, graineI + face * 7.)), bureau = step(.86, alea(vec3(id.y, graineI, 3.))), part = gI.w, allume = step(1. - max(part, bureau * .8), h);
       vec3 lampe = mix(vec3(1., .62, .30), mix(vec3(1., .88, .70), vec3(.72, .86, 1.), step(.6, alea(vec3(id, 9.)))), step(.35, alea(vec3(id.yx, 4.)) + bureau)); lampe = mix(lampe, neon(h * 7.), step(.965, alea(vec3(id, 21.))));
       // Pièce derrière la vitre : on cherche quel mur, sol ou plafond le regard rencontre
-      vec3 piece = vec3(.5); float pres = smoothstep(150., 45., length(vViewPosition));
+      vec2 gP = (g - vec2(.5, .72)) * vec2(1., 1.25); vec3 piece = vec3(.26 + .52 * exp(-5. * dot(gP, gP))); float pres = smoothstep(150., 45., length(vViewPosition));
       #ifdef FIN
       if (pres > 0. && allume > .5) {
         vec2 taille = vec2(trame, et), p = f * taille; vec3 d3 = vec3(dirF, prof); vec2 tm = (mix(vec2(0.), taille, step(0., d3.xy)) - p) / (abs(d3.xy) + 1e-4) * sign(d3.xy); float tz = 4.2 / prof, t = min(min(tm.x, tm.y), tz); vec3 k = vec3(p, 0.) + d3 * t;
@@ -2188,9 +2223,9 @@ ${LIBRE && BEAU ? `        if (tz <= t + .001) { float me = alea(vec3(id, 71.)),
         float q3 = alea(vec3(id, 61. + graineI)); if (q3 > .86) { float tp = 1.5 / prof; vec2 c = p + d3.xy * tp - vec2(taille.x * (.35 + .3 * fract(q3 * 57.)) + .10 * sin(uTemps * .23 + q3 * 90.), 0.); if (tp < t && (length((c - vec2(0., 1.98)) / vec2(.10, .13)) < 1. || length((c - vec2(0., 1.40)) / vec2(.25, .44)) < 1. || (abs(c.x) < .17 && c.y < 1.4))) piece *= .16; }` : ''}
       }
       #endif
-      vec3 mur = gI.y < .5 ? vec3(.035, .040, .050) : mix(vec3(.17, .15, .13), vec3(.10, .115, .13), gI.z);${LIBRE && !VILLEPH ? ' mur *= mix(2.6, 1., uNuit);' : ''} diffuseColor.rgb = mix(mur * (.8 + .4 * alea(vec3(floor(v * 1.4), floor(u * .8), 2.)) * .4), vec3(.012, .016, .022), fen);
-${LIBRE && BEAU ? `      float mtV = gI.y > 1.5 ? 1. - smoothstep(.035 + fwidth(u) * .7, .022, abs(fract(f.x * 3.) - .5 - .5 * sign(fract(f.x * 3.) - .5)) * trame / 3.) * smoothstep(.12, .03, fw.x) : 1.; diffuseColor.rgb = mix(vec3(.10, .105, .11), diffuseColor.rgb, mix(1., mtV, fen)); fen *= mtV;
-` : ''}      verreF = fen; lueurF = lampe * piece * fen * allume * 1.05;${LIBRE && BEAU ? `
+      vec3 mur = gI.y < .5 ? vec3(.035, .040, .050) : mix(vec3(.17, .15, .13), vec3(.10, .115, .13), gI.z);${LIBRE && !VILLEPH ? ' mur *= mix(2.6, 1., uNuit);' : ''} diffuseColor.rgb = mix(mur * (.8 + .4 * alea(vec3(floor(v * 1.4), floor(u * .8), 2.)) * .4), mix(vec3(.012, .016, .022), cT * .62, tis), fen);
+${LIBRE ? `      float mtV = gI.y > 1.5 ? 1. - smoothstep(.035 + fwidth(u) * .7, .022, abs(fract(f.x * 3.) - .5 - .5 * sign(fract(f.x * 3.) - .5)) * trame / 3.) * smoothstep(.12, .03, fw.x) : 1.; diffuseColor.rgb = mix(vec3(.10, .105, .11), diffuseColor.rgb, mix(1., mtV, fen)); fen *= mtV;
+` : ''}      verreF = fen * (1. - .82 * tis); lueurF = lampe * piece * fen * allume * 1.05 * mix(vec3(1.), cT * 1.25, tis) * (1. - clos);${LIBRE && BEAU ? `
       { float q1 = alea(vec3(id.yx, 51. + graineI)), q2 = alea(vec3(id, 53. + graineI)), feuV = smoothstep(q1 * .82 + .10, q1 * .82 + .13, uNuit) * (1. - smoothstep(q2 * 1.15, q2 * 1.15 + .03, uTard)); if (fract(q1 * 37.) > .90) lueurF *= vec3(.45, .70, 1.25) * (.55 + .45 * alea(vec3(floor(uTemps * 3.5 + q2 * 9.), q2, 1.))); lueurF *= feuV / max(.3, uNuit); }` : ''} lueurF += vec3(.010, .012, .020) * fen;
       // Rez-de-chaussée : vitrines et enseignes en bandeau
       if (v < 5.) {
@@ -2198,26 +2233,23 @@ ${LIBRE && BEAU ? `      float mtV = gI.y > 1.5 ? 1. - smoothstep(.035 + fwidth(
         diffuseColor.rgb = mix(vec3(.05), vec3(.015), vit); verreF = vit; float et2 = floor(v * 1.25), ob = alea(vec3(floor(u * 2.6), et2, floor(hb * 99.))), ray = v > 2.9 ? 1.5 : .28 + .62 * step(fract(v * 1.25), .25 + .6 * ob) * step(.12, fract(u * 2.6)) * (.5 + ob) + .5 * smoothstep(.12, .0, fract(v * 1.25));
         lueurF = mix(cn, vec3(1., .80, .56), .3 + .6 * step(.4, fract(hb * 13.))) * vit * ray * ouvert * (.65 + .55 * smoothstep(0., 3.4, v)); float bd = smoothstep(3.75, 3.85, v) * smoothstep(4.75, 4.65, v) * smoothstep(.05, .06, fb) * smoothstep(.95, .94, fb); lueurF += cn * bd * ouvert * (kM > .5 ? 0. : 1.) * (.35 + 1.3 * step(.42, alea(vec3(floor(u * 2.2), floor(hb * 99.), 6.))) * smoothstep(4., 4.08, v) * smoothstep(4.52, 4.44, v));
       }
-${!VILLEPH ? '' : `      {
-        float gz = alea(vec3(graineI, 5., 1.)), loinV = length(vViewPosition), lod = clamp(log2(loinV * .045), 0., 7.); vec2 pm = vec2(u + graineI * 3.1, v); vec3 pierre = phv(pm * .36, 4.) * .62, mv; float ech = .36, co = 4.;
+${!VILLEPH ? `      if (v >= 5.) {      // sans photos (qualité Faible) : enduits de couleur, soubassement et encadrements peints
+        float jour_ = mix(1., .40, uNuit), gp = alea(vec3(graineI, 23., 5.)); vec3 pierre = vec3(.50, .46, .39) * jour_, mv = gI.y < .5 ? mix(vec3(.13, .15, .18), vec3(.20, .18, .16), gz) : betonF ? (gp < .16 ? vec3(.60, .40, .19) : gp < .30 ? vec3(.46, .20, .13) : gp < .46 ? vec3(.64, .56, .41) : gp < .58 ? vec3(.36, .44, .50) : gp < .72 ? vec3(.58, .32, .20) : gp < .84 ? vec3(.38, .45, .33) : vec3(.66, .63, .58)) : mix(vec3(.46, .42, .36), vec3(.34, .37, .41), gI.z);
+        mv *= jour_ * (.94 + .10 * alea(vec3(floor(v * 1.4), floor(u * .5), 2.)) * net) * (.84 + .16 * smoothstep(5., 9., v));
+${RELIEF}
+      }
+` : `      {
+        float loinV = length(vViewPosition), lod = clamp(log2(loinV * .045), 0., 7.); vec2 pm = vec2(u + graineI * 3.1, v); vec3 pierre = phv(pm * .36, 4.) * .62, mv; float ech = .36, co = 4.;
         if (gI.y < .5) { mv = pierre * ${LIBRE ? 'mix(vec3(.62, .66, .72), vec3(.20, .22, .26), uNuit)' : 'vec3(.20, .22, .26)'}; }
         else if (gI.y < 1.5) { co = gz < .34 ? 0. : gz < .62 ? 1. : gz < .82 ? 2. : 3.; ech = co < .5 ? .85 : co < 1.5 ? .42 : co < 2.5 ? .24 : .40; mv = phv(pm * ech, co); if (co < .5) mv *= mix(vec3(1.05, .92, .86), vec3(.62, .50, .46), step(.17, gz)); if (co > 1.5 && co < 2.5) mv = mix(vec3(dot(mv, vec3(.33))), mv, .55) * mix(vec3(1.05, .92, .74), vec3(.86, .94, 1.02), step(.72, gz)); if (co > 2.5) { mv *= vec3(2.1, 2., 1.9);${LIBRE ? ' float gp = alea(vec3(graineI, 23., 5.)); mv *= gp < .22 ? vec3(1.20, .84, .80) : gp < .42 ? vec3(.80, 1.10, .98) : gp < .62 ? vec3(1.20, 1.06, .74) : gp < .80 ? vec3(.80, .98, 1.18) : vec3(1.08);' : ''} } }
         else { mv = pierre * mix(vec3(.62, .59, .54), vec3(.42, .45, .50), gI.z); }
         #ifdef FIN
           if (loinV < 45.) { float e = .012; float dl = dot(phv(pm * ech, co) - phv((pm + vec2(0., e)) * ech, co), vec3(.33)); mv *= 1. + clamp(dl * 3.2, -.45, .55) * smoothstep(45., 12., loinV); }
         #endif
-        ${LIBRE ? 'mv *= mix(1.5, 1., uNuit); mv = max(vec3(0.), mix(vec3(dot(mv, vec3(.33))), mv, 1. + .45 * (1. - uNuit)));' : ''}
+        ${LIBRE ? 'mv *= mix(1.5, 1., uNuit); mv = max(vec3(0.), mix(vec3(dot(mv, vec3(.33))), mv, 1. + .45 * (1. - uNuit))); mv.g = min(mv.g, max(mv.r * .88, mv.b)); mv.b = max(mv.b, mv.g * .48);' : ''}
         // Coulures sous les appuis et salissure du bas
         ${BEAU ? 'mv *= .80 + .30 * phl(vec2(u * .05, v * .012), 2., 1.).r;' : 'mv *= .92;'} mv *= .72 + .28 * smoothstep(5., 8., v);
-        vec2 dF = min(f, 1. - f) - m; float dansX = smoothstep(-fw.x, fw.x, dF.x + .035);
-        if (gI.y > .5 && gI.y < 1.5) {
-          float appui = dansX * smoothstep(m.y - .075 - fw.y, m.y - .075, f.y) * smoothstep(m.y + fw.y, m.y, f.y), lint = dansX * smoothstep(1. - m.y - fw.y, 1. - m.y, f.y) * smoothstep(1. - m.y + .085 + fw.y, 1. - m.y + .085, f.y); mv = mix(mv, pierre * .95, max(appui, lint * .9)); mv *= 1. - .45 * dansX * smoothstep(m.y - .13, m.y - .075, f.y) * (1. - appui) * step(f.y, m.y);
-          vec2 g = (f - m) / (1. - 2. * m); float cadreF = fen * (1. - step(.055, min(g.x, 1. - g.x)) * step(.035, min(g.y, 1. - g.y)) * step(.022, abs(g.x - .5)) * step(.016, abs(g.y - .68))) * smoothstep(.09, .03, fw.x); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .33, .31) * step(gz, .5) + vec3(.03), cadreF); lueurF *= 1. - cadreF; verreF *= 1. - cadreF; lueurF *= 1. - .55 * fen * smoothstep(.86, 1., g.y);
-        } else { float dalle = smoothstep(.09 + fw.y, .09, f.y); mv = mix(mv, pierre * .8, dalle * .8); mv *= 1. - .35 * smoothstep(.16, .09, f.y) * (1. - dalle); }
-        float gt = alea(vec3(graineI, 8., 2.)); if (gI.y > .5) mv *= gt < .18 ? vec3(1.12, 1.04, .88) : gt < .34 ? vec3(1.14, .88, .74) : gt < .48 ? vec3(.82, .94, 1.08) : gt < .60 ? vec3(.90, 1.02, .86) : gt < .70 ? vec3(.66, .64, .66) : vec3(1.);
-        float hc = vTaille.y - vL.y, kc = .5 + .8 * gt, reste = mod(vTaille.y - 5., et), sousT = step(max(kc, reste < 2.6 ? reste : 0.), hc); fen *= sousT; verreF *= sousT; lueurF *= sousT;      // pas de rangée de fenêtres coupée par le toit
-        float ligneC = smoothstep(.05, .0, abs(hc - kc * .45)); mv = mix(mv, pierre * (gI.y < .5 ? .55 : 1.12) * (1. - .45 * ligneC), step(hc, kc)); mv *= 1. - .5 * smoothstep(kc + .5, kc, hc) * step(kc, hc);
-        diffuseColor.rgb = mix(mv, diffuseColor.rgb, fen);
+${RELIEF}
         if (v < 5.) {
           float lb = larg / max(1., floor(larg / 7.5)), b = u / lb, ib = floor(b), x = fract(b) * lb, hb = alea(vec3(ib, graineI, face)), kM = metierV(ib), ouvert = abs(kM - 4.) < .5 ? 0. : kM > .5 ? 1. : step(.22, hb), gC = kM > .5 ? (kM < 1.5 ? 0. : 1.) : fract(hb * 53.), gH = kM > .5 ? (kM < 2.5 ? 0. : 1.) : fract(hb * 23.); vec3 cn = neon(hb * 3.7 + gI.z), lum = mix(cn, vec3(1., .80, .58), .55 + .4 * step(.4, fract(hb * 13.)));
           float bx = smoothstep(.30, .33, x) * smoothstep(.30, .33, lb - x), vit = bx * smoothstep(.45, .48, v) * smoothstep(3.52, 3.49, v), mont = (1. - smoothstep(.05, .03, abs(x - lb * .33))) * (1. - smoothstep(.05, .03, abs(x - lb * .67))) * (1. - smoothstep(.045, .03, abs(v - 2.75)));
@@ -2247,7 +2279,7 @@ ${LIBRE ? `              { float tp = .85 / prof; if (${BEAU ? '' : 'loinV < 22.
         lueurF += diffuseColor.rgb * (1. - verreF) * (vec3(1.45, .98, .62) * exp(-max(v, 0.) / 9.) * .42 + mix(vec3(.42, .30, .60), vec3(.28, .36, .60), gz) * (.10 + .34 * exp(-max(v, 0.) / 26.)));
       }`}
       // Couronnement lumineux de certaines tours, et lueur de la rue sur le bas des façades
-      float ht = vTaille.y - (vL.y - 0.); if (gI.x > .5) lueurF += neon(gI.z * 5.3) * 2.4 * (smoothstep(.28, .2, abs(ht - .7)) + step(.9, gI.x) * (smoothstep(.16, .1, abs(u - .5)) + smoothstep(.16, .1, abs(larg - u - .5))) * step(6., v));
+      float ht = vTaille.y - vL.y; if (gI.x > .5) lueurF += neon(gI.z * 5.3) * 2.4 * (smoothstep(.28, .2, abs(ht - .7)) + step(.9, gI.x) * (smoothstep(.16, .1, abs(u - .5)) + smoothstep(.16, .1, abs(larg - u - .5))) * step(6., v));
       lueurF += diffuseColor.rgb * (vec3(1.5, .98, .58) * exp(-max(v, 0.) / 6.) * .75 + vec3(.45, .32, .62) * exp(-max(v, 0.) / 20.) * .28);
     } else { diffuseColor.rgb = vec3(.030, .032, .038);${LIBRE && VILLEPH ? `
       if (vNl.y > .5) { vec2 q = vL.xz; float h1 = alea(vec3(graineI, 3., 7.)), h2 = alea(vec3(graineI, 11., 2.)); vec3 gr = phv(q * .27 + h1 * 7., 4.); float gg = dot(gr, vec3(.4)); vec3 b = h1 < .34 ? vec3(.40, .38, .35) : h1 < .6 ? vec3(.20, .20, .21) : h1 < .82 ? vec3(.55, .54, .50) : vec3(.36, .22, .16); b *= (.55 + 1.1 * gg) * .66;
@@ -4036,6 +4068,9 @@ function decorVille() {
     m.computeBoundingSphere(); if (LIBRE) m.boundingSphere.radius += 6; parent.add(m); return m;
   };
   if (LIBRE) CITE.commerces = ouvrirCommerces(facades);
+  /* Balcons (26.26) : le dessin choisi pour un immeuble est écrit dans sa graine (style 1,1 à 1,3), le nuanceur y met portes-fenêtres et ombres */
+  const avecBalcon = (f, i, j) => j >= 0 && j < 7 && 10.6 + j * 3.5 < f.b0.H && (f.motif === 1 ? i % 2 === 1 : f.motif === 2 ? i > 0 && i < f.nb - 1 : (i + j) % 2 === 1);
+  if (LIBRE) { const al = hasard(7331); for (const f of facades) { const b = f.b0, a = al(), k = 1 + Math.floor(al() * 3); if (!b || b.trou || b.g[1] !== 1 || !f.A.at) continue; if (a < .66) { f.motif = k; f.nb = Math.max(1, Math.floor(f.L / 3.1)); b.g[1] = 1 + k / 10; } } }
   if (LIBRE) { CITE.relever([...blocs, ...CITE.blocs2]); CITE.pleins = blocs; }
   { const T = new Map(); for (const b of blocs) { if (b.trou) { poserBlocs([b], scene, matFacade, gPercee(b.trou)); continue; } const k = Math.floor(b.x / 170) + ':' + Math.floor(b.z / 170); T.has(k) ? T.get(k).push(b) : T.set(k, [b]); } for (const t of T.values()) poserBlocs(t, scene, matFacade); }
 
@@ -4058,10 +4093,55 @@ function decorVille() {
   for (const f of facades) {
     const A = f.A ?? pt(f.s), l0 = f.A ? 0 : f.c > 0 ? 14.8 : -33.4, vers = -f.c, cap = Math.atan2(A.tx, A.tz), poser = A.at ?? ((ds, l) => ({ x: A.x + A.tx * ds + A.rx * l, z: A.z + A.tz * ds + A.rz * l, cap }));
     for (let k = 0; k < 2; k++) if (rnd() < (k ? .45 : .85)) { const h = Math.min(entre(5, 9.5), f.H - 7), l = h / 4 * 1.05; const dsE = (k ? entre(.2, .42) : entre(-.42, .05)) * f.L, qE = poser(dsE, l0 + vers * (l / 2 + .35)), mE = poser(dsE, l0), aE = qE.cap + Math.PI; drapeaux.push({ ...qE, mx: mE.x, mz: mE.z, mur: Math.sign((mE.x - qE.x) * Math.cos(aE) - (mE.z - qE.z) * Math.sin(aE)), get ry() { return this.cap + Math.PI; }, y: 6 + h / 2 + entre(0, 2.5), l, h, n: Math.floor(rnd() * 16) }); }
-    if (rnd() < .7) { const l = entre(5, 9); plats.push({ ...(A.plaquer ? A.plaquer(entre(-.2, .2) * f.L, l, .22) : poser(entre(-.2, .2) * f.L, l0 + vers * .22)), y: 5.2 + l / 4 + entre(.2, 2), get ry() { return this.cap + f.c * 1.5708; }, l, h: l / 2, n: Math.floor(rnd() * 16) }); }
-    if (f.H > 38 && rnd() < .5) ecrans.push({ ...(A.plaquer ? A.plaquer(0, f.L * .7, .3) : poser(0, l0 + vers * .3)), y: entre(16, 24), get ry() { return this.cap + f.c * 1.5708; }, l: f.L * .7, h: entre(8, 13), n: rnd() });
+    if (rnd() < .7) { const l = entre(5, 9); plats.push({ ...(A.plaquer ? A.plaquer(entre(-.2, .2) * f.L, l, f.b0?.g[1] > 1.5 ? .40 : .22) : poser(entre(-.2, .2) * f.L, l0 + vers * .22)), y: 5.2 + l / 4 + entre(.2, 2), get ry() { return this.cap + f.c * 1.5708; }, l, h: l / 2, n: Math.floor(rnd() * 16) }); }
+    if (f.H > 38 && rnd() < .5) ecrans.push({ ...(A.plaquer ? A.plaquer(0, f.L * .7, f.b0?.g[1] > 1.5 ? .46 : .3) : poser(0, l0 + vers * .3)), y: entre(16, 24), get ry() { return this.cap + f.c * 1.5708; }, l: f.L * .7, h: entre(8, 13), n: rnd() });
   }
   if (LIBRE) { decorVieDeRue({ B, C, lots, enseignes: drapeaux }); poserEnseignes(CITE.commerces); }
+  /* ---------- Relief des immeubles (26.26) : corniches, bandeaux, nez de dalle, balcons ----------
+     Tout un secteur tient dans deux maillages (le gros œuvre, vu de loin ; les barreaux, de près), à faces tournées vers l'extérieur seulement. */
+  if (LIBRE) {
+    const TA = [260, 110], S = SEG_FACADE, MINI = prefs.qualite === 'faible', al = hasard(2625), un = (t) => t[Math.floor(al() * t.length)], T = [new Map(), new Map()], teintes = new Map(), rgb = (c) => teintes.get(c) ?? teintes.set(c, C(c).toArray().map((v) => Math.sqrt(v) * 255)).get(c); let L = null;
+    const secteur = (k, x, z) => { const c = Math.floor(x / TA[k]) + ':' + Math.floor(z / TA[k]); L = T[k].get(c) ?? T[k].set(c, { p: [], n: [], c: [], i: [] }).get(c); };
+    const face = (P, nx, ny, nz, c, e = 1) => { const b = L.p.length / 3, k = rgb(c); for (const q of P) { L.p.push(q[0], q[1], q[2]); L.n.push(nx * 127, ny * 127, nz * 127, 0); L.c.push(k[0] * e, k[1] * e, k[2] * e, 255); }
+      const [A, B, D] = P, ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2], s = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz; L.i.push(...(s > 0 ? [b, b + 1, b + 2, b, b + 2, b + 3] : [b, b + 2, b + 1, b, b + 3, b + 2])); };
+    /** Contour d'un bloc, courbes comprises : points du monde dans l'ordre, et décalage vers l'extérieur en chacun. devant : la rue seule. */
+    const contour = (b, devant) => { const c = Math.cos(b.ry), s = Math.sin(b.ry), K = b.courbe, A = (o, t) => { const u = (1 - t) * (1 - 2 * t), v = 4 * t * (1 - t), w = t * (2 * t - 1); return [K[o] * u + K[o + 2] * v + K[o + 4] * w, K[o + 1] * u + K[o + 3] * v + K[o + 5] * w]; }, Q = [];
+      for (let k = 0; k <= S; k++) Q.push(A(0, k / S)); if (!devant) for (let k = S; k >= 0; k--) Q.push(A(6, k / S)); const n = Q.length, W = Q.map(([x, z]) => [b.x + c * x + s * z, b.z - s * x + c * z]);
+      const N = W.map((a, i) => { const e = W[(i + 1) % n], d = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1; return [-(e[1] - a[1]) / d, (e[0] - a[0]) / d]; }); if (devant) N[n - 1] = N[n - 2];
+      const D = N.map((a, i) => { const p = devant ? N[Math.max(0, i - 1)] : N[(i + n - 1) % n], k = 1 / Math.max(.35, 1 + a[0] * p[0] + a[1] * p[1]); return [(a[0] + p[0]) * k, (a[1] + p[1]) * k]; }); return { W, N, D, n: devant ? n - 1 : n }; };
+    /** Moulure : un profil [saillie, hauteur] tiré le long du contour. */
+    const moulure = ({ W, N, D, n }, profil, c) => { for (let i = 0; i < n; i++) { const j = (i + 1) % W.length, pt = (k, [e, y]) => [W[k][0] + D[k][0] * e, y, W[k][1] + D[k][1] * e]; for (let k = 0; k + 1 < profil.length; k++) { const a = profil[k], b = profil[k + 1], de = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(de, dy), o = dy / l, h = -de / l; const q = h < -.5 ? .75 : o; face([pt(i, a), pt(j, a), pt(j, b), pt(i, b)], N[i][0] * q, h < -.5 ? -.65 : h, N[i][1] * q, c, h < -.5 ? .84 : 1); } } };
+    const PIERRE = ['#d8d0c0', '#cdc4b2', '#e2dccf', '#c4bcae'];
+    for (const b of blocs) {
+      if (!b.courbe || b.H < 6 || b.g[0] === .1 && b.g[3] === 0) continue; const y = (b.y ?? -.1) + b.H, st = b.g[1], c = st < .5 ? '#5a626b' : un(PIERRE), K = contour(b); secteur(0, b.x, b.z);
+      moulure(K, st < .5 ? [[0, y - .28], [.16, y - .28], [.16, y + .12], [-.25, y + .12]] : st > 1.5 ? [[0, y - .30], [.45, y - .22], [.45, y + .10], [-.25, y + .10]] : MINI ? [[0, y - .62], [.22, y - .50], [.55, y - .22], [.55, y + .10], [-.25, y + .10]] : [[0, y - .80], [.14, y - .74], [.18, y - .42], [.50, y - .30], [.50, y - .06], [.60, y - .04], [.60, y + .10], [-.25, y + .10]], c);
+    }
+    let nbB = 0;
+    for (const f of facades) {
+      const b = f.b0, A = f.A; if (!b?.courbe || b.H < 9) continue; const K = contour(b, true), st = b.g[1], c = un(PIERRE); secteur(0, A.x, A.z);
+      if (st > .5) moulure(K, [[0, 4.96], [.20, 5.0], [.20, 5.16], [0, 5.20]], c);
+      if (st > 1.5) { const e = al() < .5 ? .30 : .16; for (let j = 1; j < 9 && 5 + j * 3.5 < b.H - 2; j++) moulure(K, [[0, 4.9 + j * 3.5], [e, 4.92 + j * 3.5], [e, 5.12 + j * 3.5], [0, 5.16 + j * 3.5]], c); }
+      if (!f.motif) continue;
+      /* Balcons : dalle, garde-corps à barreaux, vitré ou plein ; jamais derrière une enseigne */
+      const gene = [...drapeaux.filter((q) => Math.hypot(q.mx - A.x, q.mz - A.z) < f.L), ...plats.filter((q) => Math.hypot(q.x - A.x, q.z - A.z) < f.L)].map((q) => ({ x: q.mx ?? q.x, z: q.mz ?? q.z, r: q.mx === undefined ? q.l / 2 : .25, y0: q.y - q.h / 2, y1: q.y + q.h / 2 })), genre = f.genre = un([0, 0, 0, 1, 2]), tr = f.L / f.nb, l = 1.25, pr = .95, FER = un(['#2a2e33', '#2a2e33', '#3b4a44', '#e6e2d8']), plein = un(['#e8e2d4', '#b9a589', '#8d9aa0', '#c98f6a']); f.balcons = [];
+      for (let j = 0; j < 7; j++) for (let i = 0; i < f.nb; i++) if (avecBalcon(f, i, j)) {
+        const ds = (i + .5) * tr - f.L / 2, m = A.at(ds, 0), o = A.at(ds, -1), nx = o.x - m.x, nz = o.z - m.z, y = 4.98 + j * 3.5; if (gene.some((q) => Math.hypot(q.x - m.x, q.z - m.z) < q.r + l + .1 && q.y0 < y + 1.15 && q.y1 > y - .3)) continue; nbB++; f.balcons.push([i, j]); if (BEAU) continue;
+        const P = (u, h, e) => [m.x + nz * u + nx * e, y + h, m.z - nx * u + nz * e], avant = (u0, u1, h0, h1, e, k, s) => face([P(u0, h0, e), P(u1, h0, e), P(u1, h1, e), P(u0, h1, e)], nx, 0, nz, k, s), cote = (s, e0, e1, h0, h1, k, q, u = l) => face([P(s * u, h0, e0), P(s * u, h0, e1), P(s * u, h1, e1), P(s * u, h1, e0)], nz * s, 0, -nx * s, k, q), plat = (u0, u1, e0, e1, h, s, k, q) => face([P(u0, h, e0), P(u1, h, e0), P(u1, h, e1), P(u0, h, e1)], 0, s, 0, k, q);
+        secteur(0, A.x, A.z); avant(-l, l, -.16, .10, pr, c); plat(-l, l, 0, pr, -.16, -1, c, .55); plat(-l, l, 0, pr, .10, 1, c, .9); for (const s of [-1, 1]) cote(s, 0, pr, -.16, .10, c, .92);
+        const R = genre === 2 ? plein : FER, h0 = 1.0, h1 = 1.07; avant(-l, l, h0, h1, pr, R, 1.15); plat(-l, l, pr - .07, pr, h1, 1, R, 1.2); for (const s of [-1, 1]) { cote(s, 0, pr, h0, h1, R, 1.1); plat(s * l - (s > 0 ? .06 : 0), s * l + (s > 0 ? 0 : .06), 0, pr, h1, 1, R, 1.2); }
+        if (genre) { const k = genre === 2 ? plein : '#86a2a8'; avant(-l + .03, l - .03, .16, .97, pr - .02, k, .95); for (const s of [-1, 1]) cote(s, 0, pr - .02, .16, .97, k, .85, l - .02); if (genre === 1) for (const u of [-l, -.02, l - .04]) avant(u, u + .04, .1, 1., pr, FER); }
+        const fl = al(); if (fl < .24) { const u = -.95 + al() * .8, w = .85, k = un(['#c8484a', '#e0a03a', '#d86a9a', '#e9e2d6']); avant(u, u + w, .74, .96, pr + .2, '#7d4530'); plat(u, u + w, pr, pr + .2, .74, -1, '#7d4530', .6); for (let q = 0; q < 5; q++) { const a = u + q * w / 5, z = .10 + al() * .12; avant(a, a + w / 5, .94, .96 + z, pr + .17, q % 2 ? k : '#4a7440'); } plat(u, u + w, pr, pr + .18, 1.0, 1, '#54803e'); }
+        else if (fl < .34) { const u = -.9 + al() * .5; for (const [d, w, h, k] of [[0, .5, .62, un(['#e9e6df', '#c9483a'])], [.58, .4, .5, un(['#3f6f9a', '#e2c9a0'])]]) avant(u + d, u + d + w, 1.05 - h, 1.08, pr + .03, k); }
+        if (!genre) { secteur(1, A.x, A.z); const nb = MINI ? 9 : 13, e = MINI ? .02 : .014; avant(-l, l, .19, .23, pr, FER); for (let k = 0; k <= nb; k++) { const u = -l + 2 * l * k / nb; avant(Math.max(-l, u - e), Math.min(l, u + e), .10, 1.0, pr, FER); } for (const s of [-1, 1]) for (const v of MINI ? [.3, .6] : [.24, .48, .72]) cote(s, v - e, v + e, .10, 1.0, FER); }
+      }
+    }
+    /* La nuit, la clarté de la rue y est peinte comme sur les façades */
+    const nuitRelief = (s) => { s.vertexShader = greffe(greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nvarying float vH;'), '#include <begin_vertex>', '#include <begin_vertex>\n  vH = position.y;'), '#include <color_vertex>', '#include <color_vertex>\n vColor.rgb *= vColor.rgb;');
+      s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nvarying float vH;'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float v = max(vH, 0.); totalEmissiveRadiance += uNuit * diffuseColor.rgb * (vec3(1.45, .98, .62) * exp(-v / 9.) * .55 + vec3(.35, .33, .52) * (.06 + .40 * exp(-v / 26.))); }'); }; nuitRelief.cle = 'reliefCite';
+    const mat = matiere(new THREE.MeshLambertMaterial({ vertexColors: true }), {}, nuitRelief); let tri = 0;
+    T.forEach((M, k) => { for (const L of M.values()) { if (!L.i.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(L.n), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(Uint8ClampedArray.from(L.c), 4, true)); g.setIndex(L.i); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat), { center: q } = g.boundingSphere; m.receiveShadow = true; scene.add(m); tri += L.i.length / 3; if (k) lots.push({ m, geo: {}, ombre: false, taille: TA[1], n: 1, type: 'menu', x: q.x, y: q.y, z: q.z }); } });
+    CITE.relief = { balcons: nbB, triangles: tri, maillages: T[0].size + T[1].size };
+  }
   /* ---------- Ornements d'Élevée : balcons, stores, climatiseurs, cadres d'enseignes, câbles, affiches, déchets ---------- */
   if (LIBRE && BEAU) {
     const al = hasard(7331), en = (a, b) => a + (b - a) * al(), un = (t) => t[Math.floor(al() * t.length)], W1 = C('#ffffff'), P = Math.PI, tube = (r, h, x, y, z, n = 6) => new THREE.CylinderGeometry(r, r, h, n).translate(x, y, z), FER = '#24272b';
@@ -4070,8 +4150,8 @@ function decorVille() {
     const versRue = (A, ds, e) => { const q = A.at(ds, -e), m = A.at(ds, 0), nx = q.x - m.x, nz = q.z - m.z; return { x: q.x, z: q.z, ry: Math.atan2(nx, nz) }; };
     const balcons = [[], []], linge = [], jardins = [], clims = [], stores = [[], [], [], []], tuyaux = [], affiches = [], papiers = [], cartons = [], sacs = [], canettes = [], cadresV = [], cadresH = [], bras = [];
     for (const f of facades) {
-      const A = f.A, b = f.b0; if (!A?.at || !b) continue; const L = f.L, haut = Math.min(b.H, f.H) - 2.4, beton = b.g[1] === 1, n = Math.max(1, Math.floor(L / 3.1)), tr = L / n, mag = !!b.trou;
-      if (beton && !mag && al() < .62) { const genre = al() < .55 ? 0 : 1, motif = Math.floor(al() * 3); for (let j = 0; 5 + j * 3.5 + 3.2 < haut && j < 7; j++) for (let i = 0; i < n; i++) if (motif === 0 ? i % 2 : motif === 1 ? i && i < n - 1 : (i + j) % 2) { const ds = (i + .5) * tr - L / 2, q = versRue(A, ds, 0), y = 5 + j * 3.5 - .02; balcons[genre].push({ x: q.x, y, z: q.z, ry: q.ry, sx: 1, sy: 1, c: C(un(['#ffffff', '#f2ece0', '#e4e2dc'])) }); const t = al(); if (t < .20) jardins.push({ x: q.x, y, z: q.z, ry: q.ry, sx: 1, sy: 1, c: W1 }); else if (t < .30) linge.push({ x: q.x, y, z: q.z, ry: q.ry, sx: 1, sy: 1, c: W1 }); } }
+      const A = f.A, b = f.b0; if (!A?.at || !b) continue; const L = f.L, haut = Math.min(b.H, f.H) - 2.4, beton = Math.floor(b.g[1]) === 1, n = Math.max(1, Math.floor(L / 3.1)), tr = L / n, mag = !!b.trou;
+      if (f.motif) { const genre = f.genre ? 1 : 0; for (const [i, j] of f.balcons) { const ds = (i + .5) * tr - L / 2, q = versRue(A, ds, 0), y = 5 + j * 3.5 - .02; balcons[genre].push({ x: q.x, y, z: q.z, ry: q.ry, sx: 1, sy: 1, c: C(un(['#ffffff', '#f2ece0', '#e4e2dc'])) }); const t = al(); if (t < .20) jardins.push({ x: q.x, y, z: q.z, ry: q.ry, sx: 1, sy: 1, c: W1 }); else if (t < .30) linge.push({ x: q.x, y, z: q.z, ry: q.ry, sx: 1, sy: 1, c: W1 }); } }
       else if (beton) for (let j = 0; 5 + j * 3.5 + 3 < haut && j < 8; j++) for (let i = 0; i < n; i++) if (al() < .13) { const q = versRue(A, (i + .5) * tr - L / 2 + .45, .02); clims.push({ x: q.x, y: 5 + j * 3.5 + .18, z: q.z, ry: q.ry, sx: 1, sy: 1, c: W1 }); }
       if (beton) for (const s of [-1, 1]) if (al() < .7 && !mag) { const q = versRue(A, s * (L / 2 - .16), .09), h = Math.min(b.H, 40); tuyaux.push({ x: q.x, y: .1, z: q.z, ry: q.ry, sx: 1, sy: h, c: W1 }); }
       if (mag) continue; const nb = Math.max(1, Math.floor(L / 7.5)), lb = L / nb; for (let i = 0; i < nb; i++) { const ds = (i + .5) * lb - L / 2; const boutique = f.vitrines?.[i]; if (al() < (boutique ? .5 : 0)) { const q = versRue(A, ds, .04); if (libreDe(q.x, q.z)) stores[Math.floor(al() * 4)].push({ x: q.x, y: 3.02, z: q.z, ry: q.ry, sx: (lb - .9) / 5, sz: 1, sy: 1, c: W1 }); }
