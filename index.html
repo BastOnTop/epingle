@@ -6086,9 +6086,9 @@ const matiereTrafic = (c, bache, type) => {
     s.vertexShader = greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nattribute vec4 feux; varying vec4 vFeux; varying vec3 vPo, vNo;'), '#include <begin_vertex>', '#include <begin_vertex>\n  vFeux = feux; vPo = position - aDeg.xyz; vNo = normal - aNor;');
     s.fragmentShader = greffe(greffe(greffe(greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nuniform float uTemps, uToit, uNul; float fxP = 0.; uniform sampler2D uMasque, uFeux' + (c.livree ? ', uLivree' : '') + '; uniform vec4 uCadre, uRoues; varying vec4 vFeux; varying vec3 vPo, vNo;'), '#include <color_fragment>', `#include <color_fragment>
       vec3 nl = normalize(vNo); float cot = abs(nl.x); vec2 rz = vec2(length(vPo.yz - uRoues.yx), length(vPo.yz - uRoues.wz)); if (abs(vPo.x) > uCadre.w * .55 && cot > .3 && (rz.x < uRoues.y + .05 || rz.y < uRoues.w + .05)) discard;
-      bool lateral = cot > .66, nul = (nl.y > uNul && cot < .5) || abs(vPo.x) > uCadre.w; vec2 uvA = lateral ? vec2(vPo.z / uCadre.x + .5, vPo.y / uCadre.y * .5) : vec2(nl.z > 0. ? .25 + vPo.x / uCadre.z * .25 : .75 - vPo.x / uCadre.z * .25, .5 + vPo.y / uCadre.y * .5);
-      uvA = clamp(uvA, vec2(.002, lateral ? .002 : .503), vec2(.998, lateral ? .497 : .998)); vec3 dPx = dFdx(vPo), dPy = dFdy(vPo); vec2 gX = lateral ? vec2(dPx.z / uCadre.x, dPx.y / uCadre.y * .5) : vec2(dPx.x / uCadre.z * .25, dPx.y / uCadre.y * .5), gY = lateral ? vec2(dPy.z / uCadre.x, dPy.y / uCadre.y * .5) : vec2(dPy.x / uCadre.z * .25, dPy.y / uCadre.y * .5); vec4 ma = textureGrad(uMasque, uvA, gX, gY), fe = textureGrad(uFeux, uvA, gX, gY); if (nul) { ma = vec4(1., 0., 0., 1.); fe = vec4(0.); } if (!gl_FrontFacing) { ma = vec4(0., 0., .01, 1.); fe = vec4(0.); }
-      ${c.livree ? 'if (!nul && gl_FrontFacing) diffuseColor.rgb *= textureGrad(uLivree, uvA, gX, gY).rgb;' : ''} fxP = floor(vFeux.x * .5 + .02); float biT = mod(fxP, 4.); if (biT > .5 && vPo.y > uToit) diffuseColor.rgb = biT > 1.5 ? vec3(.012, .012, .014) : vec3(.80, .77, .68); vec3 gris = vec3(ma.b * ma.b); diffuseColor.rgb = diffuseColor.rgb * ma.r + gris * (1. - ma.r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .006, .008), step(.1, fe.r) * .9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.35, .11, .01), fe.g * .7); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6), fe.b * .7);`),
+      bool lateral = cot > .66, horsT = abs(vPo.x) > uCadre.w; float nulF = horsT ? 1. : cot < .5 ? clamp((nl.y - uNul) / max(fwidth(nl.y), .0001) + .5, 0., 1.) : 0.; bool nul = nulF > .99; vec2 uvA = lateral ? vec2(vPo.z / uCadre.x + .5, vPo.y / uCadre.y * .5) : vec2(nl.z > 0. ? .25 + vPo.x / uCadre.z * .25 : .75 - vPo.x / uCadre.z * .25, .5 + vPo.y / uCadre.y * .5);
+      uvA = clamp(uvA, vec2(.002, lateral ? .002 : .503), vec2(.998, lateral ? .497 : .998)); vec3 dPx = dFdx(vPo), dPy = dFdy(vPo); vec2 gX = lateral ? vec2(dPx.z / uCadre.x, dPx.y / uCadre.y * .5) : vec2(dPx.x / uCadre.z * .25, dPx.y / uCadre.y * .5), gY = lateral ? vec2(dPy.z / uCadre.x, dPy.y / uCadre.y * .5) : vec2(dPy.x / uCadre.z * .25, dPy.y / uCadre.y * .5); vec4 ma = textureGrad(uMasque, uvA, gX, gY), fe = textureGrad(uFeux, uvA, gX, gY); ma = mix(ma, vec4(1., 0., 0., 1.), nulF); fe *= 1. - nulF; if (!gl_FrontFacing) { ma = vec4(0., 0., .01, 1.); fe = vec4(0.); }
+      ${c.livree ? 'if (!nul && gl_FrontFacing) diffuseColor.rgb *= textureGrad(uLivree, uvA, gX, gY).rgb;' : ''} fxP = floor(vFeux.x * .5 + .02); float biT = mod(fxP, 4.); if (biT > .5) diffuseColor.rgb = mix(diffuseColor.rgb, biT > 1.5 ? vec3(.012, .012, .014) : vec3(.80, .77, .68), clamp((vPo.y - uToit) / max(fwidth(vPo.y), .0001) + .5, 0., 1.)); vec3 gris = vec3(ma.b * ma.b); diffuseColor.rgb = diffuseColor.rgb * ma.r + gris * (1. - ma.r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .006, .008), step(.1, fe.r) * .9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.35, .11, .01), fe.g * .7); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.6), fe.b * .7);`),
     '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(mix(.62, fxP > 3.5 ? .58 : roughnessFactor, ma.r), .05, smoothstep(.2, .9, ma.g));'), '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor * ma.r, .85, smoothstep(.12, .3, ma.g) * smoothstep(.7, .5, ma.g));'),
     '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (vFeux.w < -.5) fe = vec4(0.); float bat = step(.5, fract(uTemps * 1.45 + vFeux.w)); totalEmissiveRadiance += vec3(1., .03, .018) * fe.r * (${LIBRE ? 'mix(.3, 1.6, uNuit)' : AMB.nuit ? '1.6' : '.5'} + 5. * (vFeux.x - 2. * fxP)) + vec3(1., .36, .02) * 5. * bat * fe.g * (vPo.x > 0. ? vFeux.y : vFeux.z) + vec3(1., .97, .9) * fe.b * ${LIBRE ? 'mix(.0, 6., max(uNuit, uPl * .5))' : AMB.nuit ? '6.' : '2.2'};
@@ -12556,7 +12556,7 @@ const AIR = (() => {
       else { float l = length(p); a = smoothstep(.5, .05, l); c = vK.y > .01 ? vec3(.80, 1., .35) : uCs * vec3(1., .97, .86); if (vK.y > .01) a = pow(a, 2.); }
       gl_FragColor = vec4(c, a * vA); }` });
   const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 6; pts.userData.mobile = true; scene.add(pts);
-  return { maj() { const c = camera.position; uC.value.copy(c); uC.value.y = c.y - 2; uPays.value = c.z > 690 && c.x < 1400 ? 1 : 0; uH.value = rendu.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); pts.visible = c.x < 1500; } };
+  return { maj() { const c = camera.position; uC.value.copy(c); uC.value.y = c.y - 2; uPays.value = c.z > 690 && c.x < 1400 ? 1 : 0; uH.value = post.hauteur / (2 * Math.tan(camera.fov * Math.PI / 360)); pts.visible = c.x < 1500; } };
 })();
 
 /* ---------- Rues : feuilles et papiers soulevés par les voitures, plaques d'égout, vapeur la nuit ----------
@@ -12587,13 +12587,19 @@ const RUES = (() => {
       vec2 f = w.xz - uPhare.xy; float av = dot(f, uPhare.zw), la = abs(f.x * uPhare.w - f.y * uPhare.z);
       vL = uSoleil * so * (.75 + .25 * cos(ti)) + uCiel + vec3(.62, .45, .30) * uNuit + vec3(1., .9, .72) * uForce * smoothstep(1., 4., av) * smoothstep(26., 6., av) * smoothstep(.34, .12, la / max(av, .1));
       vU = uv - .5; vG = c.w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
-    fragmentShader: `varying vec2 vU; varying vec3 vL; varying float vG; void main(){ vec3 k; vec2 p = vU; float g = fract(vG);
-      if (vG >= 1.) { k = mix(vec3(.80, .77, .68), vec3(.62, .46, .28), step(.72, g)); if (g < .45) { float l = step(.45, fract(p.y * 9.)) * step(abs(p.x), .38) * step(p.y, .26); k *= 1. - .45 * l; if (p.y > .30 && p.y < .42 && abs(p.x) < .36) k = vec3(.10); } }
-      else { float l = .30 * pow(max(0., 1. - 4.2 * p.x * p.x), .7) * (1. + .16 * sin(p.x * 34.)); if (abs(p.y) > max(l, .018 * step(p.x, .49))) discard; k = g < .34 ? vec3(.72, .25, .04) : g < .62 ? vec3(.80, .47, .06) : g < .84 ? vec3(.42, .19, .06) : vec3(.36, .40, .09); k *= abs(p.y) < .022 ? .7 : 1. - .25 * step(.5, fract((p.x + abs(p.y)) * 7.)) ; }
-      gl_FragColor = vec4(k * vL, 1.);
+    fragmentShader: `varying vec2 vU; varying vec3 vL; varying float vG; void main(){ vec3 k; vec2 p = vU; float g = fract(vG), a = 1.;
+      if (vG >= 1.) { k = mix(vec3(.80, .77, .68), vec3(.62, .46, .28), step(.72, g)); if (g < .45) { float n = fwidth(p.y * 9.), l = mix(smoothstep(.45 - n, .45 + n, abs(fract(p.y * 9.) - .5) * 2. * .9), .5, smoothstep(.3, .7, n)) * step(abs(p.x), .38) * step(p.y, .26); k *= 1. - .45 * l; if (p.y > .30 && p.y < .42 && abs(p.x) < .36) k = vec3(.10); } }
+      else { float l = .30 * pow(max(0., 1. - 4.2 * p.x * p.x), .7) * (1. + .16 * sin(p.x * 34.)); float d = abs(p.y) - max(l, .018 * step(p.x, .49)); 
+      #ifdef A2C
+        a = clamp(.5 - d / max(fwidth(d), .0001), 0., 1.); if (a < .05) discard;
+      #else
+        if (d > 0.) discard;
+      #endif
+      k = g < .34 ? vec3(.72, .25, .04) : g < .62 ? vec3(.80, .47, .06) : g < .84 ? vec3(.42, .19, .06) : vec3(.36, .40, .09); k *= abs(p.y) < .022 ? .7 : 1. - .25 * step(.5, fract((p.x + abs(p.y)) * 7.)) ; }
+      gl_FragColor = vec4(k * vL, a);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-    }` });
+    }` }); m.userData.contour = true;      // bords lissés par l'anticrénelage, réglé avec la qualité
   const pts = new THREE.Mesh(geo, m); pts.frustumCulled = false; pts.userData.mobile = true; scene.add(pts);
   const ecrire = (f, i) => { attr[0].setXYZW(i, f.px, f.py, f.pz, f.t); attr[1].setXYZW(i, f.dx, f.dy, f.dz, f.t0); attr[2].setXYZW(i, f.h, f.d, f.r, f.g); };
   let caseX = NaN, caseZ = NaN;
@@ -12654,7 +12660,7 @@ avancee(.88);
 const QUALITES = {
   faible:  { ratio: () => Math.min(devicePixelRatio, 1) * .75, aa: false, ombres: 0,    zone: 45, densite: .3, vue: 620, detail: 30, herbe: false, vernis: 0,
     desc: 'Image allégée, sans ombres. Pour un ordinateur modeste.' },
-  moyenne: { ratio: () => Math.min(devicePixelRatio, 1),       aa: true,  ombres: 2048, zone: 50, densite: .62, vue: 1000, detail: 50, herbe: true, vernis: 1,
+  moyenne: { ratio: () => Math.min(devicePixelRatio, 1),       aa: true, lisse: true,  ombres: 2048, zone: 50, densite: .62, vue: 1000, detail: 50, herbe: true, vernis: 1,
     desc: 'Ombres et reflets, image nette. Le bon équilibre.' },
   elevee:  { ratio: () => Math.min(devicePixelRatio, 2),       aa: false, ombres: 4096, zone: 65, densite: 1, vue: 1700, detail: 95, herbe: true, vernis: 1,
     post: true,
@@ -12662,8 +12668,8 @@ const QUALITES = {
 };
 // Écran de téléphone : petit mais très dense. On rend plus fin que sur PC, avec des ombres et une forêt plus légères.
 if (MOBILE) {
-  Object.assign(QUALITES.faible, { ratio: () => Math.min(devicePixelRatio, 1.2) });
-  Object.assign(QUALITES.moyenne, { ratio: () => Math.min(devicePixelRatio, 1.7), densite: .45, vue: 850, desc: 'Ombres et reflets, image nette. Conseillée sur téléphone.' });
+  Object.assign(QUALITES.faible, { ratio: () => Math.min(devicePixelRatio, 1.2), ecran: () => Math.min(devicePixelRatio, 2), aa: true, lisse: true });
+  Object.assign(QUALITES.moyenne, { ratio: () => Math.min(devicePixelRatio, 1.7), ecran: () => Math.min(devicePixelRatio, 3), mieux: () => Math.min(devicePixelRatio, 2), densite: .45, vue: 850, desc: 'Ombres et reflets, image nette. Conseillée sur téléphone.' });
   Object.assign(QUALITES.elevee, { ratio: () => Math.min(devicePixelRatio, 2), ombres: 3072, desc: 'Reflets en direct, rayons du soleil, forêt dense. Pour un iPhone récent, consomme plus de batterie.' });
   QUALITES.faible.desc = 'Image et textures réduites, sans ombres. Si le jeu saccade ou si le téléphone chauffe.';
 }
@@ -12687,16 +12693,17 @@ document.addEventListener('visibilitychange', verifierRetour, { signal: fini.sig
 function appliquerQualite() {
   const q = QUALITES[prefs.qualite];
   textures.regler(TAILLES[prefs.qualite]);
-  // L'anticrénelage se fixe à la création du contexte WebGL : on recrée le renderer s'il change
-  if (!rendu || aaActuel !== q.aa) {
+  // L'anticrénelage de la page se fixe à la création du contexte WebGL : on recrée le renderer s'il change. « lisse » : c'est post qui s'en charge.
+  const aaPage = q.aa && !q.lisse;
+  if (!rendu || aaActuel !== aaPage) {
     if (rendu) {
       post.liberer(); envCible.dispose(); soleil.shadow.map?.dispose(); soleil.shadow.map = null;
       rendu.dispose(); rendu.forceContextLoss(); rendu.domElement.remove();
     }
-    rendu = new THREE.WebGLRenderer({ antialias: q.aa, powerPreference: 'high-performance' });
+    rendu = new THREE.WebGLRenderer({ antialias: aaPage, powerPreference: 'high-performance' });
     // Puce graphique intégrée : Élevée garde ses effets, avec une image et des ombres moins lourdes
     { const gl = rendu.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), nom = x ? String(gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; if (/intel|uhd|iris|swiftshader|basic render|llvmpipe/i.test(nom) && !/\barc\b/i.test(nom)) Object.assign(QUALITES.elevee, { ratio: () => Math.min(devicePixelRatio, 1), ombres: 2048, zone: 50 }); }
-    aaActuel = q.aa;
+    aaActuel = aaPage;
     rendu.toneMapping = LIBRE ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping;
     rendu.toneMappingExposure = 1.12;
     rendu.outputColorSpace = THREE.SRGBColorSpace;
@@ -12730,6 +12737,7 @@ function appliquerQualite() {
     if (!o.material) return;
     for (const m of [o.material].flat()) {
       if (m.isMeshPhysicalMaterial) m.clearcoat = q.vernis;
+      if (m.userData.contour) { m.alphaToCoverage = !!(q.post || q.aa); m.defines ??= {}; if (m.alphaToCoverage) m.defines.A2C = ''; else delete m.defines.A2C; }
       if (m.defines && 'ECHELLE' in m.defines === false && m.onBeforeCompile === shaderTerrain) { if (q.vernis) m.defines.RELIEF = ''; else delete m.defines.RELIEF; }   // relief du sol coupé en qualité Faible
       if (m === ciel.material || [shaderTerrain, shaderRoute, shaderAutoroute, shaderFeuillage, feuillageRue].includes(m.onBeforeCompile)) {
         if ([shaderFeuillage, feuillageRue].includes(m.onBeforeCompile)) { m.alphaToCoverage = !!(q.post || q.aa); if (m.alphaToCoverage) m.defines.A2C = ''; else delete m.defines.A2C; } m.defines ??= {}; if (q.post) m.defines.FIN = ''; else delete m.defines.FIN; }
@@ -12837,8 +12845,24 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
       c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy + uT, vec2(.06711056, .00583715)))) - .5) * .016;
       gl_FragColor = vec4(c, 1.);
     }`);
+  /* ---------- Contours lisses (v26.15, Moyenne ; Faible sur téléphone) ----------
+     Sur une capture d'iPhone, les bords étaient en escalier malgré l'anticrénelage demandé à la page. La scène est donc dessinée dans notre propre image, avec
+     quatre échantillons par point, puis agrandie à la taille exacte de l'écran par un filtre bicubique, plus net que l'agrandissement du navigateur. */
+  let lisse = false, L = null, ratioS = 1;
+  const mNet = passe(U({ t: null, uT: new THREE.Vector2() }), `uniform sampler2D t; uniform vec2 uT;
+    void main(){ vec2 p = u * uT, c = floor(p - .5) + .5, f = p - c, w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f), w = w1 + w2;
+      vec2 a = (c - 1.) / uT, m = (c + w2 / w) / uT, b = (c + 2.) / uT;
+      vec4 k = vec4(texture2D(t, m).rgb, 1.) * (w.x * w.y) + vec4(texture2D(t, vec2(m.x, a.y)).rgb, 1.) * (w.x * w0.y) + vec4(texture2D(t, vec2(m.x, b.y)).rgb, 1.) * (w.x * w3.y) + vec4(texture2D(t, vec2(a.x, m.y)).rgb, 1.) * (w0.x * w.y) + vec4(texture2D(t, vec2(b.x, m.y)).rgb, 1.) * (w3.x * w.y);
+      gl_FragColor = vec4(clamp(k.rgb / k.a, 0., 1.), 1.); }`);
+  const libererL = () => { L?.dispose(); L = null; };
+  function dimensionnerL() {
+    if (!lisse) return; const w = Math.max(2, Math.floor(innerWidth * ratioS)), h = Math.max(2, Math.floor(innerHeight * ratioS)); if (L && L.width === w && L.height === h) return;
+    libererL(); L = new THREE.WebGLRenderTarget(w, h, { samples: 4 }); L.isXRRenderTarget = true; L.texture.colorSpace = THREE.SRGBColorSpace; L.texture.internalFormat = 'RGBA8';      // mêmes couleurs qu'un rendu direct
+    rendu.setRenderTarget(L); const gl = rendu.getContext(), bon = gl.isContextLost() || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; rendu.properties.get(L).__ignoreDepthValues = true; rendu.setRenderTarget(null);      // la profondeur ne sert plus après le dessin : ne pas la recopier
+    if (!bon) { lisse = false; libererL(); }      // refusé par l'appareil : dessin direct, comme avant
+  }
   const tracer = (m, vers) => { quad.material = m; rendu.setRenderTarget(vers); rendu.render(sQuad, camQuad); };
-  const liberer = () => { expo?.forEach((x) => x.dispose()); expo = null; if (c) { c.scene.depthTexture.dispose(); for (const x of [c.scene, c.ao, c.rayons, ...c.b]) x.dispose(); c = null; } cubes?.forEach((x) => x.cible.dispose()); cubes = null; uReflets.uRefA.value = uReflets.uRefB.value = null; };
+  const liberer = () => { libererL(); expo?.forEach((x) => x.dispose()); expo = null; if (c) { c.scene.depthTexture.dispose(); for (const x of [c.scene, c.ao, c.rayons, ...c.b]) x.dispose(); c = null; } cubes?.forEach((x) => x.cible.dispose()); cubes = null; uReflets.uRefA.value = uReflets.uRefB.value = null; };
   const cible = (w, h, type = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(Math.max(2, w | 0), Math.max(2, h | 0), { type, depthBuffer: false });
 
   /* ---------- Reflets en direct : trois instantanés cubiques à tour de rôle, une face par image ---------- */
@@ -12880,15 +12904,15 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
   }
   const vS = new THREE.Vector3(), avantVP = new THREE.Matrix4(), mTmp = new THREE.Matrix4(); let premier = true;
   const api = {
-    reetiqueter() { etiquetes = false; }, equiper(m) { etiquetes = false; etiqueter(); m.groupe.traverse((o) => { for (const k of [o.material ?? []].flat()) if (k.userData.reflets && actif) { k.defines ??= {}; k.defines.REFLETS = ''; k.needsUpdate = true; } }); }, async preparer(compiler) { const lot = (L) => { const S = new THREE.Scene(); for (const m of L) S.add(new THREE.Mesh(quad.geometry, m)); return S; }; await compiler(lot([mAO, mClair, mBas, mHaut, mRayons, ...(LIBRE ? [mExpo] : [])]), camQuad, c.ao); await compiler(lot([mFinal]), camQuad, null); }, get cibles() { return [c.scene, cubes[0].cible]; }, amorcer(k) { face(cubes[1], k); if (k === 5) uReflets.uRefA.value = uReflets.uRefB.value = cubes[1].cible.texture; }, get actif() { return actif; }, get allege() { return allege; }, liberer,
+    reetiqueter() { etiquetes = false; }, equiper(m) { etiquetes = false; etiqueter(); m.groupe.traverse((o) => { for (const k of [o.material ?? []].flat()) if (k.userData.reflets && actif) { k.defines ??= {}; k.defines.REFLETS = ''; k.needsUpdate = true; } }); }, async preparer(compiler) { const lot = (L) => { const S = new THREE.Scene(); for (const m of L) S.add(new THREE.Mesh(quad.geometry, m)); return S; }; await compiler(lot([mAO, mClair, mBas, mHaut, mRayons, ...(LIBRE ? [mExpo] : [])]), camQuad, c.ao); await compiler(lot([mFinal]), camQuad, null); }, get cibles() { return [c.scene, cubes[0].cible]; }, amorcer(k) { face(cubes[1], k); if (k === 5) uReflets.uRefA.value = uReflets.uRefB.value = cubes[1].cible.texture; }, get actif() { return actif; }, get lisse() { return lisse; }, get imageL() { return L; }, get hauteur() { return actif || !L ? rendu.domElement.height : L.height; }, get allege() { return allege; }, liberer,
     alleger() { if (actif && !allege) allege = true; }, retablir() { allege = false; },
     regler(q) {
-      actif = !!q.post; liberer(); etiqueter();
+      actif = !!q.post; lisse = !!q.lisse && !actif; liberer(); etiqueter();
       for (const m of modeles) m.groupe.traverse((o) => { for (const k of [o.material ?? []].flat()) if (k.userData.reflets) { k.defines ??= {}; if (actif) k.defines.REFLETS = ''; else delete k.defines.REFLETS; k.needsUpdate = true; } });
       if (actif) creerCubes();
     },
-    dimensionner() {
-      if (!actif) return;
+    dimensionner(r) {
+      ratioS = r; if (!actif) return dimensionnerL();
       const t = rendu.getDrawingBufferSize(new THREE.Vector2()), w = t.x, h = t.y;
       if (c) { if (c.w === w && c.h === h) return; const g = cubes; cubes = null; const [A, B] = [uReflets.uRefA.value, uReflets.uRefB.value]; liberer(); cubes = g; uReflets.uRefA.value = A; uReflets.uRefB.value = B; }
       const s = new THREE.WebGLRenderTarget(w, h, { samples: 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
@@ -12898,7 +12922,8 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
       premier = true;
     },
     rendre(dt, tout = false) {
-      rendu.setRenderTarget(actif && c ? c.scene : null); occlusion?.avant(); try { rendu.render(scene, camera); } finally { occlusion?.apres(); }
+      rendu.setRenderTarget(actif && c ? c.scene : L); occlusion?.avant(); try { rendu.render(scene, camera); } finally { occlusion?.apres(); }
+      if (!actif && L) { mNet.uniforms.t.value = L.texture; mNet.uniforms.uT.value.set(L.width, L.height); tracer(mNet, null); }
       if (!actif || !c) return;
       if (tout || (!allege && !enPreparation)) reflets(tout);
       const P = camera.projectionMatrix.elements, prof = c.scene.depthTexture, src = c.scene.texture;
@@ -12963,7 +12988,7 @@ function prechauffer() {
   return preparation = (async () => {
     try {
       $('#message').textContent = 'Préparation de l\'image…'; $('#message').hidden = false; await souffle(30); if (mort()) return; camera.updateMatrixWorld(); scene.updateMatrixWorld();
-      const tri = trier(), cible_ = post.actif ? post.cibles[0] : null; for (const o of tri.loin) scene.remove(o); aFinir.push(...tri.loin);
+      const tri = trier(), cible_ = post.actif ? post.cibles[0] : post.imageL; for (const o of tri.loin) scene.remove(o); aFinir.push(...tri.loin);
       try { await compiler(cible_); if (mort()) return; if (post.actif) await post.preparer(attendre); if (mort()) return; } catch (e) { rendreLoin(); throw e; }
       for (const o of tri.pres) o.frustumCulled = false; post.rendre(0, false); for (const o of tri.pres) o.frustumCulled = true;
       if (post.actif) for (let k = 0; k < 6; k++) { await souffle(); if (mort()) return; post.amorcer(k); }
@@ -13077,35 +13102,42 @@ const occlusion = !LIBRE ? null : (() => {
 // Le décor ne bouge jamais : inutile de recalculer ses matrices à chaque image
 for (const o of scene.children) if (o.isMesh && o !== ciel && !o.userData.mobile) { o.updateMatrix(); o.matrixAutoUpdate = false; }
 
-// Résolution adaptative : si la carte graphique ne suit pas, l'image perd un peu de finesse plutôt que de saccader
-const cadence = { facteur: 1, n: 0, somme: 0 };
+/* Résolution adaptative (revue en 26.15) : si la carte graphique ne suit pas, l'image perd un peu de finesse plutôt que de saccader.
+   Chaque baisse est un essai : si le jeu ne va pas plus vite avec 40 % de points en moins, ce n'est pas la carte graphique qui freine et la finesse est rendue.
+   Et dès que tout va bien, la finesse remonte par paliers. Avant, un simple à-coup au chargement laissait l'image grossière pour toute la partie. */
+const cadence = { facteur: 1, T: [], saut: 0, essai: null, attente: 0, repit: 12, calme: 0, repos: 3, oublier() { this.T.length = this.calme = this.lentes = 0; this.essai = null; } };
+/** Finesse la plus haute : un peu au-dessus du départ en Moyenne sur téléphone, si le jeu reste fluide. */
+const finesseMax = () => { const q = QUALITES[prefs.qualite]; return Math.max(1, (q.mieux?.() ?? 0) / q.ratio()); };
+function reglerFinesse(f) { cadence.facteur = f; cadence.T.length = cadence.calme = 0; cadence.saut = 6; redimensionner(); }
 function surveillerCadence(ms) {
-  if (document.hidden || ms > 1500) { cadence.lentes = 0; return; }   // onglet en veille ou chargement : mesure sans valeur
+  if (document.hidden || ms > 1500 || (LIBRE && libre.carteOuverte)) { cadence.lentes = cadence.T.length = 0; return; }   // onglet en veille, chargement ou grande carte : mesure sans valeur
   if (ms > 90) {
-    if ((cadence.lentes = (cadence.lentes ?? 0) + 1) < 14) return; cadence.lentes = cadence.n = cadence.somme = 0;
-    if (cadence.facteur > .6) { cadence.facteur = Math.max(.55, cadence.facteur - .3); redimensionner(); } else if (post.actif && !post.allege) post.alleger(); else if (prefs.qualite === 'elevee') secourir('Élevée est trop lourde pour cet appareil');
+    if ((cadence.lentes = (cadence.lentes ?? 0) + 1) < 14) return; cadence.lentes = cadence.T.length = 0; cadence.essai = null;
+    if (cadence.facteur > .6) reglerFinesse(Math.max(.55, cadence.facteur - .3)); else if (post.actif && !post.allege) post.alleger(); else if (prefs.qualite === 'elevee') secourir('Élevée est trop lourde pour cet appareil');
     return;
   }
   if (cadence.lentes) cadence.lentes--;
-  cadence.somme += ms;
-  if (++cadence.n < 50) return;
-  const moyenne = cadence.somme / cadence.n; cadence.n = cadence.somme = 0;
+  if (cadence.saut > 0) { cadence.saut--; return; }
+  if (cadence.T.push(ms) < 50) return;
+  // Moyenne sans les cinq images les plus lentes : un à-coup isolé ne compte pas
+  const moyenne = cadence.T.sort((a, b) => a - b).slice(0, 45).reduce((a, b) => a + b, 0) / 45, seuil = prefs.fluide === 'stable' ? 37 : 21, lent = moyenne > seuil, E = cadence.essai; cadence.T.length = 0; cadence.essai = null;
   if (prefs.fluide === 'net') return;
-  if (cadence.plafond > 0) { cadence.plafond--; return; }
-  if (moyenne > (prefs.fluide === 'stable' ? 37 : 21)) {
-    // Deux baisses de finesse sans rien gagner, à 30 images par seconde pile : c'est l'appareil qui bride (économie d'énergie). On rend la finesse.
-    if (cadence.baisses >= 2 && moyenne > 32 && moyenne < 35 && Math.abs(moyenne - cadence.avant) < 1.2) { cadence.facteur = Math.min(1, cadence.facteur + .24); cadence.baisses = 0; cadence.plafond = 36; redimensionner(); return; }
-    if (!cadence.baisses) cadence.avant = moyenne; cadence.baisses = (cadence.baisses ?? 0) + 1;
-    if (cadence.facteur > .65) { cadence.facteur -= .12; redimensionner(); }
+  if (cadence.attente > 0) cadence.attente--; if (cadence.repos > 0) cadence.repos--;
+  if (E?.baisse) { if (moyenne > E.avant * .93) { cadence.attente = cadence.repit; cadence.repit = Math.min(150, cadence.repit * 2); post.alleger(); reglerFinesse(E.facteur); return; } cadence.repit = 12; cadence.repos = 8; }
+  else if (E && (lent || moyenne > E.avant * 1.1)) { cadence.repos = cadence.pause = Math.min(150, (cadence.pause ?? 8) * 2); reglerFinesse(E.facteur); return; }
+  if (lent) {
+    cadence.calme = 0; if (cadence.attente > 0) return;
+    if (cadence.facteur > .65) { const facteur = cadence.facteur; reglerFinesse(Math.max(.64, facteur * .78)); cadence.essai = { baisse: true, avant: moyenne, facteur }; }
     else post.alleger();                                   // dernier recours : on coupe les effets les plus lourds
-  }
+  } else if (cadence.facteur < finesseMax() - .01 && !cadence.repos && ++cadence.calme >= 3) { const facteur = cadence.facteur; reglerFinesse(Math.min(finesseMax(), facteur + .12)); cadence.essai = { avant: moyenne, facteur }; }
 }
 
 function redimensionner() {
   const l = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
-  rendu.setPixelRatio(QUALITES[prefs.qualite].ratio() * cadence.facteur);
-  rendu.setSize(l, h, false);
-  post.dimensionner();
+  const q = QUALITES[prefs.qualite], r = q.ratio() * cadence.facteur, e = post.lisse ? Math.max(q.ratio(), q.ecran?.() ?? 0) : r, S = rendu.domElement;
+  // La page garde sa taille quand seule la finesse change : pas de clignotement
+  if (S.width !== Math.floor(l * e) || S.height !== Math.floor(h * e) || rendu.getPixelRatio() !== e) { rendu.setPixelRatio(e); rendu.setSize(l, h, false); }
+  post.dimensionner(r);
   camera.aspect = l / h;
   camera.updateProjectionMatrix();
 }
@@ -13251,7 +13283,7 @@ function majOptions() {
   $('#muet').setAttribute('aria-pressed', prefs.muet);
   son.regler(); sauver();
 }
-$('#qualite').onclick = (e) => { const q = e.target.dataset.q; if (q && q !== prefs.qualite) { prefs.qualite = q; cadence.facteur = 1; post.retablir(); cadence.n = cadence.somme = 0;
+$('#qualite').onclick = (e) => { const q = e.target.dataset.q; if (q && q !== prefs.qualite) { prefs.qualite = q; cadence.facteur = 1; post.retablir(); cadence.oublier();
   majOptions();
   if ((q === 'elevee') !== BEAU) { relancer({ reprise: enPartie() ? { s: auto.sol.s, lat: auto.sol.lat ?? 0, temps } : null }, 'Construction du décor…'); return; }
   $('#desc-qualite').textContent = 'Calcul des textures…';   // affiché avant le calcul, qui bloque quelques secondes
@@ -13309,7 +13341,7 @@ async function choisirVoiture(i) {
     const d = i === CONCEPT ? await lireModele('concept') : null; if (fini.signal.aborted) return false;
     if (!m.pret) {                                         // on prépare ses seuls shaders
       m.completer(d); post.equiper(m); const c = QUALITES[prefs.qualite].vernis; m.groupe.traverse((o) => { if (o.material?.isMeshPhysicalMaterial) o.material.clearcoat = c; });
-      const R = rendu; try { R.setRenderTarget(post.actif ? post.cibles[0] : null); const p = compilerSans(R, m.groupe, camera, scene); R.setRenderTarget(null); await Promise.race([p, new Promise((ok) => setTimeout(ok, 8000))]); } catch { R.setRenderTarget(null); } if (fini.signal.aborted) return false;
+      const R = rendu; try { R.setRenderTarget(post.actif ? post.cibles[0] : post.imageL); const p = compilerSans(R, m.groupe, camera, scene); R.setRenderTarget(null); await Promise.race([p, new Promise((ok) => setTimeout(ok, 8000))]); } catch { R.setRenderTarget(null); } if (fini.signal.aborted) return false;
     }
   } catch { return false; }
   if (moi !== demande) return false;
@@ -13709,14 +13741,14 @@ const confort = (() => {
   addEventListener('resize', () => { if (garde) requestAnimationFrame(cadres); }, { signal: fini.signal });
 
   /* ---------- Réglages ---------- */
-  const DESC = { auto: "L'image perd un peu de finesse si l'appareil peine.", stable: '30 images par seconde, régulières. Chauffe moins, use moins la batterie.', net: "La finesse ne baisse jamais, même si l'image saccade." };
+  const DESC = { auto: "L'image perd un peu de finesse si l'appareil peine, puis la retrouve.", stable: '30 images par seconde, régulières. Chauffe moins, use moins la batterie.', net: "La finesse ne baisse jamais, même si l'image saccade." };
   function maj() { const seg = (id, k, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[k]) === String(v))), f = prefs.fluide ?? 'auto'; seg('r-fluide', 'f', f); $('#desc-fluide').textContent = DESC[f]; seg('r-fps', 'v', prefs.fps ? 1 : 0); seg('r-mpours', 'v', prefs.musiqueP === false ? 0 : 1); seg('r-foule', 'v', prefs.foule ?? 1); seg('r-inverse', 'v', prefs.inverse ? 1 : 0); const D_ = prefs.difficulte ?? 'normale'; seg('r-diff', 'd', D_); $('#desc-diff').textContent = { facile: 'Tu encaisses un tiers de dégâts en moins, ils visent moins bien.', normale: 'Le réglage prévu, à pied dans la Ville libre.', dure: 'Ils visent mieux, tirent plus souvent et font plus mal.' }[D_]; $('#r-sens').value = Math.round((prefs.sensib ?? 1) * 100); $('#r-sens-val').textContent = $('#r-sens').value + ' %'; cpt.hidden = !prefs.fps; }
   const cpt = document.createElement('div'); cpt.id = 'fps'; cpt.hidden = true; document.body.append(cpt); let nI = 0, tI = 0; const regler = (id, f) => { $('#' + id).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; f(b.dataset); maj(); sauver(); }); };
-  regler('r-fluide', (d) => { prefs.fluide = d.f; cadence.n = cadence.somme = 0; if (d.f === 'net' && cadence.facteur < 1) { cadence.facteur = 1; redimensionner(); } }); regler('r-mpours', (d) => { prefs.musiqueP = d.v === '1'; }); regler('r-fps', (d) => { prefs.fps = d.v === '1'; }); regler('r-foule', (d) => { prefs.foule = +d.v; $('#desc-foule').textContent = 'Pris en compte au prochain chargement de la ville.'; }); regler('r-diff', (d) => { prefs.difficulte = d.d; }); regler('r-inverse', (d) => { prefs.inverse = d.v === '1'; }); $('#r-sens').oninput = (e) => { prefs.sensib = e.target.value / 100; maj(); sauver(); }; $('#r-boutons').onclick = ouvrirE; maj();
+  regler('r-fluide', (d) => { prefs.fluide = d.f; cadence.oublier(); if (d.f === 'net' && cadence.facteur < 1) { cadence.facteur = 1; redimensionner(); } }); regler('r-mpours', (d) => { prefs.musiqueP = d.v === '1'; }); regler('r-fps', (d) => { prefs.fps = d.v === '1'; }); regler('r-foule', (d) => { prefs.foule = +d.v; $('#desc-foule').textContent = 'Pris en compte au prochain chargement de la ville.'; }); regler('r-diff', (d) => { prefs.difficulte = d.d; }); regler('r-inverse', (d) => { prefs.inverse = d.v === '1'; }); $('#r-sens').oninput = (e) => { prefs.sensib = e.target.value / 100; maj(); sauver(); }; $('#r-boutons').onclick = ouvrirE; maj();
   return { ouvrir: ouvrirE, fermer: fermerE, appliquer, maj, get actif() { return !!garde; },
     /** Appelé à chaque image de l'écran : vrai s'il faut la sauter pour rester à 30 par seconde. */
     sauter: (dt) => dt > 0 && (prefs.fluide === 'stable' && dt < 30 || MOBILE && dt < 9.5 || etat === 'pause' && dt < 60),
-    compter(t) { if (!prefs.fps) return; nI++; if (t - tI > 500) { if (tI) cpt.textContent = `${Math.round(nI * 1000 / (t - tI))} images/s`; nI = 0; tI = t; } } };
+    compter(t) { if (!prefs.fps) return; nI++; if (t - tI > 500) { if (tI) cpt.textContent = `${Math.round(nI * 1000 / (t - tI))} images/s · finesse ${Math.round(cadence.facteur * 100)} %`; nI = 0; tI = t; } } };
 })();
 
 let dernier = performance.now();
