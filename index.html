@@ -8645,7 +8645,7 @@ const libre = !LIBRE ? null : (() => {
   function reglerMoteur(e) { const b = e.mien ? VIEUX : e.engin ? FICHES_E[e.engin] : e.perso ? VOITURES[prefs.voiture] : FICHES[e.type]; auto.spec = e.pneus && !e.engin ? { ...b, gripAv: b.gripAv * 1.09, gripAr: b.gripAr * 1.1 } : b; const p = auto.spec; if (e.prepa) auto.spec = { ...p, puissance: p.puissance * 1.3, accelMax: p.accelMax * 1.14, vMax: p.vMax * 1.12, gripAv: p.gripAv * 1.05, gripAr: p.gripAr * 1.06 }; }
   function poserAuGarage(e) { for (const q of [...pres]) if (q !== e && q !== volant && dist(q, GP) < 6) { oter(q); } Object.assign(e, { x: GP.x, z: GP.z, cap: GP.cap, v: 0, vx: 0, vz: 0, vr: 0, etat: 'gare', phase: -1, sante: 100, feu: 0 }); if (!gares.includes(e)) gares.push(e); lent = 9; }
   /* Voitures vendues par Nour, dans l'ordre de VOITURES. Repères : les quatre premiers chapitres de l'histoire rapportent 3 100 €, les dix premiers environ 25 000 €.
-     Équilibre (v26.15) : un gros coup rapporte à peu près la voiture suivante, jamais toute la vitrine ; un commerce se rembourse en 25 minutes environ. */
+     Équilibre (v26.16) : un gros coup rapporte à peu près la voiture suivante, jamais toute la vitrine ; un commerce se rembourse en 25 minutes environ. */
   const PRIX_AUTO = VOITURES.map((v) => ({ drift: 5000, gt: 9000, rs6: 18000, concept: 30000, furie: 45000, eclair: 75000, souveraine: 120000 })[v.forme.type]);
   /** La voiture i devient celle du héros et l'attend dehors. Achetée, elle est à lui tout de suite, même si son modèle tarde. */
   async function sortirVoiture(i, achat) {
