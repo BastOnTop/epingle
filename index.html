@@ -4426,12 +4426,37 @@ const VOITURES = [
     forme: { type: 'gt', larg: 1.92 },
   },
   {
-    nom: 'Concept', couleur: '#8f0f16', desc: 'Supercar basse et nerveuse, la plus rapide du garage.',
+    nom: 'Concept', couleur: '#8f0f16', desc: 'Supercar basse et nerveuse.',
     puissance: 330, accelMax: 12, vMax: 300 / 3.6,
     gripAv: 1.27, gripAr: 1.31, perteGaz: .5, freinMain: .44, contre: .64,
     inertie: 1.55, son: 1.2, liberte: 1.2, stabilite: 10,
     stats: [1, 1, 1],
     demiLong: 2.25, demiLarg: 1.08, forme: { type: 'concept', larg: 2.2 },
+  },
+  // Toujours ajouter à la fin : les parties enregistrées retiennent le numéro des voitures achetées
+  {
+    nom: 'Furie', couleur: '#d96a00', desc: 'V10 atmosphérique, légère et accrochée au sol.',
+    puissance: 370, accelMax: 12.8, vMax: 320 / 3.6,
+    gripAv: 1.31, gripAr: 1.34, perteGaz: .5, freinMain: .44, contre: .66,
+    inertie: 1.5, son: 1.2, liberte: 1.2, stabilite: 11,
+    stats: [1, 1, 1],
+    demiLong: 2.28, demiLarg: 1.0, forme: { type: 'furie', larg: 2.0 },
+  },
+  {
+    nom: 'Éclair', couleur: '#d5dadd', desc: 'Électrique : tout le couple tout de suite, presque sans bruit.',
+    puissance: 420, accelMax: 15, vMax: 335 / 3.6,
+    gripAv: 1.31, gripAr: 1.38, perteGaz: .46, freinMain: .44, contre: .66,
+    inertie: 1.75, son: 1, liberte: 1.2, stabilite: 12,
+    stats: [1, 1, 1],
+    demiLong: 2.26, demiLarg: .99, forme: { type: 'eclair', larg: 1.98 },
+  },
+  {
+    nom: 'Souveraine', couleur: '#2157b8', desc: 'Seize cylindres, la plus rapide et la plus chère du garage.',
+    puissance: 470, accelMax: 14.2, vMax: 350 / 3.6,
+    gripAv: 1.34, gripAr: 1.40, perteGaz: .48, freinMain: .44, contre: .66,
+    inertie: 1.8, son: .9, liberte: 1.2, stabilite: 12,
+    stats: [1, 1, 1],
+    demiLong: 2.3, demiLarg: 1.03, recul: .2, forme: { type: 'souveraine', larg: 2.06 },
   },
 ];
 /** Teintes de chaque voiture, la première est celle d'origine. Le choix du joueur est gardé dans prefs.peintures. */
@@ -4440,6 +4465,9 @@ const TEINTES_AUTO = {
   drift: [['Bleu vif', '#2a6fdb'], ['Orange', '#d4521a'], ['Rouge', '#b3161b'], ['Jaune', '#e0a500'], ['Violet', '#4b2a86'], ['Vert', '#1f7a45'], ['Noir', '#121518']],
   gt: [['Vert anglais', '#22594a'], ['Bleu marine', '#1b2f5e'], ['Rouge', '#8c1519'], ['Noir', '#101214'], ['Argent', '#868d93'], ['Bronze', '#6b4a2e'], ['Jaune', '#d9a300']],
   concept: [['Rouge', '#8f0f16'], ['Argent', '#979ca2'], ['Blanc', '#d9dcdc'], ['Noir', '#0c0e10'], ['Bleu électrique', '#1546a8'], ['Orange', '#d4520f'], ['Vert', '#1f5a3c']],
+  furie: [['Orange', '#d96a00'], ['Jaune', '#e3b100'], ['Vert acide', '#6fae12'], ['Rouge', '#a81016'], ['Blanc', '#d9dcdc'], ['Noir', '#0e1012'], ['Violet', '#4b2a86']],
+  eclair: [['Argent', '#d5dadd'], ['Turquoise', '#128a94'], ['Noir', '#101316'], ['Bleu nuit', '#17305f'], ['Rouge', '#9c1218'], ['Or rose', '#b98573']],
+  souveraine: [['Bleu royal', '#2157b8'], ['Rouge', '#8f0f16'], ['Blanc', '#dcdedd'], ['Argent', '#979ca2'], ['Vert', '#1c5a40'], ['Or', '#b08a3c']],
 };
 for (const v of VOITURES) { v.teintes = TEINTES_AUTO[v.forme.type] ?? [['Origine', v.couleur]]; if (!v.teintes.some((t) => t[1] === v.couleur)) v.teintes.unshift(['Origine', v.couleur]); const c = prefs.peintures?.[v.forme.type]; if (v.teintes.some((t) => t[1] === c)) v.couleur = c; }
 const EMPATTEMENT = 2.6, RAYON_ROUE = .34, DEMI_LONG = 2.12, DEMI_LARG = .93;
@@ -5142,11 +5170,209 @@ function creerConcept(spec) {
   };
   return modele;
 }
+/* =====================================================================
+   4 ter. SUPERCARS : Furie, Éclair, Souveraine
+   Une même carrosserie à moteur central, réglée par LIGNES_SUPER. Tout est fondu par matière : une trentaine d'appels de dessin,
+   moins de triangles que les autres sportives, et rien n'est construit tant que le joueur ne prend pas la voiture.
+   ===================================================================== */
+/** demi-section, de z arrière à z avant : ep = crête des ailes, dos = capot et pont arrière, larg = largeur en plan ; toit : hauteur de la bulle au-dessus de « dos ». */
+const LIGNES_SUPER = {
+  furie: { zr: -2.2, zf: 2.3, E: 1.34, R: .352, vif: .72, ym: .5,
+    ep: [[-2.2, .86], [-1.75, .93], [-1.3, .95], [-.75, .86], [0, .78], [.6, .755], [1.3, .775], [1.75, .665], [2.12, .52], [2.3, .44]],
+    dos: [[-2.2, .87], [-1.7, .92], [-1.0, .92], [-.3, .82], [.6, .74], [1.2, .665], [1.75, .57], [2.12, .475], [2.3, .42]],
+    larg: [[-2.2, .93], [-1.35, 1], [-.5, .95], [.3, .925], [1.3, .965], [1.9, .92], [2.3, .74]],
+    toit: [[-1.75, 0], [-1.25, .07], [-.7, .2], [-.25, .295], [.1, .3], [.45, .225], [1.3, 0]], base: .8, haute: .56, bords: [-.42, .3] },
+  eclair: { zr: -2.24, zf: 2.26, E: 1.38, R: .356, vif: .12, ym: .5,
+    ep: [[-2.24, .78], [-1.85, .885], [-1.38, .925], [-.75, .84], [0, .77], [.7, .775], [1.36, .81], [1.8, .72], [2.1, .59], [2.26, .48]],
+    dos: [[-2.24, .79], [-1.7, .86], [-1.0, .87], [-.3, .81], [.6, .75], [1.2, .69], [1.75, .60], [2.1, .50], [2.26, .44]],
+    larg: [[-2.24, .84], [-1.4, .995], [-.4, .94], [.4, .94], [1.36, .985], [1.9, .92], [2.26, .72]],
+    toit: [[-2.0, 0], [-1.4, .13], [-.8, .27], [-.3, .335], [.05, .335], [.5, .235], [1.32, 0]], base: .8, haute: .56, bords: [-1.0, .28] },
+  souveraine: { zr: -2.24, zf: 2.3, E: 1.36, R: .364, vif: .3, ym: .52,
+    ep: [[-2.24, .88], [-1.8, .955], [-1.36, .985], [-.75, .9], [0, .82], [.6, .81], [1.33, .85], [1.8, .765], [2.12, .66], [2.3, .57]],
+    dos: [[-2.24, .89], [-1.7, .95], [-1.0, .95], [-.3, .86], [.6, .78], [1.2, .73], [1.75, .665], [2.12, .60], [2.3, .55]],
+    larg: [[-2.24, .92], [-1.4, 1], [-.5, .95], [.4, .935], [1.33, .98], [1.9, .945], [2.3, .80]],
+    toit: [[-1.9, 0], [-1.35, .1], [-.75, .24], [-.3, .305], [.05, .31], [.45, .225], [1.2, 0]], base: .8, haute: .57, bords: [-.6, .28] },
+};
+function creerSuper(spec) {
+  const { type, larg } = spec.forme, F = LIGNES_SUPER[type], { E, R } = F, w0 = larg / 2, L = F.zf - F.zr, RA = R + .05;
+  const groupe = new THREE.Group(), caisse = new THREE.Group(), lueurs = new THREE.Group(), roues = []; groupe.add(caisse); caisse.add(lueurs);
+  const feu = matiere(new THREE.MeshStandardMaterial({ color: '#480303', emissive: '#ff1206', emissiveIntensity: .1, roughness: .15, toneMapped: false, side: THREE.DoubleSide }));
+  const modele = { groupe, caisse, roues, lueurs, essieu: E, rayon: R, feu, pret: false, peindre() {} };
+  groupe.add(ombreContact(L, larg, E, w0 - .14));
+  modele.completer = () => {
+    const furie = type === 'furie', eclair = type === 'eclair', reine = type === 'souveraine', V3 = THREE.Vector3;
+    const [ep, dos, plan, toit] = [F.ep, F.dos, F.larg, F.toit].map(profil), zAv = F.toit.at(-1)[0], zAr = F.toit[0][0], [zTr, zTf] = F.bords;
+    const suite = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n), cloche = (x, l) => Math.exp(-((x / l) ** 2));
+
+    /* --- Pièces rangées par matière, fondues à la fin --- */
+    const lots = new Map(), mettre = (mat, g, x = 0, y = 0, z = 0) => { if (x || y || z) g.translate(x, y, z); (lots.get(mat) ?? lots.set(mat, []).get(mat)).push(g); return g; };
+    const fondre = (G) => {
+      let n = 0, m = 0; for (const g of G) { n += g.attributes.position.count; m += g.index ? g.index.count : g.attributes.position.count; }
+      const p = new Float32Array(n * 3), q = new Float32Array(n * 3), t = new Float32Array(n * 2), I = new (n > 65535 ? Uint32Array : Uint16Array)(m); let i = 0, j = 0;
+      for (const g of G) { const A = g.attributes, c = A.position.count; p.set(A.position.array, i * 3); q.set(A.normal.array, i * 3); if (A.uv) t.set(A.uv.array, i * 2); if (g.index) for (const k of g.index.array) I[j++] = k + i; else for (let k = 0; k < c; k++) I[j++] = k + i; i += c; g.dispose(); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q, 3)); g.setAttribute('uv', new THREE.BufferAttribute(t, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); return g;
+    };
+
+    /* --- Demi-section : du bas de caisse (s = 0) à l'axe (s = 1). « vif » : arêtes tendues (1) ou galbes ronds (0) --- */
+    const NS = [0, .1, .3, .52, .74, 1], sec = NS.map(() => [0, 0]);
+    const S = (z, f, out = new V3()) => {
+      const s = 1 - Math.abs(f), bout = Math.min(z - F.zr, F.zf - z), Rb = .1, q = bout < Rb ? Rb - Math.sqrt(Math.max(0, Rb * Rb - (Rb - bout) ** 2)) : 0;
+      const w = w0 * plan(z) - q * .7, yh = ep(z) - q * .5, yd = dos(z) - q * .4, ye = Math.min(F.ym, yh - .08), creux = lisse(1.0, .5, Math.abs(z)), av = lisse(1.7, F.zf, z), bas = .135 + q * .3 + .1 * lisse(-1.75, F.zr, z) + .03 * av;
+      const P = sec; P[0] = [w * (.9 - .05 * creux), bas]; P[1] = [w * (.965 - .015 * creux), bas + .1]; P[2] = [w * (1 - .035 * creux), ye]; P[3] = [w * (.93 - .03 * creux), yh]; P[4] = [w * .58, yd + (yh - yd) * .25]; P[5] = [0, yd + .012];
+      let i = 0; while (i < 4 && s > NS[i + 1]) i++; const h = NS[i + 1] - NS[i], t = (s - NS[i]) / h, t2 = t * t, t3 = t2 * t;
+      const pente = (k, c) => { if (k === 0) return (P[1][c] - P[0][c]) / (NS[1] - NS[0]); if (k === 5) return c ? 0 : (P[5][0] - P[4][0]) / (1 - NS[4]); return (P[k + 1][c] - P[k - 1][c]) / (NS[k + 1] - NS[k - 1]); };
+      const val = (c) => melange((2 * t3 - 3 * t2 + 1) * P[i][c] + (t3 - 2 * t2 + t) * h * pente(i, c) + (3 * t2 - 2 * t3) * P[i + 1][c] + (t3 - t2) * h * pente(i + 1, c), melange(P[i][c], P[i + 1][c], t), F.vif * .8);
+      let x = val(0), y = val(1);
+      for (const zc of [-E, E]) {                             // passages de roue, avec leur lèvre
+        const dz = Math.abs(z - zc); if (s < .5 && dz < RA) y = Math.max(y, R + Math.sqrt(RA * RA - dz * dz));
+        const d = Math.abs(Math.hypot(dz, y - R) - RA); if (s < .55) x += .022 * lisse(.13, 0, d) * lisse(.55, .4, s);
+      }
+      return out.set(Math.max(0, x) * Math.sign(f || 1), y, z);
+    };
+    const A = new V3(), B = new V3(), C = new V3(), P0 = new V3(), dehors = new V3();
+    /** Normale vers l'extérieur de la surface au point (z, f). */
+    const normale = (surf, z, f, P) => { const h = .004; surf(z + h, f, A).sub(surf(z - h, f, B)); C.copy(A); surf(z, f + h, A).sub(surf(z, f - h, B)); const N = C.cross(A).normalize(); return N.dot(dehors.set(P.x, P.y - .42, 0)) < 0 ? N.negate() : N; };
+    const grille = (n, m, poser, uv) => {                    // n × m points
+      const p = [], t = [], I = []; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const P = poser(i, j, P0); p.push(P.x, P.y, P.z); t.push(...(uv ? uv(i, j) : [0, 0])); if (i < n - 1 && j < m - 1) { const b = i * m + j; I.push(b, b + m, b + 1, b + 1, b + m, b + m + 1); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+    };
+    /** Panneau posé sur une surface : quatre coins [z, s] (s de 0, bas de caisse, à 1, axe), du côté c, décollé de e. */
+    const panneau = (surf, c, [a, b, d, g], e, n = 8, m = 4) => grille(n + 1, m + 1, (i, j, P) => { const u = i / n, v = j / m, z = melange(melange(a[0], b[0], u), melange(g[0], d[0], u), v), f = c * (1 - melange(melange(a[1], b[1], u), melange(g[1], d[1], u), v)); surf(z, f, P); return P.addScaledVector(normale(surf, z, f, P), e); }, (i, j) => [i / n * 3, j / m * 2]);
+
+    /* --- Matières --- */
+    const pc = pieces(-.66, zAv - .42, .24, dos(-.2) + toit(-.2) - .05, dos(0) + .03, zTf + .1, w0 * .45, E, zAv - .12, .5, w0 * .62, RA + .07, E + RA + .02, .5, -E - RA - .02, .5);
+    const dessiner = (x, N) => {
+      const X = (z) => (z - F.zr) / L * N, Y = (c, s) => (1 - (c * (1 - s) + 1) / 2) * N, forme = (c, pts) => { x.beginPath(); for (const [z, s] of pts) x.lineTo(X(z), Y(c, s)); x.closePath(); };
+      x.fillStyle = spec.couleur; x.fillRect(0, 0, N, N);
+      for (const c of [-1, 1]) {
+        if (reine) { x.fillStyle = '#0c0e12'; x.beginPath(); for (const [z, s] of [[F.zr, 0], [F.zr, 1], [-1.0, 1], [-.95, .6]]) x.lineTo(X(z), Y(c, s)); x.quadraticCurveTo(X(.1), Y(c, .52), X(-.05), Y(c, .3)); x.quadraticCurveTo(X(-.2), Y(c, .1), X(-.9), Y(c, .06)); x.lineTo(X(-.9), Y(c, 0)); x.fill(); }
+        x.fillStyle = '#0a0b0c'; x.fillRect(0, c > 0 ? 0 : N - N * .04, N, N * .04);                                              // bas de caisse
+        if (furie) { forme(c, [[-.95, .13], [.75, .1], [.62, .17], [-.35, .24], [-.9, .4]]); x.fill(); }
+        if (eclair) { forme(c, [[-1.0, .1], [.9, .1], [.6, .15], [-.9, .16]]); x.fill(); }
+      }
+      x.strokeStyle = 'rgba(4,5,6,.85)'; x.lineWidth = N / 1024 * 3; x.lineJoin = 'round'; const trait = (c, pts, ferme) => { x.beginPath(); for (const [z, s] of pts) x.lineTo(X(z), Y(c, s)); if (ferme) x.closePath(); x.stroke(); };
+      for (const c of [-1, 1]) {
+        trait(c, [[zAv - .5, .56], [zAv - .4, .4], [zAv - .44, .1], [-.42, .1], [-.62, .3], [-.6, .56]]);                             // portière
+        trait(c, [[zAv - .1, 1], [zAv - .12, .74], [F.zf - .42, .74], [F.zf - .3, 1]]);                                            // capot avant
+        trait(c, [[-.75, .56], [-1.0, .7], [F.zr + .22, .7]]);                                                                       // capot moteur
+        x.fillStyle = 'rgba(5,6,7,.9)'; x.fillRect(X(-.45), Y(c, .455) - N * .003, N * .036, N * .006);                           // poignée
+      }
+    };
+    const vernis = { metalness: .5, roughness: .32, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.25, side: THREE.DoubleSide };
+    const peinture = matDeg(new THREE.MeshPhysicalMaterial({ map: textures.dessin(dessiner, { max: 1024 }), ...vernis }), {}, null, { pc, cle: 'p' }), uni = matDeg(new THREE.MeshPhysicalMaterial({ color: spec.couleur, ...vernis }), {}, null, { pc, cle: 'p' });
+    const vitre = matDeg(MAT.vitre.clone(), {}, null, { pc, tole: '0.', verre: 'true', cle: 'v' }), noir = matDeg(new THREE.MeshPhysicalMaterial({ color: '#08090a', metalness: .1, roughness: .24, clearcoat: .6, clearcoatRoughness: .1, envMapIntensity: .6, side: THREE.DoubleSide }), {}, null, { pc, cle: 'p' });
+    const phare = matiere(new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#f4f8ff', emissiveIntensity: 2.6, roughness: .1, side: THREE.DoubleSide })), mat = matiere(new THREE.MeshStandardMaterial({ color: '#111213', roughness: .7, side: THREE.DoubleSide }));
+
+    /* --- Caisse --- */
+    const zs = [...new Set([...suite(F.zr, F.zr + .1, 6), ...suite(F.zr + .1, F.zf - .1, 64), ...suite(F.zf - .1, F.zf, 6), ...[-E, E].flatMap((c) => suite(-1, 1, 14).map((k) => c + RA * Math.sin(k * 1.5706)))].map((v) => +v.toFixed(4)))].sort((a, b) => a - b);
+    const demi = [...suite(0, .1, 3), ...suite(.1, .54, 13).slice(1), ...suite(.54, 1, 9).slice(1)], fs = [...demi.map((s) => s - 1), ...demi.slice(0, -1).reverse().map((s) => 1 - s)];
+    mettre(peinture, grille(zs.length, fs.length, (i, j, P) => S(zs[i], fs[j], P), (i, j) => [(zs[i] - F.zr) / L, (fs[j] + 1) / 2]));
+    for (const z of [F.zr, F.zf]) {                          // faces avant et arrière
+      const p = [], I = [], n = fs.length; let cy = 0; for (const f of fs) { S(z, f, P0); p.push(P0.x, P0.y, P0.z); cy += P0.y / n; } p.push(0, cy, z + Math.sign(z) * .01); for (let j = 0; j < n; j++) I.push(...(z > 0 ? [j, (j + 1) % n, n] : [(j + 1) % n, j, n]));
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(I); g.computeVertexNormals(); mettre(z < 0 && reine ? noir : uni, g);
+    }
+
+    /* --- Bulle : vitres, montants noirs, toit --- */
+    const K = (z, f, out) => {
+      const a = 1 - Math.abs(f), H = Math.max(.001, toit(z)), n = 2.9; let c, h;
+      if (a < .35) { const p = a / .35 * .7854; c = Math.cos(p) ** (2 / n); h = Math.sin(p) ** (2 / n); } else { c = .787 * (1 - a) / .65; h = (1 - c ** n) ** (1 / n); }
+      return out.set(w0 * plan(z) * melange(F.base, F.haute, H * h / .34) * c * (1 - .3 * lisse(-.4, zAr, z)) * (1 - .2 * lisse(zTf, zAv, z) ** 2) * Math.sign(f || 1), dos(z) - .03 + (H + .022 * lisse(0, .06, H)) * h, z - lisse(-.2, zAv, z) * .3 * c * c);
+    };
+    { const N = 48, M = 36, zk = suite(zAr, zAv, N), fk = suite(-1, 1, M), g = grille(N + 1, M + 1, (i, j, P) => K(zk[i], fk[j], P)), I = g.index.array, parts = [[], [], []];
+      for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+        const a = 1 - Math.abs((fk[j] + fk[j + 1]) / 2), z = (zk[i] + zk[i + 1]) / 2, q = (i * M + j) * 6, haut = a > .42, arc = a > .27 && !haut;
+        // 0 : couleur, 1 : noir verni, 2 : verre
+        let k = 2; if (z < zTr) k = haut ? (eclair ? 2 : 1) : z < -.72 ? (reine ? 1 : 0) : 2; else if (z < zTf) k = haut ? (eclair ? 2 : reine ? 1 : 0) : arc ? (eclair || reine ? 1 : 0) : 2; else if (arc) k = 1; if (a < .04) k = Math.min(k, 1);
+        parts[k].push(...I.slice(q, q + 6));
+      }
+      [uni, noir, vitre].forEach((m, k) => { if (!parts[k].length) return; const vu = new Map(), src = [], J = parts[k].map((i) => { let j = vu.get(i); if (j === undefined) { vu.set(i, j = src.length); src.push(i); } return j; }), h = new THREE.BufferGeometry();
+        for (const [n, t] of [['position', 3], ['normal', 3], ['uv', 2]]) { const s = g.attributes[n].array; h.setAttribute(n, new THREE.Float32BufferAttribute(src.flatMap((i) => Array.from(s.slice(i * t, i * t + t))), t)); } h.setIndex(J); mettre(m, h); }); g.dispose(); }
+    // Intérieur
+    for (const c of [-1, 1]) { mettre(mat, new THREE.CapsuleGeometry(.13, .24, 3, 8).scale(1.3, 1, .6).rotateX(-.25), c * .34, dos(-.2) - .02, -.28); mettre(mat, new THREE.CapsuleGeometry(.07, .06, 3, 8).rotateZ(1.57), c * .34, dos(-.2) + .17, -.36); }
+    mettre(mat, new THREE.BoxGeometry(1.2, .06, .4), 0, dos(.6) + .0, .62); mettre(mat, new THREE.TorusGeometry(.15, .016, 6, 20).rotateX(-.35), .34, dos(.4) + .06, .3);
+
+    /* --- Lames du capot moteur --- */
+    if (!eclair) for (let k = 0; k < 5; k++) { const z = zTr - .2 - k * (furie ? .19 : .17); if (z < zAr + .1) break; K(z, .001, P0); mettre(mat, new THREE.BoxGeometry(w0 * (.78 - k * .05), .014, .11).rotateX(.05), 0, P0.y + .012, z); }
+
+    /* --- Optiques, prises d'air, feux --- */
+    for (const c of [-1, 1]) {
+      const zf = F.zf;
+      if (furie) {
+        mettre(noir, panneau(S, c, [[zf - .62, .5], [zf - .12, .56], [zf - .1, .68], [zf - .4, .66]], .004)); mettre(phare, panneau(S, c, [[zf - .56, .515], [zf - .16, .57], [zf - .15, .6], [zf - .5, .545]], .009)); mettre(phare, panneau(S, c, [[zf - .19, .59], [zf - .14, .59], [zf - .13, .665], [zf - .18, .665]], .009, 2, 4));
+        mettre(noir, panneau(S, c, [[-.5, .37], [-.86, .3], [-.9, .5], [-.62, .5]], .006)); mettre(mat, panneau(S, c, [[.62, .66], [1.0, .68], [1.02, .9], [.72, .9]].map(([z, s]) => [z + .55, s]), .005));
+      } else if (eclair) {
+        mettre(noir, panneau(S, c, [[zf - .26, .42], [zf - .11, .5], [zf - .08, 1], [zf - .15, 1]], .004, 4, 14)); mettre(phare, panneau(S, c, [[zf - .21, .46], [zf - .175, .47], [zf - .105, 1], [zf - .125, 1]], .01, 2, 14)); mettre(noir, panneau(S, c, [[zf - .56, .47], [zf - .24, .44], [zf - .24, .56], [zf - .5, .55]], .004)); mettre(phare, panneau(S, c, [[zf - .5, .485], [zf - .27, .465], [zf - .27, .49], [zf - .48, .505]], .009)); mettre(phare, panneau(S, c, [[zf - .47, .52], [zf - .27, .515], [zf - .27, .535], [zf - .46, .535]], .009));
+        mettre(noir, panneau(S, c, [[.72, .4], [.86, .4], [.84, .22], [.76, .22]], .005));
+      } else {
+        mettre(noir, panneau(S, c, [[zf - .5, .47], [zf - .1, .5], [zf - .08, .64], [zf - .36, .62]], .004)); for (let k = 0; k < 4; k++) mettre(phare, panneau(S, c, [[zf - .42 + k * .085, .505 + k * .008], [zf - .37 + k * .085, .51 + k * .008], [zf - .355 + k * .08, .6], [zf - .395 + k * .08, .6]], .009, 2, 3));
+        const arc = []; for (let i = 0; i <= 26; i++) { const t = i / 26, z = melange(melange(-.95, .22, Math.sin(t * Math.PI) ** .8), -.9, t * 0), s = melange(.57, .08, t); S(z, c * (1 - s), P0); arc.push(P0.clone().addScaledVector(normale(S, z, c * (1 - s), P0), .004)); } mettre(MAT.chrome, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc), 40, .012, 6));
+        mettre(noir, panneau(S, c, [[-.62, .4], [-.9, .34], [-.92, .52], [-.72, .52]], .006));
+      }
+      // Rétroviseurs sur leur bras
+      const zR = zAv - .62, xR = w0 * plan(zR) * .86; mettre(reine ? noir : uni, new THREE.SphereGeometry(.1, 14, 10).scale(1.05, .52, .7), c * (xR + .06), dos(zR) + .17, zR); mettre(mat, new THREE.BoxGeometry(.24, .018, .05).rotateZ(c * .45), c * (xR - .06), dos(zR) + .11, zR + .01); mettre(MAT.chrome, new THREE.CircleGeometry(.08, 16).scale(1.05, .5, 1).rotateY(Math.PI), c * (xR + .06), dos(zR) + .17, zR - .068);
+      // Halos des feux stop
+      const h = halo('#ff2410', 1.3, .85); h.position.set(c * w0 * .62, ep(F.zr) - .12, F.zr - .1); lueurs.add(h);
+    }
+    const boite = (m, l, h, p, x, y, z, rx = 0, ry = 0) => { const g = new THREE.BoxGeometry(l, h, p); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); return mettre(m, g, x, y, z); };
+    const yF = ep(F.zr) - .13, za = F.zr, wa = w0 * plan(za); if (!reine) boite(noir, wa * 1.78, furie ? .19 : .13, .02, 0, yF - (furie ? .03 : .005), za - .004);
+    if (furie) for (const c of [-1, 1]) { boite(feu, .44, .026, .02, c * wa * .62, yF, za - .012); boite(feu, .026, .1, .02, c * (wa * .62 + .207), yF - .04, za - .012, 0); boite(feu, .3, .018, .02, c * wa * .55, yF - .07, za - .012); }
+    else if (eclair) { boite(feu, wa * 1.72, .022, .02, 0, yF + .02, za - .012); for (const c of [-1, 1]) boite(feu, .03, .09, .02, c * wa * .845, yF - .02, za - .012); }
+    else { boite(feu, wa * 1.66, .034, .02, 0, yF, za - .012); for (const c of [-1, 1]) for (let k = 0; k < 3; k++) boite(feu, .1, .018, .02, c * wa * (.72 - k * .17), yF - .06, za - .012); }
+
+    /* --- Avant : prises d'air, lame ; arrière : diffuseur, sorties --- */
+    const yN = dos(F.zf), wn = w0 * plan(F.zf);
+    if (reine) { const r = .17; mettre(MAT.calandre, new THREE.CircleGeometry(r, 28).scale(.95, .82, 1), 0, .385, F.zf + .014); mettre(MAT.chrome, new THREE.TorusGeometry(r, .016, 8, 32).scale(.95, .82, 1), 0, .385, F.zf + .016); }
+    else boite(mat, wn * .7, .035, .03, 0, .25, F.zf);
+    for (const c of [-1, 1]) { boite(MAT.calandre, wn * .5, furie ? .13 : .1, .03, c * wn * (reine ? .66 : .6), furie ? .285 : .27, F.zf - .004); if (furie) boite(noir, .02, .16, .12, c * wn * .34, .285, F.zf + .0, 0, c * .3); }
+    { const s = new THREE.Shape(), D = suite(-1, 1, 20).map((k) => [k * w0 * .93, F.zf + .05 - .36 * Math.abs(k) ** 2.6]); D.forEach(([a, b]) => s.lineTo(a, b)); [...D].reverse().forEach(([a, b]) => s.lineTo(a * .97, b - .24)); mettre(mat, new THREE.ExtrudeGeometry(s, { depth: .014, bevelEnabled: false }).rotateX(Math.PI / 2), 0, .135, 0); }
+    boite(mat, wa * 1.7, .2, .06, 0, .33, za - .004); boite(mat, 1.3, .016, .34, 0, .2, za + .1, -.14);
+    for (let k = -3; k <= 3; k++) { const a = new THREE.Shape(); a.moveTo(0, 0); a.lineTo(.32, .0); a.lineTo(.36, .16); a.lineTo(0, .06); mettre(mat, new THREE.ExtrudeGeometry(a, { depth: .012, bevelEnabled: false }).rotateY(Math.PI / 2), k * .17 - .006, .18, za + .3); }
+    const tube = (x, y, r) => { mettre(MAT.chrome, new THREE.CylinderGeometry(r, r * .94, .16, 20, 1, true).rotateX(1.571), x, y, za - .03); mettre(MAT.chrome, new THREE.TorusGeometry(r, .006, 6, 20), x, y, za - .11); mettre(MAT.noir, new THREE.CircleGeometry(r * .95, 16).rotateY(Math.PI), x, y, za - .045); };
+    MAT.chrome.side = MAT.noir.side = THREE.DoubleSide;
+    if (furie) for (const c of [-1, 1]) tube(c * .085, .5, .062); if (reine) for (const k of [-1.5, -.5, .5, 1.5]) tube(k * .125, .37, .052);
+    const immat = matiere(new THREE.MeshStandardMaterial({ roughness: .35, map: textures.dessin((x, N) => { const k = N / 256; x.scale(k, k); x.fillStyle = '#f2f1ec'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#1d4fa3'; x.fillRect(0, 0, 24, 64); x.fillRect(232, 0, 24, 64); x.fillStyle = '#111'; x.font = '600 44px Bahnschrift, "Arial Narrow", Arial'; x.textAlign = 'center'; x.fillText({ furie: 'EP-010-FU', eclair: 'EP-000-EC', souveraine: 'EP-016-SV' }[type], 128, 48, 196); }, { h: .25, max: 512 }) }));
+    mettre(immat, new THREE.PlaneGeometry(.46, .105).rotateY(Math.PI), 0, furie ? .36 : reine ? .52 : .42, za - .066);
+
+    /* --- Aileron --- */
+    const aile = (corde, e, l) => { const s = new THREE.Shape(); s.moveTo(-corde / 2, 0); s.quadraticCurveTo(-corde * .25, e, corde * .25, e * .8); s.quadraticCurveTo(corde / 2, e * .5, corde / 2, 0); s.quadraticCurveTo(0, -e * .35, -corde / 2, 0); return new THREE.ExtrudeGeometry(s, { depth: l, bevelEnabled: false, curveSegments: 8 }).translate(0, 0, -l / 2).rotateY(-Math.PI / 2); };
+    if (furie) { mettre(noir, aile(.3, .036, larg * .9).rotateX(-.1), 0, 1.16, za + .16); for (const c of [-1, 1]) { boite(noir, .02, .3, .16, c * .48, 1.02, za + .2, .25); boite(noir, .014, .13, .34, c * larg * .45, 1.15, za + .16); } }
+    else if (reine) { mettre(noir, aile(.32, .04, larg * .8).rotateX(-.08), 0, 1.045, za + .12); for (const c of [-1, 1]) boite(noir, .03, .16, .12, c * .5, .97, za + .16, .2); }
+    else mettre(noir, aile(.17, .03, wa * 1.7).rotateX(-.2), 0, ep(za + .1) + .005, za + .09);
+
+    /* --- Dessous --- */
+    boite(MAT.noir, larg - .46, .34, L - .9, 0, .36, 0); for (const zc of [-E, E]) for (const c of [-1, 1]) mettre(MAT.noir, new THREE.CylinderGeometry(RA - .012, RA - .012, .2, 26, 1, true, -1.75, 3.5).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), c * (w0 - .13), R, zc);
+
+    for (const [m, G] of lots) { const o = new THREE.Mesh(fondre(G), m); o.castShadow = m === peinture || m === uni || m === noir; o.receiveShadow = m === peinture || m === uni; if (m === vitre) o.renderOrder = 2; caisse.add(o); }
+
+    /* --- Roues : pneu, jante, disque ; l'étrier reste sur le pivot --- */
+    const lr = .3, D = lr / 2, J = R - .068, gPneu = new THREE.LatheGeometry([[J - .002, -D + .012], [J + .02, -D], [R - .022, -D + .01], [R, -D + .045], [R, D - .045], [R - .022, D - .01], [J + .02, D], [J - .002, D - .012]].map(([a, b]) => new THREE.Vector2(a, b)), 44).rotateZ(Math.PI / 2);
+    const nb = furie ? 5 : eclair ? 9 : 10, et = new THREE.Shape(); et.absarc(0, 0, J - .004, 0, 6.2832);
+    for (let b = 0; b < nb; b++) {
+      const d = 6.2832 / nb, a0 = b * d, pt = (r, a) => [Math.cos(a) * r, Math.sin(a) * r], re = J - .024, trou = (u, v, u1, v1, r0) => { const t = new THREE.Path(); t.moveTo(...pt(re, a0 + d * u)); t.absarc(0, 0, re, a0 + d * u, a0 + d * v, false); t.lineTo(...pt(r0, a0 + d * v1)); t.lineTo(...pt(r0, a0 + d * u1)); t.closePath(); et.holes.push(t); };
+      if (furie) { trou(.1, .44, .2, .42, .085); trou(.56, .9, .58, .8, .085); } else if (eclair) trou(.34, .92, .1, .55, .1); else trou(.14, .86, .3, .7, .085);
+    }
+    const gJante = new THREE.ExtrudeGeometry(et, { depth: .024, bevelEnabled: true, bevelSize: .004, bevelThickness: .006, bevelSegments: 1, curveSegments: 36 }).rotateY(Math.PI / 2);
+    { const p = gJante.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) - .055 * (1 - Math.min(1, Math.hypot(p.getY(i), p.getZ(i)) / (J - .02)) ** 2)); gJante.computeVertexNormals(); }
+    const mJ = matiere(new THREE.MeshStandardMaterial({ color: furie ? '#2a2c2f' : eclair ? '#c3c9ce' : '#8e9196', metalness: .95, roughness: .26, envMapIntensity: 1.3, side: THREE.DoubleSide })), etrier = matiere(new THREE.MeshPhysicalMaterial({ color: furie ? '#e8b400' : eclair ? '#17b7c9' : '#1c3f8f', roughness: .35, clearcoat: 1 }));
+    gJante.translate(D - .045, 0, 0); const jante = fondre([gJante, new THREE.TorusGeometry(J - .002, .007, 6, 40).rotateY(1.571).translate(D - .014, 0, 0), new THREE.CylinderGeometry(.03, .034, .02, 14).rotateZ(1.571).translate(D - .08, 0, 0)]), fond = new THREE.CylinderGeometry(J - .004, J - .004, lr - .04, 30, 1, true).rotateZ(1.571), disque = new THREE.CylinderGeometry(J - .06, J - .06, .026, 32).rotateZ(1.571).translate(D - .13, 0, 0);
+    for (const [cx, cz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const pivot = new THREE.Group(), moyeu = new THREE.Group(), piece = (g, m, p = moyeu) => { const o = new THREE.Mesh(g, m); if (cx < 0) o.rotation.y = Math.PI; p.add(o); return o; }; pivot.position.set(cx * (w0 * plan(cz * E) - D - .004), R, cz * E);
+      piece(gPneu, MAT.gomme).castShadow = true; piece(jante, mJ); piece(fond, MAT.janteSombre); piece(disque, MAT.disque); piece(etriers[+(cz * cx > 0)] ??= new THREE.TorusGeometry(J - .085, .036, 6, 12, 1.15).rotateY(1.571).rotateX(cz * cx > 0 ? .35 : 2.0).translate(D - .125, 0, 0), etrier, pivot);
+      pivot.add(moyeu); groupe.add(pivot); roues.push({ pivot, moyeu, avant: cz > 0 });
+    }
+    MAT.janteSombre.side = THREE.DoubleSide;
+    Object.assign(modele, { pret: true, degats: { a: L / 2, w: w0, H: 1.15, pc: pc.value, zr: [E, -E], R, ceint: dos(0) + .03, yCapot: dos(zAv - .1) - .02, garn: .84, sur: .02, lampes: [phare, feu] }, peindre() { textures.refaire(peinture.map); uni.color.set(spec.couleur); } });
+  };
+  const etriers = [];
+  return modele;
+}
 avancee(.72);
 const CONCEPT = VOITURES.findIndex((v) => v.forme.type === 'concept');
 await new Promise((ok) => setTimeout(ok));
-const modeles = VOITURES.map((v) => ({ rs6: creerRS6, concept: creerConcept }[v.forme.type] || creerVoiture)(v));
-if (prefs.voiture === CONCEPT) try { modeles[CONCEPT].completer(await lireModele('concept')); } catch { prefs.voiture = 0; }
+const modeles = VOITURES.map((v) => ({ rs6: creerRS6, concept: creerConcept, furie: creerSuper, eclair: creerSuper, souveraine: creerSuper }[v.forme.type] || creerVoiture)(v));
+/** Modèles construits seulement quand le joueur prend la voiture. La Concept a en plus un fichier à charger. */
+const completerModele = async (i) => { const d = i === CONCEPT ? await lireModele('concept') : null; if (!modeles[i].pret) modeles[i].completer(d); };
+if (modeles[prefs.voiture]?.completer) try { await completerModele(prefs.voiture); } catch { prefs.voiture = 0; }
 modeles.forEach((m) => { m.groupe.visible = false; scene.add(m.groupe); if (VILLE && !LIBRE && !BEAU) eclairerVoiture(m.groupe); }); avancee(.80);
 
 /* =====================================================================
@@ -6451,7 +6677,11 @@ MOTEURS.push(
   { nom: 'Rotor', cyl: 2, bancs: [1, .9], tours: 1500, f: [56, 118, 700], turbo: .35, pets: 0, volume: 1 },
   { nom: 'Moteur à hélice', cyl: 6, bancs: [1, .8, .92, .84, .97, .78], tours: 3200, f: [86, 225, 620], turbo: 0, pets: 0, volume: 1 },
   { nom: 'Réacteur', cyl: 14, bancs: [1, .96, .99, .95, 1, .97, .98, .96, 1, .95, .99, .97, 1, .96], tours: 15000, f: [240, 720, 2300], turbo: 1, pets: 0, volume: .62 },
+  { nom: 'V10', cyl: 10, bancs: [1, .9, .97, .88, 1, .91, .96, .89, 1, .92], tours: 9200, f: [132, 440, 1420], turbo: 0, pets: .8, volume: .95 },
+  { nom: 'Électrique', cyl: 12, bancs: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], tours: 9600, f: [310, 860, 2100], turbo: .5, pets: 0, volume: .34 },
+  { nom: 'W16 à quatre turbos', cyl: 16, bancs: [1, .74, .95, .8, 1, .7, .92, .84, 1, .76, .94, .8, .98, .72, .9, .82], tours: 7000, f: [78, 235, 720], turbo: 1, pets: .7, volume: 1 },
 );
+{ const V = { furie: 'V10', eclair: 'Électrique', souveraine: 'W16 à quatre turbos' }; for (const v of VOITURES) if (V[v.forme.type]) v.moteur = MOTEURS.findIndex((m) => m.nom === V[v.forme.type]); }
 /** Voitures croisées : [note au ralenti, ouverture du filtre, force, claquement du diesel]. */
 const TIMBRES = { citadine: [50, 1, .9, 0], retro: [39, .8, .95, .1], coupe: [62, 1.5, 1.25, 0], cabriolet: [56, 1.3, 1.1, 0], berline: [46, 1, 1, 0], familiale: [45, 1, 1, 0], suv: [41, 1.05, 1.1, 0], taxi: [38, .9, 1.05, .35], monospace: [38, .9, 1.05, .3], pickup: [31, 1.2, 1.3, 0], toutterrain: [32, 1.1, 1.3, .1], ancienne: [36, .85, 1.1, 0], limousine: [40, .8, .85, 0], fourgon: [33, .9, 1.25, .5], livraison: [28, .85, 1.45, .6], police: [50, 1.3, 1.15, 0] };
 const son = (() => {
@@ -8402,7 +8632,7 @@ const libre = !LIBRE ? null : (() => {
   function reglerMoteur(e) { const b = e.mien ? VIEUX : e.engin ? FICHES_E[e.engin] : e.perso ? VOITURES[prefs.voiture] : FICHES[e.type]; auto.spec = e.pneus && !e.engin ? { ...b, gripAv: b.gripAv * 1.09, gripAr: b.gripAr * 1.1 } : b; const p = auto.spec; if (e.prepa) auto.spec = { ...p, puissance: p.puissance * 1.3, accelMax: p.accelMax * 1.14, vMax: p.vMax * 1.12, gripAv: p.gripAv * 1.05, gripAr: p.gripAr * 1.06 }; }
   function poserAuGarage(e) { for (const q of [...pres]) if (q !== e && q !== volant && dist(q, GP) < 6) { oter(q); } Object.assign(e, { x: GP.x, z: GP.z, cap: GP.cap, v: 0, vx: 0, vz: 0, vr: 0, etat: 'gare', phase: -1, sante: 100, feu: 0 }); if (!gares.includes(e)) gares.push(e); lent = 9; }
   /* Voitures vendues par Nour, dans l'ordre de VOITURES. Repères : les quatre premiers chapitres de l'histoire rapportent 3 100 €, les dix premiers environ 25 000 €. */
-  const PRIX_AUTO = VOITURES.map((v) => ({ drift: 4000, gt: 7500, rs6: 12000, concept: 30000 })[v.forme.type]);
+  const PRIX_AUTO = VOITURES.map((v) => ({ drift: 4000, gt: 7500, rs6: 12000, concept: 30000, furie: 45000, eclair: 75000, souveraine: 120000 })[v.forme.type]);
   /** La voiture i devient celle du héros et l'attend dehors. Achetée, elle est à lui tout de suite, même si son modèle tarde. */
   async function sortirVoiture(i, achat) {
     if (achat) { sac.autos[i] = {}; bandeau('Elle est à toi !', VOITURES[i].nom); son.bip(1500, .3); } fermer(); sale = true;
@@ -13041,8 +13271,8 @@ let demande = 0;
 /** Prend la voiture i ; faux si son modèle n'a pas pu être chargé, ou si un autre choix est passé devant. */
 async function choisirVoiture(i) {
   const moi = ++demande, m = modeles[i];
-  if (i === CONCEPT && !m.pret) try {
-    const d = await lireModele('concept'); if (fini.signal.aborted) return false;
+  if (m.completer && !m.pret) try {
+    const d = i === CONCEPT ? await lireModele('concept') : null; if (fini.signal.aborted) return false;
     if (!m.pret) {                                         // on prépare ses seuls shaders
       m.completer(d); post.equiper(m); const c = QUALITES[prefs.qualite].vernis; m.groupe.traverse((o) => { if (o.material?.isMeshPhysicalMaterial) o.material.clearcoat = c; });
       const R = rendu; try { R.setRenderTarget(post.actif ? post.cibles[0] : null); const p = compilerSans(R, m.groupe, camera, scene); R.setRenderTarget(null); await Promise.race([p, new Promise((ok) => setTimeout(ok, 8000))]); } catch { R.setRenderTarget(null); } if (fini.signal.aborted) return false;
