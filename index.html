@@ -7266,7 +7266,7 @@ const libre = !LIBRE ? null : (() => {
     return { nx: X, nz: Z, p, cx: cx / n, cz: cz / n };
   }
   /** Objet léger du trottoir : la voiture passe sans être freinée, avec un petit choc. */
-  function renverserObjet(o, a) { if (horloge - (o.t ?? -9) < 1.5) return; o.t = horloge; if (Math.hypot(a.vx, a.vz) < 2) return; son.choc(1.6); for (let k = 0; k < 3; k++) pouf(o.x + entre(-.4, .4), .5, o.z + entre(-.4, .4), entre(-1, 1), entre(-1, 1), '#8d8478', 1.1, .7); }
+  function renverserObjet(o, a) { if (horloge - (o.t ?? -9) < 1.5) return; o.t = horloge; if (Math.hypot(a.vx, a.vz) < 2) return; son.choc(1.6); cam.secousse = Math.max(cam.secousse, .6); for (let k = 0; k < 3; k++) pouf(o.x + entre(-.4, .4), .5, o.z + entre(-.4, .4), entre(-1, 1), entre(-1, 1), '#8d8478', 1.1, .7); }
   /** Collisions de la voiture du héros (appelée à chaque pas de physique). */
   function collisionsAuto(a, S) {
     const dl = S.demiLong || DEMI_LONG, dw = S.demiLarg || DEMI_LARG;
@@ -7523,12 +7523,19 @@ const libre = !LIBRE ? null : (() => {
   const tete = new THREE.Vector3(), vise = new THREE.Vector3();
   function couperCamera(ox, oy, oz) { const dx = camera.position.x - ox, dz = camera.position.z - oz, d = Math.hypot(dx, dz); if (d < .05) return; const l = rayon(ox, oz, dx / d, dz / d, d + .35) - .35; if (l < d) { const k = Math.max(.12, l / d), serre = Math.max(0, 1.5 - d * k); camera.position.set(ox + dx * k, oy + (camera.position.y - oy) * k + serre * .5, oz + dz * k); CAM_.x = camera.position.x; CAM_.z = camera.position.z; if (CAM_.x < 1500 && degager(CAM_, .16, false)) { camera.position.x = CAM_.x; camera.position.z = CAM_.z; } } }
   const CAM_ = { x: 0, z: 0 };
+  /** Place libre entre les façades, mesurée dans une direction à la fois : cam.serre va de 0 (large) à 1 (ruelle). */
+  const largeurs = [99, 99, 99, 99]; let tourL = 0, tL = 0;
+  function mesurerRue(dt, x, z, e0, e1) {
+    if (piece || ici || H.voile || x > 1500) largeurs.fill(99);
+    else if ((tL += dt) > .05) { tL = 0; tourL = (tourL + 1) % 4; const s = Math.sin(tourL * Math.PI / 4), c = Math.cos(tourL * Math.PI / 4), m = e1 * .6; largeurs[tourL] = rayon(x, z, s, c, m) + rayon(x, z, -s, -c, m); }
+    cam.serre += (1 - lisse(e0, e1, Math.min(...largeurs)) - cam.serre) * amorti(2, dt);
+  }
   function majVue(dt) {
-    vue.repos += dt; const v = H.vise > .3 && (cmd.coup || H.tenir > .9) ? 1 : 0, etroit = camera.aspect < 1; vue.epaule += ((ca && camera.aspect > 1 ? 1.05 : H.arme ? .42 + v * .12 : .16) - vue.epaule) * amorti(6, dt); vue.dist += ((v ? 3.0 : ca ? 3.3 : 4.3) + (H.voile ? H.voile.ouvert ? 9 : 2 : 0) + H.v * .09 + (etroit ? .9 : 0) - (ici ? 1.25 : 0) - vue.dist) * amorti(5, dt);
+    mesurerRue(dt, H.x, H.z, 5, 13); vue.repos += dt; const v = H.vise > .3 && (cmd.coup || H.tenir > .9) ? 1 : 0, etroit = camera.aspect < 1; vue.epaule += ((ca && camera.aspect > 1 ? 1.05 : H.arme ? .42 + v * .12 : .16) - vue.epaule) * amorti(6, dt); vue.dist += ((v ? 3.0 : ca ? 3.3 : 4.3) + (H.voile ? H.voile.ouvert ? 9 : 2 : 0) + H.v * .14 - (v ? 0 : 1.1 * cam.serre) + (etroit ? .9 : 0) - (ici ? 1.25 : 0) - vue.dist) * amorti(5, dt);
     const k = amorti(16, dt); vue.x += (H.x - vue.x) * k; vue.z += (H.z - vue.z) * k; vue.y += (H.y - vue.y) * amorti(9, dt); if (Math.abs(vue.x - H.x) + Math.abs(vue.z - H.z) > 4) { vue.x = H.x; vue.z = H.z; }
     const cp = Math.cos(vue.tang), dx = Math.sin(vue.lacet) * cp, dy = Math.sin(vue.tang), dz = Math.cos(vue.lacet) * cp, rx = -Math.cos(vue.lacet), rz = Math.sin(vue.lacet); tete.set(vue.x + rx * vue.epaule, vue.y + 1.52, vue.z + rz * vue.epaule); vue.secousse = (vue.secousse ?? 0) * Math.exp(-8 * dt); const sc = vue.secousse * .05 + arme.recul * .012;
     camera.position.set(tete.x - dx * vue.dist, tete.y - dy * vue.dist + .12 + Math.sin(horloge * 71) * sc, tete.z - dz * vue.dist); if (!H.voile || altitude() < 25) couperCamera(vue.x, tete.y, vue.z); camera.position.y = Math.max(camera.position.y, .35 + CITE.sol(camera.position.x, camera.position.z), H.nage ? H.nage.y + .5 : -99); cameraMag();
-    vise.set(tete.x + dx * 12, tete.y + dy * 12 + .1 + (H.voile?.ouvert ? 5 : 0), tete.z + dz * 12); camera.lookAt(vise); let fov = 58 + H.v * .8 - v * 6; if (etroit) fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(1.45, .72 / camera.aspect)) * 180 / Math.PI; camera.fov += (fov - camera.fov) * amorti(5, dt); camera.clearViewOffset(); camera.updateProjectionMatrix(); cam.dist = vue.dist; cam.dir.set(Math.sin(vue.lacet), 0, Math.cos(vue.lacet));
+    vise.set(tete.x + dx * 12, tete.y + dy * 12 + .1 + (H.voile?.ouvert ? 5 : 0), tete.z + dz * 12); camera.lookAt(vise); if (!CALME) camera.rotateZ(Math.sin(horloge * 43) * vue.secousse * .004); let fov = 58 + H.v * .8 - v * 6; if (etroit) fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(1.45, .72 / camera.aspect)) * 180 / Math.PI; camera.fov += (fov - camera.fov) * amorti(5, dt); camera.clearViewOffset(); camera.updateProjectionMatrix(); cam.dist = vue.dist; cam.dir.set(Math.sin(vue.lacet), 0, Math.cos(vue.lacet));
   }
   function fondreCamera(dt) { if (vue.fondu < 1) { vue.fondu = Math.min(1, vue.fondu + dt / .65); const u = lisse(0, 1, vue.fondu); camera.position.lerpVectors(vue.p0, camera.position, u); camera.quaternion.slerpQuaternions(vue.q0, camera.quaternion.clone(), u); } camera.updateMatrixWorld(); const f = camera.getWorldDirection(vHaut3); cam.dir2 = { x: f.x, z: f.z }; }
 
@@ -11731,7 +11738,7 @@ const libre = !LIBRE ? null : (() => {
     if (volant) {
       if (freiner) { const v = Math.hypot(auto.vx, auto.vz); commandes.gaz = 0; commandes.frein = auto.vLong > .8 ? 1 : 0; commandes.main = commandes.frein ? 0 : 1; if (v < 2.2) { descendre(); } }
       if (enAvion(volant)) majAvion(dt); else if (volant?.engin && !deuxRoues(volant)) majEngin(dt);
-      else if (volant) { avantSaut(); terrainAuto(dt); simuler(dt); if (volant) { volant.x = visuel.x; volant.z = visuel.z; volant.cap = visuel.lacet; volant.v = Math.hypot(auto.vx, auto.vz); if (volant.engin) majMoto(dt); if (volant) majSaut(dt); } if (volant) { majCamera(dt); const x = camera.position.x, z = camera.position.z; couperCamera(visuel.x, visuel.y + 1.2, visuel.z); bougerCamera(dt, Math.hypot(auto.vx, auto.vz), cam.recaler); if (volant.engin) { const l = Math.hypot(camera.position.x - x, camera.position.z - z); if (l > .3) { camera.position.y += Math.min(1.6, l * .5); camera.lookAt(vTmpE.set(visuel.x + cam.dir.x * 3, visuel.y + 1, visuel.z + cam.dir.z * 3)); } } } }
+      else if (volant) { avantSaut(); terrainAuto(dt); simuler(dt); if (volant) { volant.x = visuel.x; volant.z = visuel.z; volant.cap = visuel.lacet; volant.v = Math.hypot(auto.vx, auto.vz); if (volant.engin) majMoto(dt); if (volant) majSaut(dt); } if (volant) { mesurerRue(dt, visuel.x, visuel.z, 10, 22); majCamera(dt); const x = camera.position.x, z = camera.position.z; couperCamera(visuel.x, visuel.y + 1.2, visuel.z); bougerCamera(dt, Math.hypot(auto.vx, auto.vz), cam.recaler); if (volant.engin) { const l = Math.hypot(camera.position.x - x, camera.position.z - z); if (l > .3) { camera.position.y += Math.min(1.6, l * .5); camera.lookAt(vTmpE.set(visuel.x + cam.dir.x * 3, visuel.y + 1, visuel.z + cam.dir.z * 3)); } } } }
     } else { if (H.voile) majAir(dt); else if (H.entree || H.chute > 0 || !majNage(dt)) majHeros(dt); if (!volant) { visuel.x = H.x; visuel.y = H.solY; visuel.z = H.z; visuel.normale.set(0, 1, 0); auto.sol.s = 0; majVue(dt); } }
     majAventure(dt); VIEV.maj(dt); majCauser(dt); majRue(dt); majTunnels(dt); fondreCamera(dt); afficherTout(dt);
     if (!volant) { traces.couper(); fumee.maj(dt, 0, roueAr); feuEchap.forEach((h) => { h.visible = false; }); etincelles.maj(dt); }
@@ -12254,7 +12261,7 @@ addEventListener('orientationchange', () => { for (const d of [150, 500]) setTim
 /* =====================================================================
    9. CAMÉRA
    ===================================================================== */
-const cam = { dir: new THREE.Vector3(0, 0, 1), dist: 6.5, orbite: .6, decalX: 0, decalY: 0, secousse: 0, y: 0, yCible: 0, elan: 0, recaler: true };
+const cam = { recul: 0, serre: 0, dir: new THREE.Vector3(0, 0, 1), dist: 6.5, orbite: .6, decalX: 0, decalY: 0, secousse: 0, y: 0, yCible: 0, elan: 0, recaler: true };
 const vAvant = new THREE.Vector3(), vHaut = new THREE.Vector3(), vGauche = new THREE.Vector3(), vTmp = new THREE.Vector3(), vVitesse = new THREE.Vector3(), mBase = new THREE.Matrix4();
 
 /** Applique l'état physique au modèle 3D : hauteur, inclinaison, roues, caisse. */
@@ -12286,10 +12293,11 @@ function majCamera(dt, instantane) {
   if (a.vLong > 4 && v > .5) vTmp.lerp(vVitesse.set(a.vx / v, vAvant.y, a.vz / v), .45 * lisse(4, 12, v)).normalize();
   cam.dir.lerp(vTmp, instantane ? 1 : amorti(5.2, dt)).normalize();
   cam.elan += (borne(a.axl, -6, 6) - cam.elan) * (instantane ? 1 : amorti(4, dt));      // gomme les à-coups des changements de rapport
-  cam.dist += ((7.7 + (a.spec.recul || 0) + Math.min(.5, v * .012) + cam.elan * .06) - cam.dist) * (instantane ? 1 : amorti(3.5, dt));
+  { const but = LIBRE ? 2.4 * lisse(2, 38, v) : 0; cam.recul += (but - cam.recul) * (instantane ? 1 : amorti(but > cam.recul ? 1.8 : 1.3, dt)); }      // elle prend du champ avec la vitesse, et revient plus lentement
+  cam.dist += ((7.7 + (a.spec.recul || 0) + Math.min(.5, v * .012) + cam.elan * .06 + cam.recul - 1.7 * cam.serre) - cam.dist) * (instantane ? 1 : amorti(3.5, dt));
   cam.secousse *= Math.exp(-9 * dt);
   // Hauteurs de la caméra et du point visé lissées séparément, avec anticipation de la pente
-  const hCam = p.y - cam.dir.y * cam.dist + 3.45 + Math.min(.6, v * .014), hCible = p.y + .85 + cam.dir.y * 5;
+  const hCam = p.y - cam.dir.y * cam.dist + 3.45 + Math.min(.6, v * .014) + .16 * cam.recul - .3 * cam.serre, hCible = p.y + .85 + cam.dir.y * 5;
   if (instantane) { cam.y = hCam; cam.yCible = hCible; }
   else {
     cam.y += p.vy * dt; cam.y += (hCam - cam.y) * amorti(8, dt);
@@ -12671,13 +12679,17 @@ function majHud() {
    12 bis. SENSATIONS, REMISE EN ROUTE, PRISE EN MAIN, MANETTE
    ===================================================================== */
 /** Mouvements ajoutés à la caméra de poursuite. Ils ne la baissent et ne la rapprochent jamais. */
-const sens = { virage: 0, choc: 0, cote: 1, rapport: 0, rapportL: 0, avant: 0, bord: 0, t: 0, silence: 0 };
+const sens = { virage: 0, choc: 0, cote: 1, rapport: 0, rapportL: 0, avant: 0, bord: 0, t: 0, silence: 0, px: 0, pz: 0, ux: 0, uz: 0, ax: 0, az: 0 };
 function bougerCamera(dt, v, instantane) {
-  const a = auto, S = sens; if (instantane) { S.virage = S.choc = S.rapport = S.rapportL = S.bord = 0; S.avant = a.rapport; }
+  const a = auto, S = sens; if (instantane) { S.virage = S.choc = S.rapport = S.rapportL = S.bord = S.px = S.pz = S.ux = S.uz = 0; S.avant = a.rapport; S.ax = a.vx; S.az = a.vz; }
   if (a.rapport > S.avant && a.pedale > .6 && v > 6) S.rapport = 1; S.avant = a.rapport;
   S.t = (S.t + dt) % 1000; S.rapport *= Math.exp(-7 * dt); S.rapportL += (S.rapport - S.rapportL) * amorti(16, dt); S.choc *= Math.exp(-6 * dt);
   S.virage += (borne(a.ayl, -11, 11) * lisse(5, 16, v) - S.virage) * amorti(2.6, dt); S.bord += (0 - S.bord) * amorti(14, dt);
+  // Au choc, la caméra continue sur sa lancée puis revient, comme retenue par un ressort
+  const cx = a.vx - S.ax, cz = a.vz - S.az, c = Math.hypot(cx, cz); S.ax = a.vx; S.az = a.vz; if (LIBRE && c > 1 + 14 * dt) { const k = Math.min(.45, 5.5 / c); S.ux -= cx * k; S.uz -= cz * k; }
+  { const f = Math.exp(-15 * dt); S.ux = (S.ux - 260 * S.px * dt) * f; S.uz = (S.uz - 260 * S.pz * dt) * f; S.px = borne(S.px + S.ux * dt, -.25, .25); S.pz = borne(S.pz + S.uz * dt, -.25, .25); }
   if (CALME) return;
+  camera.position.x += S.px; camera.position.z += S.pz;
   const t = S.t, tremble = (LIBRE ? .0095 * lisse(20, 62, v) + .004 * a.abs : .0065 * lisse(38, 72, v)) + .017 * S.bord;
   camera.rotateY(S.virage * .0032);                          // on regarde un peu vers l'intérieur du virage
   camera.rotateZ(S.virage * .0026 + S.cote * S.choc * .011 * Math.sin(t * 41));
