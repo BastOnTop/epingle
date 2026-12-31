@@ -4412,7 +4412,7 @@ const VOITURES = [
   {
     nom: 'Drift', couleur: '#2a6fdb', desc: 'Arrière léger, elle glisse volontiers.',
     puissance: 185, accelMax: 7.8, vMax: 200 / 3.6,
-    gripAv: 1.18, gripAr: 1.07, perteGaz: .65, tenue: 2.2, freinMain: .40, contre: .80,
+    gripAv: 1.18, gripAr: 1.07, perteGaz: .65, tenue: 2.2, glisseur: true, freinMain: .40, contre: .80,
     inertie: 1.6, son: 1.12, liberte: 1.45, stabilite: 7,
     stats: [.62, .58, .55],
     forme: { type: 'drift', larg: 1.78 },
@@ -5444,7 +5444,7 @@ function pasPhysique(dt) {
 
   // --- Direction : le débattement utile diminue avec la vitesse ---
   const cible = c.gauche - c.droite;
-  a.volant = versCible(a.volant, cible, dt * (Math.abs(cible) < Math.abs(a.volant) || cible * a.volant < 0 ? 6.5 : melange(4.1, 3.0, lisse(10, 48, v))) * borne((1.75 / S.inertie) ** .35, .82, 1.15));
+  a.volant = versCible(a.volant, cible, dt * (Math.abs(cible) < Math.abs(a.volant) || cible * a.volant < 0 ? 8.5 : melange(5.6, 3.9, lisse(10, 48, v))) * borne((1.75 / S.inertie) ** .35, .82, 1.15));
   const debatt = Math.min(.55, EMPATTEMENT * S.gripAv * G / Math.max(v * v, 1) + .085);
   // Aide au contre-braquage : en glisse, les roues avant visent la direction du mouvement
   const derive = Math.sign(beta) * Math.max(0, Math.abs(beta) - .05);
@@ -5453,9 +5453,10 @@ function pasPhysique(dt) {
   // --- Pédales : la même touche freine en marche avant puis enclenche la marche arrière ---
   let gaz = 0, frein = 0, arriere = 0;
   if (c.gaz) { if (vl < -.8) frein = c.gaz; else gaz = c.gaz; }
-  if (c.frein) { if (vl > .8) { frein = c.frein; gaz = 0; } else if (!c.gaz) arriere = 1; }
-  a.pedale = versCible(a.pedale, gaz, dt * (gaz ? 4.5 : 9));
-  a.freine = frein > 0; a.appui = versCible(a.appui, frein, dt * (frein > a.appui ? 6.5 : 14));
+  if (!c.frein) a.arret = 0;
+  if (c.frein) { if (vl > .8) { frein = c.frein; gaz = 0; a.arret = .3; } else if (!c.gaz) { if (a.arret > 0) { a.arret -= dt; frein = c.frein; } else arriere = 1; } }      // frein gardé : la voiture marque l'arrêt, puis recule
+  a.pedale = versCible(a.pedale, gaz, dt * (gaz ? 7.5 : 11));
+  a.freine = frein > 0; a.appui = versCible(a.appui, frein, dt * (frein > a.appui ? 9 : 16));
   a.abs = a.appui > .9 && v > 7 && !c.main ? 1 : 0; a.tAbs = (a.tAbs + dt) % 60; const morsure = a.appui * (a.abs ? .985 + .045 * Math.sin(a.tAbs * 88) : 1);
 
   // --- Boîte automatique et régime moteur ---
@@ -5483,7 +5484,7 @@ function pasPhysique(dt) {
   }
   if (LIBRE) moteur *= degats.force * POUSSEE;                       // moteur fatigué par les chocs
   if (a.passage > 0) moteur *= .35;
-  if (arriere) moteur = vl > -10 ? -4.2 : 0;
+  if (arriere) moteur = vl > -11 ? -5.4 : 0;
   if (c.main) moteur *= .35;
   const limite = S.gripAr * chAr;
   a.patine = Math.max(0, moteur - limite * .97) * (v < 14 ? 1 : 0);
@@ -5499,7 +5500,7 @@ function pasPhysique(dt) {
   let latAv = -S.gripAv * clAv * pneu(dAv, 8.5) * reste(freinAv, S.gripAv * chAv, .6);
   let latAr = -S.gripAr * clAr * pneu(dAr, 12) * reste(moteur - freinAr, limite, S.perteGaz);
   if (c.main) latAr *= S.freinMain * (v > 7 ? .5 : 1);
-  const angle = Math.abs(beta), tient = v > 7 && gaz > 0 && !frein && angle > (a.derape > 0 ? .11 : c.main ? .09 : .2);
+  const angle = Math.abs(beta), dedans = -a.volant * Math.sign(beta), tient = v > 7 && gaz > 0 && !frein && dedans > .12 && angle > (a.derape > 0 ? .11 : c.main ? .09 : .2);      // volant lâché : la voiture se redresse seule
   a.derape = versCible(a.derape, tient ? 1 : 0, dt * (tient ? 4 : a.volant * beta > 0 ? 4.5 : 2.6)); const D = a.derape * (.45 + .55 * lisse(60, 180, S.puissance));
   if (D > 0 && !c.main) latAr *= 1 - .26 * D;
   if (c.main && v > 8) a.rot += a.volant * 1.7 * lisse(.4, .1, angle) * dt;      // l'arrière part franchement
@@ -5532,7 +5533,9 @@ function pasPhysique(dt) {
   if (exces > 0 && dyn > .5) a.rot -= Math.sign(a.rot) * exces * amorti(c.main ? 1.6 : S.stabilite, dt);
   if (!c.main && dyn > .5 && vl > 4) {
     const pivot = a.rot - (latAv + latAr) / v;               // vitesse à laquelle l'angle de glisse change
-    if (D > 0) { const cote = Math.sign(beta), voulu = cote * (.36 - .27 * borne(a.volant * cote, -1, 1)); a.rot += ((beta - voulu) * 15 - pivot * 3.4) * D * dt; }      // le volant choisit l'angle
+    if (D > 0) { const cote = Math.sign(beta), voulu = cote * (dedans > 0 ? melange(.10, .63, dedans) : .10 * (1 + dedans)); a.rot += ((beta - voulu) * 15 - pivot * 3.4) * D * dt; }      // le volant choisit l'angle
+    // Freiner en tournant resserre le virage sans tête-à-queue : pour se mettre en travers, il y a le frein à main
+    if (frein) { const libre_ = S.glisseur ? .20 : .09, trop = Math.sign(beta) * Math.max(0, angle - libre_); if (trop) a.rot += (trop * 26 - (pivot * beta > 0 ? 0 : pivot * 5)) * a.appui * dt; }
     a.rot -= pivot * amorti((S.tenue ?? 1) * (1 - .7 * D) * (pivot * beta < 0 ? 1 + 2.5 * lisse(.3, .8, Math.abs(beta)) : 1), dt);
   }
   if (dyn < 1) {
@@ -7636,7 +7639,7 @@ const libre = !LIBRE ? null : (() => {
   function collisionsAuto(a, S) {
     const dl = S.demiLong || DEMI_LONG, dw = S.demiLarg || DEMI_LARG;
     const reagir = (q, e) => {
-      if (e && (volant?.saut?.h > 1.3 || (e.engin && e.y > a.y + 3))) return; const m = e ? e.m * 1.25 : 1e9; a.x += q.nx * q.p; a.z += q.nz * q.p; const bx = q.cx - a.x, bz = q.cz - a.z, vx = a.vx + a.rot * bz - (e?.vx ?? 0), vz = a.vz - a.rot * bx - (e?.vz ?? 0), vn = vx * q.nx + vz * q.nz; if (vn >= 0) return;
+      if (e && (volant?.saut?.h > 1.3 || (e.engin && e.y > a.y + 3))) return; const m = e ? e.m * (e.type === 'police' ? 1.25 : .85) / borne(volant?.m ?? 1, .4, 1.7) : 1e9; a.x += q.nx * q.p; a.z += q.nz * q.p; const bx = q.cx - a.x, bz = q.cz - a.z, vx = a.vx + a.rot * bz - (e?.vx ?? 0), vz = a.vz - a.rot * bx - (e?.vz ?? 0), vn = vx * q.nx + vz * q.nz; if (vn >= 0) return;
       const rn = bz * q.nx - bx * q.nz, j = -(1 + (vn < -2 ? .2 : 0)) * vn / (1 + rn * rn / S.inertie + 1 / m), tx = -q.nz, tz = q.nx, jt = borne(-(vx * tx + vz * tz) * .5, -.2 * j, .2 * j), ix = q.nx * j + tx * jt, iz = q.nz * j + tz * jt;
       a.vx += ix; a.vz += iz; a.rot = borne(a.rot + (bz * ix - bx * iz) / S.inertie * .7, -2.6, 2.6); a.choc = Math.max(a.choc, -vn); if (vn < -7 && deuxRoues(volant)) volant.ejecte = -vn; if (volant) { degats.choc(volant, a.x, a.z, a.lacet, q.cx, q.cz, q.nx, q.nz, -vn, { fin: q.fin, sol: a.y }); if (e) degats.choc(e, e.x, e.z, e.cap, q.cx, q.cz, -q.nx, -q.nz, -vn); } if (volant && vn < -3.5) { abimer(volant, amortirC((-vn - 3.5) * 2.2)); if (vn < -11) blesserHeros((-vn - 11) * 2.6); } if (e && vn < -3) { e.toucheH = true; abimer(e, (-vn - 3) * 2.6); if (e.type === 'police' && e.etat === 'chasse' && horloge - (e.heurt ?? -9) > 3) { e.heurt = horloge; if (vn < -6) crime('casse'); }; }
       if (e) { if (e.etat === 'route' && vn > -1.6) return; if (e.etat === 'route') { e.vx = Math.sin(e.cap) * e.v; e.vz = Math.cos(e.cap) * e.v; e.etat = 'choc'; e.choc = 1.6; danger(e.x, e.z, 16, 'accident'); } else if (e.etat === 'gare') e.etat = 'libre'; e.vx -= ix / m; e.vz -= iz / m; const cx = q.cx - e.x, cz = q.cz - e.z; e.vr -= borne((cz * ix - cx * iz) / m / 1.9, -2.5, 2.5); }
@@ -7853,7 +7856,7 @@ const libre = !LIBRE ? null : (() => {
     localiser(e.x, e.z, 0, auto.sol); auto.y = auto.sol.y; visuel.caler(); traces.couper(); { const l = e.cap + borne(ecartAngle(vue.lacet, e.cap), -1.5, 1.5); cam.dir.set(Math.sin(l), 0, Math.cos(l)); } cam.recaler = false; cam.y = camera.position.y; cam.yCible = camera.position.y - .6; cam.dist = 5; son.effet('porte', .8); if (!e.engin || deuxRoues(e)) son.demarreur(.8); degats.portiere(e, 0, 0, 9); degats.bilan(); nommer(e.perso ? VOITURES[prefs.voiture].nom : e.nomE ?? NOMS[e.type]); if (e.engin) prendreEngin(e); majMode();
   }
   function descendre(force) {
-    if (!volant || (volant.engin && quitterEngin(force))) return; const v = Math.hypot(auto.vx, auto.vz); if (v > 2.2 && !force) { freiner = true; return; } const e = volant; fondre(); Object.assign(e, { x: auto.x, z: auto.z, cap: auto.lacet, v: 0, vx: auto.vx, vz: auto.vz, vr: 0, etat: 'libre', frein: 0, braq: auto.braquage }); if (!force) e.phase = -1; volant = null; freiner = false; auto.vx = auto.vz = auto.vLong = 0; auto.glisse = 0;
+    if (!volant || (volant.engin && quitterEngin(force))) return; const v = Math.hypot(auto.vx, auto.vz); if (v > 2.2 && !force) { relacherGaz(); freiner = true; return; } const e = volant; fondre(); Object.assign(e, { x: auto.x, z: auto.z, cap: auto.lacet, v: 0, vx: auto.vx, vz: auto.vz, vr: 0, etat: 'libre', frein: 0, braq: auto.braquage }); if (!force) e.phase = -1; volant = null; freiner = false; auto.vx = auto.vz = auto.vLong = 0; auto.glisse = 0;
     let P = porte(e); if (rayon(e.x, e.z, Math.cos(e.cap), -Math.sin(e.cap), e.W / 2 + .9) < e.W / 2 + .85) P = porte(e, -1); Object.assign(H, { x: P.x, z: P.z, cap: e.cap, v: 0, visible: true, chute: 0, pret: false }); H.y = H.solY = CITE.sol(H.x, H.z); H.geste = { nom: 'sort', duree: .62 }; H.tg = 0; degats.portiere(e, (P.x - e.x) * Math.cos(e.cap) - (P.z - e.z) * Math.sin(e.cap) > 0 ? 0 : 1, 1.02, 16, .72); vue.lacet = Math.atan2(cam.dir.x, cam.dir.z); vue.repos = 9; vue.x = H.x; vue.z = H.z; vue.y = H.y; son.effet('porte', .8); relacher(); majMode();
   }
 
@@ -12509,6 +12512,7 @@ const libre = !LIBRE ? null : (() => {
     for (const e of mobiles) if (e.etat === 'route') avancer(e, dt); for (const e of pres) if (e.etat === 'choc' || e.etat === 'libre') glisser(e, dt);
     for (const p of passants) vivre(p, dt); majVie(dt); majParler(dt); sonner(dt); uPerce.value = ici ? 0 : volant ? cam.dist : vue.dist;
     if (volant) {
+      if (freiner && commandes.gaz && !etatH.fin) freiner = false;      // un nouvel appui sur les gaz annule la descente
       if (freiner) { const v = Math.hypot(auto.vx, auto.vz); commandes.gaz = 0; commandes.frein = auto.vLong > .8 ? 1 : 0; commandes.main = commandes.frein ? 0 : 1; if (v < 2.2) { descendre(); } }
       if (enAvion(volant)) majAvion(dt); else if (volant?.engin && !deuxRoues(volant)) majEngin(dt);
       else if (volant) { avantSaut(); terrainAuto(dt); simuler(dt); if (volant) { volant.x = visuel.x; volant.z = visuel.z; volant.cap = visuel.lacet; volant.v = Math.hypot(auto.vx, auto.vz); if (volant.engin) majMoto(dt); if (volant) majSaut(dt); } if (volant) { mesurerRue(dt, visuel.x, visuel.z, 10, 22); majCamera(dt); const x = camera.position.x, z = camera.position.z; couperCamera(visuel.x, visuel.y + 1.2, visuel.z); bougerCamera(dt, Math.hypot(auto.vx, auto.vz), cam.recaler); if (volant.engin) { const l = Math.hypot(camera.position.x - x, camera.position.z - z); if (l > .3) { camera.position.y += Math.min(1.6, l * .5); camera.lookAt(vTmpE.set(visuel.x + cam.dir.x * 3, visuel.y + 1, visuel.z + cam.dir.z * 3)); } } } }
@@ -12517,7 +12521,7 @@ const libre = !LIBRE ? null : (() => {
     if (!volant) { traces.couper(); fumee.maj(dt, 0, roueAr); feuEchap.forEach((h) => { h.visible = false; }); etincelles.maj(dt); }
   }
   function afficherTout(dt) {
-    cadrer(); dessinerVoitures(dt); const L = [], selle = pilote(); if (H.visible) L.push(H); if (selle) croupeStop(L); if (selle) croupeStop(L); if (selle) croupeStop(L); if (selle) croupeStop(L); if (selle) croupeStop(L); if (selle) croupeStop(L); const c = camera.position; for (const p of passants) if (Math.abs(p.x - c.x) + Math.abs(p.z - c.z) < 170 && dansLeCadre(p.x, p.y + 1, p.z, 2.5)) L.push(p); for (const p of L) eclairer(p); foule.afficher(L, dt, c.x, c.z); dessinerObjets(L); majBetes(L, dt); voirMagasins(); poserArme(); armerAgents(L); if (selle) H.visible = false; majGyros();
+    cadrer(); dessinerVoitures(dt); const L = [], selle = pilote(); if (H.visible) L.push(H); if (selle) croupeStop(L); const c = camera.position; for (const p of passants) if (Math.abs(p.x - c.x) + Math.abs(p.z - c.z) < 170 && dansLeCadre(p.x, p.y + 1, p.z, 2.5)) L.push(p); for (const p of L) eclairer(p); foule.afficher(L, dt, c.x, c.z); dessinerObjets(L); majBetes(L, dt); voirMagasins(); poserArme(); armerAgents(L); if (selle) H.visible = false; majGyros();
     flash.visible = flash.material.opacity > .05; flash.material.opacity *= Math.exp(-24 * dt); eclair.intensity *= Math.exp(-30 * dt); if (traits.m.visible) { let v = 0; for (let i = 0; i < TR_ * 2; i++) { traits.col[i * 4 + 3] *= Math.exp(-22 * dt); v = Math.max(v, traits.col[i * 4 + 3]); } traits.m.visible = v > .02; traits.g.attributes.position.needsUpdate = traits.g.attributes.color.needsUpdate = true; }
   }
   function installer() {                                    // remet la ville dans son état de départ
@@ -13487,6 +13491,8 @@ const lireTouches = () => {
   for (const act of enfoncees.values()) commandes[act] = 1;
   if (pad.actif && !LIBRE) { commandes.gaz = Math.max(commandes.gaz, pad.gaz); commandes.frein = Math.max(commandes.frein, pad.frein); commandes.main = Math.max(commandes.main, pad.main); commandes.gauche = Math.max(commandes.gauche, -pad.volant); commandes.droite = Math.max(commandes.droite, pad.volant); }
 };
+/** Oublie l'accélérateur tenu : il faut l'enfoncer de nouveau. */
+function relacherGaz() { for (const [k, act] of enfoncees) if (act === 'gaz') enfoncees.delete(k); for (const [k, d] of doigts.pedales) if (d.tient === 'gaz') doigts.pedales.delete(k); montrerPedales(); lireTouches(); }
 function relacher() { enfoncees.clear(); lacherDoigts(); lireTouches(); libre?.relacher(); }
 
 function basculerBoite(manuel = !prefs.manuel) {
@@ -13577,7 +13583,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyE' || e.code === 'PageUp') { e.preventDefault(); if (!e.repeat) changerRapport(1); return; }
     if (e.code === 'KeyF' || e.code === 'PageDown') { e.preventDefault(); if (!e.repeat) changerRapport(-1); return; }
     const act = PAR_CODE[e.code] || PAR_LETTRE[e.key.toLowerCase()];
-    if (act) { e.preventDefault(); document.documentElement.classList.remove('tactile'); enfoncees.set(e.code, act); lireTouches(); }
+    if (act) { e.preventDefault(); document.documentElement.classList.remove('tactile'); if (!e.repeat) { enfoncees.set(e.code, act); lireTouches(); } }
   } else if (/^Arrow/.test(e.key) && e.target.id !== 's-code') naviguer(e);             // navigation au clavier dans les menus
 });
 addEventListener('keyup', (e) => { if (enfoncees.delete(e.code)) lireTouches(); });
