@@ -1,0 +1,104 @@
+  const NOS = 15, LARG = 64, MAXI = 128;
+  // Articulations au repos : bras écartés de 22°, regard vers +z, gauche vers +x
+  const D = [.375, -.927], EP = [.180, 1.435, -.012], CO = [EP[0] + D[0] * .285, EP[1] + D[1] * .285, -.012], PO = [CO[0] + D[0] * .255, CO[1] + D[1] * .255, .004];
+  const m_ = ([x, y, z]) => [-x, y, z];
+  const JOINTS = [[0, .95, 0], [0, 1.08, 0], [0, 1.52, -.008], EP, CO, PO, m_(EP), m_(CO), m_(PO), [.092, .91, 0], [.10, .50, .012], [.10, .088, -.018], [-.092, .91, 0], [-.10, .50, .012], [-.10, .088, -.018]];
+  const PERE = [-1, 0, 1, 1, 3, 4, 1, 6, 7, 0, 9, 10, 0, 12, 13];
+  const BOUT = [[0, 1.0, 0], [0, 1.42, 0], [0, 1.76, .01], CO, PO, [PO[0] + D[0] * .16, PO[1] + D[1] * .16, .01], m_(CO), m_(PO), m_([PO[0] + D[0] * .16, PO[1] + D[1] * .16, .01]), [.10, .50, .012], [.10, .088, -.018], [.108, .035, .12], [-.10, .50, .012], [-.10, .088, -.018], [-.108, .035, .12]];
+  const EPAIS = [.13, .13, .07, .055, .045, .035, .055, .045, .035, .08, .055, .04, .08, .055, .04];
+
+  /* ---------- Formes élémentaires ---------- */
+  const L3 = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c), ell = (x, y, z, a, b, c, p, q, r) => { const u = x - a, v = y - b, w = z - c, k0 = L3(u / p, v / q, w / r), k1 = L3(u / (p * p), v / (q * q), w / (r * r)); return k1 < 1e-9 ? -Math.min(p, q, r) : k0 * (k0 - 1) / k1; };
+  const os = (x, y, z, A, B, r0, r1) => { const bx = B[0] - A[0], by = B[1] - A[1], bz = B[2] - A[2], t = borne(((x - A[0]) * bx + (y - A[1]) * by + (z - A[2]) * bz) / (bx * bx + by * by + bz * bz), 0, 1); return L3(x - A[0] - bx * t, y - A[1] - by * t, z - A[2] - bz * t) - (r0 + (r1 - r0) * t); };
+  const sm = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; }, sx = (a, b, k) => -sm(-a, -b, k);
+  const P = (t) => [EP[0] + D[0] * t, EP[1] + D[1] * t, -.012];
+
+  /* ---------- Pièces ---------- */
+  const tete = (x, y, z) => {
+    const a = Math.abs(x); let d = ell(x, y, z, 0, 1.690, -.010, .076, .089, .096);
+    d = sm(d, os(a, y, z, [.018, 1.655, .030], [.010, 1.588, .050], .055, .029), .045); d = sm(d, os(a, y, z, [.046, 1.652, .014], [.026, 1.598, .032], .025, .018), .035);
+    d = sm(d, os(x, y, z, [0, 1.44, -.022], [0, 1.60, -.014], .060, .050), .025); d = sm(d, os(a, y, z, [.0, 1.691, .082], [.042, 1.688, .066], .010, .008), .02);
+    d = -sm(-d, L3(a - .031, y - 1.667, z - .101) - .014, .02); d = sm(d, os(x, y, z, [0, 1.676, .086], [0, 1.645, .103], .0065, .0105), .014); d = sm(d, L3(a - .010, y - 1.641, z - .094) - .008, .008);
+    d = sm(d, L3(a - .031, y - 1.668, z - .076) - .0135, .004); d = sm(d, ell(x, y, z, 0, 1.6215, .0815, .024, .0055, .010), .006); d = sm(d, ell(x, y, z, 0, 1.6105, .0800, .020, .0062, .010), .006);
+    return sm(d, ell(a, y, z, .077, 1.662, -.008, .009, .030, .017), .008);
+  };
+  const teteFine = (x, y, z) => {
+    const a = Math.abs(x); let d = ell(x, y, z, 0, 1.692, -.012, .0745, .089, .096);
+    d = sm(d, ell(a, y, z, .0255, 1.638, .038, .0345, .048, .046), .038); d = sm(d, os(a, y, z, [.0515, 1.640, -.006], [.0190, 1.580, .056], .0160, .0145), .030); d = sm(d, ell(x, y, z, 0, 1.5755, .0675, .0185, .0145, .0155), .022);
+    d = sm(d, ell(a, y, z, .0465, 1.6475, .056, .021, .0135, .016), .020); d = sm(d, os(a, y, z, [.010, 1.6885, .0800], [.043, 1.6885, .0620], .0088, .0075), .018);
+    d = sm(d, os(x, y, z, [0, 1.45, -.026], [0, 1.60, -.020], .054, .0455), .022); d = sm(d, os(a, y, z, [.020, 1.470, .020], [.060, 1.610, -.018], .012, .012), .020);
+    d = -sm(-d, L3((a - .0315) * .86, y - 1.6675, z - .1015) - .0165, .014); d = sm(d, os(x, y, z, [0, 1.684, .0830], [0, 1.6470, .1035], .0058, .0078), .010); d = sm(d, L3(x, y - 1.6430, z - .1040) - .0086, .007); d = sm(d, ell(a, y, z, .0118, 1.6385, .0895, .0062, .0056, .0088), .006);
+    d = -sm(-d, ell(a, y, z, .0062, 1.6335, .0985, .0034, .0026, .0046), .003); d = sm(d, L3(a - .0315, y - 1.6675, z - .0755) - .0136, .003);
+    d = sm(d, os(a, y, z, [.0205, 1.6745, .0850], [.0315, 1.6772, .0880], .0030, .0034), .005); d = sm(d, os(a, y, z, [.0315, 1.6772, .0880], [.0445, 1.6725, .0790], .0034, .0028), .005);
+    d = -sm(-d, ell(x, y, z, 0, 1.6275, .1030, .0032, .0070, .0050), .005); d = sm(d, ell(a, y, z, .0075, 1.6208, .0850, .0155, .0043, .0092), .005); d = sm(d, ell(x, y, z, 0, 1.6108, .0820, .0165, .0050, .0098), .006); d = -sm(-d, ell(x, y, z, 0, 1.6160, .0975, .0210, .0008, .0060), .004); d = -sm(-d, L3(a - .0265, y - 1.6155, z - .0860) - .0036, .007); d = -sm(-d, ell(x, y, z, 0, 1.5990, .0950, .0150, .0045, .0060), .008);
+    const u = z + .010 + (y - 1.662) * .22; let o = ell(a, y, z, .0790, 1.6630, -.0100 - (y - 1.662) * .22, .0062, .0310, .0185); o = -sm(-o, ell(a, y, u, .0865, 1.6660, .0030, .0070, .0190, .0110), .004); o = sm(o, L3(a - .0800, y - 1.6600, u - .0140) - .0040, .004);
+    return sm(d, o, .006);
+  };
+  const doigts = (() => { const L = [], w = PO, d = [D[0], D[1], 0], n = [-D[1], D[0], 0], p = (t, s, u) => [w[0] + d[0] * t + n[0] * u, w[1] + d[1] * t + n[1] * u, w[2] + s + .004];     // s : vers le pouce (+z), u : vers l'extérieur
+    for (let k = 0; k < 4; k++) { const s = .030 - k * .0195, l = [.066, .076, .070, .054][k]; L.push([p(.088, s, 0), p(.088 + l * .55, s * 1.05, -.010), .0095, .0088], [p(.088 + l * .55, s * 1.05, -.010), p(.088 + l * .92, s * 1.05, -.028), .0088, .0076]); }
+    L.push([p(.028, .026, -.006), p(.066, .052, -.018), .0135, .0105], [p(.066, .052, -.018), p(.092, .054, -.030), .0105, .009]); return { L, a: p(.018, 0, 0), b: p(.082, .002, 0) }; })();
+  const main = (x, y, z) => { const a = Math.abs(x); let d = os(a, y, z * .72, [doigts.a[0], doigts.a[1], doigts.a[2] * .72], [doigts.b[0], doigts.b[1], doigts.b[2] * .72], .021, .024); for (const [A, B, r, q] of doigts.L) d = sm(d, os(a, y, z, A, B, r, q), .008); return sm(d, os(a, y, z, P(.45), PO, .036, .025), .02); };
+  const brasNu = (x, y, z) => { const a = Math.abs(x); return sx(sm(os(a, y, z, P(.02), CO, .050, .039), os(a, y, z, CO, PO, .041, .027), .03), -((a - EP[0]) * D[0] + (y - EP[1]) * D[1]) + .07, .004); };
+  const plis = (x, y, z, f, k) => (Math.sin(x * f + y * f * 1.7) * Math.sin(y * f * .9 - z * f * 1.3) + .5 * Math.sin(z * f * 1.9 + y * f * 2.3 + x * 11)) * k;
+  const buste = (x, y, z, g) => { const a = Math.abs(x); let d = ell(x, y, z, 0, 1.295, -.004, .155 + g, .215, .108 + g); d = sm(d, os(a, y, z, [.02, 1.452, -.020], [.150, 1.424, -.014], .050 + g, .049 + g), .07); d = sm(d, ell(x, y, z, 0, 1.08, .002, .130 + g, .20, .096 + g), .07); return sm(d, ell(x, y, z, 0, .925, -.004, .160 + g, .19, .114 + g), .06); };
+  const pan = (x, y, z, g) => { const e = lisse(1.12, .90, y); return Math.max(L3(x / (.140 + e * .052 + g), (z + .010) / (.100 + e * .044 + g)) * .15 - .15, y - 1.12); };       // bas du haut, qui passe par-dessus la ceinture
+  const tshirt = (x, y, z) => { const a = Math.abs(x); let d = sm(buste(x, y, z, .008), sx(os(a, y, z, P(.02), CO, .057, .056), (a - EP[0]) * D[0] + (y - EP[1]) * D[1] - .165, .008), .035); d = sm(d, pan(x, y, z, 0), .05); d += plis(x, y, z, 26, .0022); return sx(sx(d, .905 - y, .01), -(L3(x, y - 1.545, z + .012) - .088), .008); };
+  const pull = (x, y, z) => { const a = Math.abs(x); let b = sm(os(a, y, z, P(.02), CO, .059, .052), os(a, y, z, CO, PO, .052, .040), .04); b += plis(x * 1.5, y * 1.3, z, 34, .0034); b = sm(b, os(a, y, z, P(.49), P(.525), .041, .038), .01); let d = sm(sm(buste(x, y, z, .016), pan(x, y, z, .006), .05), b, .045); d += plis(x, y, z, 23, .0032) * lisse(1.42, 1.0, y); d = sm(d, os(x, y, z, [0, .925, -.004], [0, .945, -.004], .10, .10) + 9, .01);
+    d = sm(d, L3(L3(x, z + .015) - .072, (y - 1.485) * .8 + z * .25) - .024, .03); return sx(sx(d, .875 - y, .01), -(L3(x, (y - 1.56) * .8, z + .008) - .064), .01); };       // sweat à capuche : col épais
+  const manteau = (x, y, z) => { const a = Math.abs(x); let b = sm(os(a, y, z, P(.02), CO, .064, .056), os(a, y, z, CO, PO, .056, .048), .04); b += plis(x * 1.5, y * 1.3, z, 30, .003); let d = buste(x, y, z, .026); const e = lisse(1.05, .62, y); d = sm(d, L3(x / (.180 + e * .056), (z + .006) / (.138 + e * .056)) * .14 - .14 + Math.max(0, y - 1.05) * .9, .05); d = sm(d, b, .04); d += plis(x, y * .5, z, 24, .003);
+    d = sm(d, L3(L3(x, z + .014) - .070, (y - 1.50) * .55) - .015, .02); d = -sm(-d, os(x, y, z, [0, 1.42, .15], [0, .5, .19], .012, .02), .012); return sx(sx(d, .60 - y, .01), -(L3(x, (y - 1.57) * .7, z + .008) - .060), .01); };
+  const jambes = (x, y, z, r0, r1, r2) => { const a = Math.abs(x); return sm(os(a, y, z, [.088, .88, -.004], [.10, .50, .010], r0, r1), os(a, y, z, [.10, .50, .008], [.10, .06, -.016], r1, r2), .04); };
+  const pantalon = (x, y, z) => { let d = sm(ell(x, y, z, 0, .945, -.006, .160, .115, .118), jambes(x, y, z, .089, .067, .056), .035); d = sm(d, ell(Math.abs(x), y, z, .07, .90, -.062, .075, .085, .062), .04); d += plis(x, y, z, 27, .003) * (.4 + lisse(.62, .1, y) + cloche2(y - .5)); return sx(sx(d, .062 - y, .008), y - .965, .01); };
+  const cloche2 = (v) => Math.exp(-v * v * 90);
+  const torse = (x, y, z) => { const a = Math.abs(x); let d = sm(buste(x, y, z, -.003), os(a, y, z, P(-.03), P(.30), .062, .050), .05); d = sm(d, ell(a, y, z, .062, 1.345, .062, .062, .045, .040), .03); return sx(sx(d, .90 - y, .01), -(L3(x, y - 1.60, z + .012) - .080), .01); };
+  const debardeur = (x, y, z) => { const a = Math.abs(x); let d = sm(buste(x, y, z, .015), pan(x, y, z, .002), .05); d = sm(d, ell(a, y, z, .062, 1.345, .060, .078, .062, .056), .035) + plis(x, y, z, 26, .0015); d = sx(d, a - .128 - lisse(1.40, 1.26, y) * .10, .008); return sx(sx(d, .905 - y, .01), -(L3(x, (y - 1.575) * .8, z - .02) - .100), .008); };
+  const veste = (x, y, z) => { const a = Math.abs(x); let b = sm(os(a, y, z, P(.02), CO, .063, .055), os(a, y, z, CO, PO, .055, .045), .04) + plis(x * 1.5, y * 1.3, z, 30, .003); let d = sm(sm(buste(x, y, z, .022), pan(x, y, z, .016), .05), b, .04) + plis(x, y * .6, z, 22, .0026); d = sm(d, L3(L3(x, z + .014) - .072, (y - 1.485) * .7) - .013, .018); d = -sm(-d, os(x, y, z, [0, 1.44, .152], [0, .84, .165], .017, .013), .012); return sx(sx(d, .835 - y, .01), -(L3(x, (y - 1.56) * .7, z + .004) - .064), .01); };
+  const short = (x, y, z) => { let d = sm(ell(x, y, z, 0, .945, -.006, .172, .125, .130), jambes(x, y, z, .106, .102, .05), .035); d = sm(d, ell(Math.abs(x), y, z, .07, .90, -.062, .075, .085, .062), .04) + plis(x, y, z, 22, .003); return sx(sx(d, .555 - y, .01), y - .965, .01); };
+  const lunettes = (x, y, z) => { const a = Math.abs(x), v = sx(ell(a, y, z, .0335, 1.6665, .096, .0225, .0185, .040), .0885 - z, .004); return Math.min(v, os(x, y, z, [-.012, 1.672, .1015], [.012, 1.672, .1015], .0032, .0032), os(a, y, z, [.054, 1.672, .088], [.080, 1.672, -.010], .0032, .0032)); };
+  const sacDos = (x, y, z) => { const a = Math.abs(x); let d = ell(x, y, z, 0, 1.235, -.185, .145, .215, .085); d = sm(d, ell(x, y, z, 0, 1.15, -.245, .105, .095, .045), .03); return Math.min(d, sx(Math.abs(buste(x, y, z, .034)) - .010, Math.abs(a - .098) - .021, .005) + Math.max(0, 1.10 - y)); };
+  const jupe = (x, y, z) => { const e = lisse(1.0, .55, y); let d = L3(x / (.150 + e * .075), z / (.108 + e * .075)) * .13 - .13; d = Math.max(d, ell(x, y, z, 0, .80, 0, .30, .30, .30)); d += Math.sin(Math.atan2(x, z) * 11) * .006 * e; return sx(sx(d, .56 - y, .012), y - .965, .01); };
+  const jambesNues = (x, y, z) => sx(jambes(x, y, z, .074, .048, .033), y - .86, .01);
+  const chaussure = (x, y, z) => { const a = Math.abs(x); let d = os(a, y * 1.12, z, [.100, .052, -.058], [.112, .040, .122], .045, .039); d = sm(d, os(a, y, z, [.10, .07, -.022], [.10, .118, -.024], .046, .042), .03); d = sm(d, sx(os(a, 0, z, [.100, 0, -.060], [.113, 0, .126], .049, .044), Math.abs(y - .014) - .014, .004), .003); return sx(d, .002 - y, .003); };
+  const crane = (x, y, z, g) => ell(x, y, z, 0, 1.694, -.014, .078 + g, .092 + g, .098 + g);
+  const meches = BEAU ? (x, y, z, k) => Math.sin(Math.atan2(x, z + .3) * 30 + y * 22 + x * 25) * k * 1.1 + Math.sin(x * 58 + z * 47 + y * 33) * k * .7 : (x, y, z, k) => Math.sin(Math.atan2(x, z + .3) * 90 + y * 30) * k + Math.sin(x * 160 + z * 70 + y * 50) * k * .6;
+  const COIFFURES = {
+    court: BEAU ? (x, y, z) => { const a = Math.abs(x), haut = lisse(1.70, 1.765, y); let d = crane(x, y, z, .0055 + .0085 * haut) + meches(x, y, z, .0014 + .0022 * haut); d = sx(d, -(ell(x, y, z, 0, 1.663, .118, .0660, .0765, .0660)), .008); return d + Math.max(0, 1.652 - .030 * lisse(.0, -.06, z) - y) * .9 + Math.max(0, .012 - Math.abs(a - .079)) * lisse(1.70, 1.685, y) * lisse(-.035, -.015, z) * .8; } : (x, y, z) => sx(crane(x, y, z, .011) + meches(x, y, z, .0016), -(os(x, y, z, [0, 1.60, .10], [0, 1.688, .118], .078, .060)), .012) + Math.max(0, 1.635 - y) * .9,
+    long: (x, y, z) => { let d = sm(crane(x, y, z, .014), sx(os(x * .62, y, z, [0, 1.66, -.050], [0, 1.44, -.066], .072, .060), .0 + 1.40 - y, .02), .05); d += meches(x, y, z, .0024); return -sm(-d, os(x * .9, y, z, [0, 1.52, .085], [0, 1.690, .108], .070, .054), .014); },
+    chignon: (x, y, z) => sm(sx(crane(x, y, z, .008) + meches(x, y, z, .0013), -(os(x, y, z, [0, 1.58, .10], [0, 1.692, .114], .082, .056)), .012) + Math.max(0, 1.62 - y) * .8, L3(x, y - 1.755, z + .10) - .036 + meches(x, y, z, .002), .02),
+    boucles: (x, y, z) => { let d = ell(x, y, z, 0, 1.715, -.022, .108, .106, .118) + (Math.sin(x * 95) * Math.sin(y * 95) * Math.sin(z * 95)) * .008; return -sm(-d, os(x, y, z, [0, 1.56, .11], [0, 1.686, .125], .078, .060), .012); },
+    casquette: (x, y, z) => { let d = sx(crane(x, y, z, .015), 1.700 - y, .006); const v = sx(ell(x, y, z, 0, 1.704, .095, .074, .20, .088), Math.abs(y - 1.704 + z * .05 + x * x * 1.6) - .004, .003); return Math.min(d, sx(v, .05 - z, .004)); },
+    paille: (x, y, z) => { let d = sx(ell(x, y, z, 0, 1.722, -.014, .088, .108, .104), 1.705 - y, .008); return Math.min(d, sx(L3(x * 1.08, z + .012) - .205, Math.abs(y - 1.712 + (x * x) * 1.1 - z * z * .4) - .005, .004)); },
+    casque: (x, y, z) => { let d = sx(ell(x, y, z, 0, 1.712, -.016, .098, .108, .116), 1.700 - y, .006); d = Math.min(d, sx(ell(x, y, z, 0, 1.704, .07, .092, .20, .100), Math.abs(y - 1.704) - .005, .003)); return sm(d, sx(ell(x, y, z, 0, 1.716, -.016, .104, .114, .122), Math.abs(x) - .012, .004), .004); },
+    queue: (x, y, z) => { let d = sx(crane(x, y, z, .009) + meches(x, y, z, .0013), -(os(x, y, z, [0, 1.58, .10], [0, 1.692, .114], .082, .056)), .012) + Math.max(0, 1.62 - y) * .8; d = sm(d, os(x, y, z, [0, 1.735, -.112], [0, 1.70, -.150], .022, .030), .015); return sm(d, os(x, y, z, [0, 1.70, -.150], [0, 1.50, -.140], .031, .013) + meches(x, y, z, .002), .012); },
+    bonnet: (x, y, z) => { let d = sx(ell(x, y, z, 0, 1.708, -.018, .092, .102, .110), 1.690 - y + z * .12, .008); return sm(d, sx(ell(x, y, z, 0, 1.70, -.014, .098, .16, .114), Math.abs(y - 1.708 + z * -.12) - .018, .008), .004) + Math.sin(Math.atan2(x, z) * 60) * .0012; },
+  };
+
+  /* ---------- Maillage d'une surface implicite (« surface nets ») ---------- */
+  function mailler(f, [x0, y0, z0, x1, y1, z1], h, os3) {
+    const nx = Math.ceil((x1 - x0) / h) + 1, ny = Math.ceil((y1 - y0) / h) + 1, nz = Math.ceil((z1 - z0) / h) + 1, V = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1), pos = [], idx = [], S = nx * ny;
+    for (let K = 0; K < nz; K += 4) for (let J = 0; J < ny; J += 4) for (let I = 0; I < nx; I += 4) {       // blocs de 4 : loin de la surface, une seule mesure suffit
+      const c = f(x0 + (I + 1.5) * h, y0 + (J + 1.5) * h, z0 + (K + 1.5) * h), plein = Math.abs(c) > h * 6.5;
+      for (let k = K; k < Math.min(nz, K + 4); k++) for (let j = J; j < Math.min(ny, J + 4); j++) for (let i = I; i < Math.min(nx, I + 4); i++) V[i + j * nx + k * S] = plein ? c : f(x0 + i * h, y0 + j * h, z0 + k * h);
+    }
+    const C = [0, 1, nx, nx + 1, S, S + 1, S + nx, S + nx + 1], AR = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+    for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const q = i + j * nx + k * S; let m = 0; for (let c = 0; c < 8; c++) if (V[q + C[c]] < 0) m |= 1 << c; if (m === 0 || m === 255) continue;
+      let a = 0, b = 0, c_ = 0, n = 0; for (const [u, v] of AR) if ((m >> u & 1) !== (m >> v & 1)) { const A = V[q + C[u]], t = A / (A - V[q + C[v]]); a += (u & 1) + ((v & 1) - (u & 1)) * t; b += (u >> 1 & 1) + ((v >> 1 & 1) - (u >> 1 & 1)) * t; c_ += (u >> 2) + ((v >> 2) - (u >> 2)) * t; n++; }
+      id[q] = pos.length / 3; pos.push(x0 + (i + a / n) * h, y0 + (j + b / n) * h, z0 + (k + c_ / n) * h);
+    }
+    const face = (a, b, c, d, s) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; s ? idx.push(a, b, c, a, c, d) : idx.push(a, c, b, a, d, c); };
+    for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+      const q = i + j * nx + k * S, s = V[q] < 0;
+      if (s !== V[q + 1] < 0) face(id[q], id[q - nx], id[q - nx - S], id[q - S], s); if (s !== V[q + nx] < 0) face(id[q], id[q - S], id[q - S - 1], id[q - 1], s); if (s !== V[q + S] < 0) face(id[q], id[q - 1], id[q - 1 - nx], id[q - nx], s);
+    }
+    const buste_ = os3.includes(1) && os3.includes(3), n = pos.length / 3, N = new Float32Array(n * 3), O = new Float32Array(n * 3), W = new Float32Array(n * 3), e = h * .4;
+    for (let i = 0; i < n; i++) {
+      const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], a = f(x + e, y, z) - f(x - e, y, z), b = f(x, y + e, z) - f(x, y - e, z), c = f(x, y, z + e) - f(x, y, z - e), l = L3(a, b, c) || 1; N.set([a / l, b / l, c / l], i * 3);
+      // Trois os les plus proches, pondérés pour des plis doux aux articulations
+      const T = os3.map((o) => { const g = (o === 0 || o > 8) && o !== 0 ? (o < 12 ? x < -.004 : x > .004) : o > 2 && o < 9 ? (o < 6 ? x < 0 : x > 0) : false; const da = os(x, y, z, JOINTS[o], BOUT[o], 0, 0), flanc = buste_ && o > 2 && o < 9 ? melange(lisse(.088, .068, da), 1, lisse(1.24, 1.32, y)) : 1; return [o, g ? 0 : flanc / (Math.max(0, da - EPAIS[o] * .55) + .012) ** 3.2]; })   // le flanc du vêtement ne suit pas l'avant-bras
+        .sort((u, v) => v[1] - u[1]).slice(0, 3);
+      while (T.length < 3) T.push([T[0][0], 0]); for (const v of T) if (v[1] < T[0][1] * .02) v[1] = 0; const t = T[0][1] + T[1][1] + T[2][1]; O.set(T.map((v) => v[0]), i * 3); W.set(T.map((v) => v[1] / t), i * 3);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aOs', new THREE.BufferAttribute(O, 3)); g.setAttribute('aPoids', new THREE.BufferAttribute(W, 3)); g.setIndex(idx); return g;
+  }
+
