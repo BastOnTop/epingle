@@ -2132,6 +2132,7 @@ attribute vec4 graine; varying vec4 vG; varying vec3 vL, vNl, vCam, vTaille;
     #ifdef COURBE
       attribute vec4 aC0, aC1, aC2;      // façade : gauche, milieu, droite ; arrière : gauche, milieu, droite (x, z)
       vec2 arc(vec2 a, vec2 m, vec2 b, float t){ return a * (1. - t) * (1. - 2. * t) + m * 4. * t * (1. - t) + b * t * (2. * t - 1.); }
+      attribute vec4 aM; varying vec4 vM;      // métier de chaque vitrine de la façade, deux par nombre
       vec2 pli(float x, float z){ float t = x + .5; return mix(arc(aC1.zw, aC2.xy, aC2.zw, t), arc(aC0.xy, aC0.zw, aC1.xy, t), z + .5); }
     #endif`), '#include <beginnormal_vertex>', `#include <beginnormal_vertex>
     #ifdef COURBE
@@ -2140,12 +2141,19 @@ attribute vec4 graine; varying vec4 vG; varying vec3 vL, vNl, vCam, vTaille;
     vG = graine; vec3 ech = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vL = position * ech; vNl = normal; vTaille = ech;
     vec3 cw = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz - instanceMatrix[3].xyz; vCam = vec3(dot(cw, instanceMatrix[0].xyz) / ech.x, dot(cw, instanceMatrix[1].xyz) / ech.y, dot(cw, instanceMatrix[2].xyz) / ech.z);
     #ifdef COURBE
+      vM = aM;
       { vec2 p = pli(position.x, position.z), tu = normalize(pli(position.x + .02, position.z) - pli(position.x - .02, position.z)), tv = abs(normal.x) > .5 ? normalize(pli(position.x, position.z + .02) - pli(position.x, position.z - .02)) : vec2(-tu.y, tu.x); if (abs(normal.x) > .5) tu = vec2(tv.y, -tv.x);
         vec3 v = vCam - vec3(p.x, vL.y, p.y); vCam = vL + vec3(dot(v.xz, tu), v.y, dot(v.xz, tv)); transformed = vec3(p.x / ech.x, position.y, p.y / ech.z); }      // caméra vue depuis chaque point de la façade
     #endif`);
   s.fragmentShader = greffe(greffe(greffe(greffe(s.fragmentShader, '#include <common>', `#include <common>
     ${PHV}
     uniform float uTemps, uTard; varying vec4 vG; varying vec3 vL, vNl, vCam, vTaille; vec3 lueurF; float verreF, metalF = 0., teinteV = 1., graineF = 0., flancF = 0.; vec2 idV = vec2(0.);
+    vec3 themeV(float k, float a){ float b = fract(a * 7.3); return k < 5.5 ? mix(vec3(.80, .46, .16), vec3(.95, .72, .38), b) : k < 6.5 ? (b < .3 ? vec3(.85, .10, .06) : b < .55 ? vec3(.95, .50, .05) : b < .8 ? vec3(.25, .55, .10) : vec3(.95, .80, .12)) : k < 7.5 ? (b < .45 ? vec3(.16, .42, .14) : b < .7 ? vec3(.95, .30, .50) : b < .85 ? vec3(.95, .85, .80) : vec3(.60, .25, .80)) : k < 8.5 ? .15 + .75 * pow(.5 + .5 * cos(6.283 * (vec3(0., .33, .67) + b)), vec3(1.4)) : k < 9.5 ? mix(vec3(.85, .92, .90), vec3(.10, .62, .36), step(.68, b)) : k < 10.5 ? (b < .35 ? vec3(1., .62, .72) : b < .7 ? vec3(.62, .92, .82) : vec3(1., .90, .66)) : mix(vec3(.06, .10, .18), vec3(.20, .75, 1.), step(.55, b)); }      // pain, primeurs, fleurs, livres et jouets, pharmacie, glaces, écrans
+    #ifdef COURBE
+      varying vec4 vM; float metierV(float i){ if (vNl.z < .5 || i < 0. || i > 7.5) return 0.; float k = floor(i * .5), a = floor((k < .5 ? vM.x : k < 1.5 ? vM.y : k < 2.5 ? vM.z : vM.w) + .5), h = floor(a / 16.); return i - k * 2. > .5 ? h : a - h * 16.; }      // 0 au hasard, 1 café, 2 habits, 3 rayons, 4 fermé, plus de 4 : rayons aux couleurs du métier
+    #else
+      float metierV(float i){ return 0.; }
+    #endif
     float alea(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
     vec3 neon(float t){ t = fract(t); return t < .2 ? vec3(1., .10, .42) : t < .4 ? vec3(.08, .62, 1.) : t < .55 ? vec3(1., .42, .06) : t < .7 ? vec3(.55, .16, 1.) : t < .85 ? vec3(.10, 1., .62) : vec3(1., .86, .62); }`), '#include <color_fragment>', `#include <color_fragment>
     lueurF = vec3(0.); verreF = 0.; vec4 gI = floor(vG * 1000. + .5) / 1000.; float graineI = floor(vG.x * 1000. + .5) * .37; bool flanc = abs(vNl.y) < .5;
@@ -2173,9 +2181,9 @@ ${LIBRE && BEAU ? `      float mtV = gI.y > 1.5 ? 1. - smoothstep(.035 + fwidth(
       { float q1 = alea(vec3(id.yx, 51. + graineI)), q2 = alea(vec3(id, 53. + graineI)), feuV = smoothstep(q1 * .82 + .10, q1 * .82 + .13, uNuit) * (1. - smoothstep(q2 * 1.15, q2 * 1.15 + .03, uTard)); if (fract(q1 * 37.) > .90) lueurF *= vec3(.45, .70, 1.25) * (.55 + .45 * alea(vec3(floor(uTemps * 3.5 + q2 * 9.), q2, 1.))); lueurF *= feuV / max(.3, uNuit); }` : ''} lueurF += vec3(.010, .012, .020) * fen;
       // Rez-de-chaussée : vitrines et enseignes en bandeau
       if (v < 5.) {
-        float lb = larg / max(1., floor(larg / 7.5)), b = u / lb, ib = floor(b), fb = fract(b), hb = alea(vec3(ib, graineI, face)); vec3 cn = neon(hb * 3.7 + gI.z); float ouvert = step(.22, hb), vit = smoothstep(.03, .05, fb) * smoothstep(.97, .95, fb) * smoothstep(.35, .45, v) * smoothstep(3.5, 3.4, v);
+        float lb = larg / max(1., floor(larg / 7.5)), b = u / lb, ib = floor(b), fb = fract(b), hb = alea(vec3(ib, graineI, face)); vec3 cn = neon(hb * 3.7 + gI.z); float kM = metierV(ib), ouvert = abs(kM - 4.) < .5 ? 0. : kM > .5 ? 1. : step(.22, hb), vit = smoothstep(.03, .05, fb) * smoothstep(.97, .95, fb) * smoothstep(.35, .45, v) * smoothstep(3.5, 3.4, v);
         diffuseColor.rgb = mix(vec3(.05), vec3(.015), vit); verreF = vit; float et2 = floor(v * 1.25), ob = alea(vec3(floor(u * 2.6), et2, floor(hb * 99.))), ray = v > 2.9 ? 1.5 : .28 + .62 * step(fract(v * 1.25), .25 + .6 * ob) * step(.12, fract(u * 2.6)) * (.5 + ob) + .5 * smoothstep(.12, .0, fract(v * 1.25));
-        lueurF = mix(cn, vec3(1., .80, .56), .3 + .6 * step(.4, fract(hb * 13.))) * vit * ray * ouvert * (.65 + .55 * smoothstep(0., 3.4, v)); float bd = smoothstep(3.75, 3.85, v) * smoothstep(4.75, 4.65, v) * smoothstep(.05, .06, fb) * smoothstep(.95, .94, fb); lueurF += cn * bd * ouvert * (.35 + 1.3 * step(.42, alea(vec3(floor(u * 2.2), floor(hb * 99.), 6.))) * smoothstep(4., 4.08, v) * smoothstep(4.52, 4.44, v));
+        lueurF = mix(cn, vec3(1., .80, .56), .3 + .6 * step(.4, fract(hb * 13.))) * vit * ray * ouvert * (.65 + .55 * smoothstep(0., 3.4, v)); float bd = smoothstep(3.75, 3.85, v) * smoothstep(4.75, 4.65, v) * smoothstep(.05, .06, fb) * smoothstep(.95, .94, fb); lueurF += cn * bd * ouvert * (kM > .5 ? 0. : 1.) * (.35 + 1.3 * step(.42, alea(vec3(floor(u * 2.2), floor(hb * 99.), 6.))) * smoothstep(4., 4.08, v) * smoothstep(4.52, 4.44, v));
       }
 ${!VILLEPH ? '' : `      {
         float gz = alea(vec3(graineI, 5., 1.)), loinV = length(vViewPosition), lod = clamp(log2(loinV * .045), 0., 7.); vec2 pm = vec2(u + graineI * 3.1, v); vec3 pierre = phv(pm * .36, 4.) * .62, mv; float ech = .36, co = 4.;
@@ -2198,7 +2206,7 @@ ${!VILLEPH ? '' : `      {
         float ligneC = smoothstep(.05, .0, abs(hc - kc * .45)); mv = mix(mv, pierre * (gI.y < .5 ? .55 : 1.12) * (1. - .45 * ligneC), step(hc, kc)); mv *= 1. - .5 * smoothstep(kc + .5, kc, hc) * step(kc, hc);
         diffuseColor.rgb = mix(mv, diffuseColor.rgb, fen);
         if (v < 5.) {
-          float lb = larg / max(1., floor(larg / 7.5)), b = u / lb, ib = floor(b), x = fract(b) * lb, hb = alea(vec3(ib, graineI, face)), ouvert = step(.22, hb); vec3 cn = neon(hb * 3.7 + gI.z), lum = mix(cn, vec3(1., .80, .58), .55 + .4 * step(.4, fract(hb * 13.)));
+          float lb = larg / max(1., floor(larg / 7.5)), b = u / lb, ib = floor(b), x = fract(b) * lb, hb = alea(vec3(ib, graineI, face)), kM = metierV(ib), ouvert = abs(kM - 4.) < .5 ? 0. : kM > .5 ? 1. : step(.22, hb), gC = kM > .5 ? (kM < 1.5 ? 0. : 1.) : fract(hb * 53.), gH = kM > .5 ? (kM < 2.5 ? 0. : 1.) : fract(hb * 23.); vec3 cn = neon(hb * 3.7 + gI.z), lum = mix(cn, vec3(1., .80, .58), .55 + .4 * step(.4, fract(hb * 13.)));
           float bx = smoothstep(.30, .33, x) * smoothstep(.30, .33, lb - x), vit = bx * smoothstep(.45, .48, v) * smoothstep(3.52, 3.49, v), mont = (1. - smoothstep(.05, .03, abs(x - lb * .33))) * (1. - smoothstep(.05, .03, abs(x - lb * .67))) * (1. - smoothstep(.045, .03, abs(v - 2.75)));
           diffuseColor.rgb = pierre * mix(vec3(.55, .52, .48), vec3(.22, .23, .25), step(.5, fract(hb * 7.))); if (bx < .5) diffuseColor.rgb = phv(vec2(x, v) * .45, fract(hb * 5.) < .5 ? 3. : 4.) * (fract(hb * 5.) < .5 ? 1.7 : .8); diffuseColor.rgb *= 1. - .5 * smoothstep(.10, 0., abs(v - .46)); verreF = 0.; vec3 enseigne = lueurF * step(3.7, v); lueurF = vec3(0.);
           if (ouvert > .5) {
@@ -2207,18 +2215,18 @@ ${!VILLEPH ? '' : `      {
               float spot = exp(-pow(abs(fract(k.x * .5) - .5) * 3.2, 2.)) ; vec3 parquet = fract(hb * 31.) < .5 ? phl(k.xz * .45, 5., l2) * .8 : phl(k.zx * .5, 6., l2) * .9;
               if (t == tt.y) sl = d3.y > 0. ? vec3(.55) + vec3(3.2) * smoothstep(.16, .10, length(vec2(fract(k.x * .5) - .5, fract(k.z * .6) - .5) * vec2(1., .85))) : parquet * (.8 + .6 * spot);
               else { vec2 w = t == tt.x ? vec2(k.z, k.y) : vec2(k.x, k.y); vec3 fondM = phl(w * .4, fract(hb * 17.) < .4 ? 0. : fract(hb * 17.) < .7 ? 6. : 2., l2); sl = fondM * (.55 + .5 * smoothstep(0., 3., k.y));
-                float et = floor(w.y / .52), y = fract(w.y / .52), genre = fract(hb * 23.), large = genre < .35 ? .07 + .09 * alea(vec3(et, floor(w.x * 1.2), hb)) : genre < .7 ? .13 + .16 * alea(vec3(et, floor(w.x * 1.2), hb)) : .42, ic = floor(w.x / large), a = alea(vec3(ic, et, hb * 9.)); float obj = step(w.y, 2.6) * step(.10, y) * step(y, .30 + .5 * a) * step(.12, fract(w.x / large)) * step(.16, a) * smoothstep(5., 2., l2); float a2 = fract(a * 57.3); vec3 co2 = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + fract(hb * 71.) + floor(a2 * 4.) * .09 + step(.8, a) * .45)); co2 = mix(vec3(.75, .70, .62), co2 * co2, .25 + .65 * fract(a * 91.7)) * (.07 + .42 * a2); float hx = (y - .10) / (.20 + .5 * a); co2 = mix(co2, vec3(.55, .52, .46), step(.45, a2) * step(abs(hx - .55), .16) * .7); co2 *= .7 + .5 * sin(fract(w.x / large) * 3.1416);
-                float cafe = step(fract(hb * 53.), .36), rayon_ = step(w.y, 2.65) * step(fract(w.x / 2.4), .90) * (1. - cafe);
+                float et = floor(w.y / .52), y = fract(w.y / .52), genre = fract(hb * 23.), large = genre < .35 ? .07 + .09 * alea(vec3(et, floor(w.x * 1.2), hb)) : genre < .7 ? .13 + .16 * alea(vec3(et, floor(w.x * 1.2), hb)) : .42, ic = floor(w.x / large), a = alea(vec3(ic, et, hb * 9.)); float obj = step(w.y, 2.6) * step(.10, y) * step(y, .30 + .5 * a) * step(.12, fract(w.x / large)) * step(.16, a) * smoothstep(5., 2., l2); float a2 = fract(a * 57.3); vec3 co2 = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + fract(hb * 71.) + floor(a2 * 4.) * .09 + step(.8, a) * .45)); co2 = mix(vec3(.75, .70, .62), co2 * co2, .25 + .65 * fract(a * 91.7)) * (.07 + .42 * a2); float hx = (y - .10) / (.20 + .5 * a); co2 = mix(co2, vec3(.55, .52, .46), step(.45, a2) * step(abs(hx - .55), .16) * .7); co2 *= .7 + .5 * sin(fract(w.x / large) * 3.1416); if (kM > 4.5) co2 = mix(co2, themeV(kM, a) * (.35 + .75 * a2), .82);
+                float cafe = step(gC, .36), rayon_ = step(w.y, 2.65) * step(fract(w.x / 2.4), .90) * (1. - cafe);
                 if (cafe > .5) { vec2 cd = vec2(fract(w.x / 1.7) - .5, w.y - 1.75), dc = vec2(.24, .42) - abs(cd * vec2(1.7, 1.)); float ta = alea(vec3(floor(w.x / 1.7), hb, 8.)); float cad = step(0., min(dc.x + .1, dc.y)) * step(.25, ta); vec3 art = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + ta * 4. + .25 * sin(w.x * 5. + ta * 9.) * cos(w.y * 6.))); sl = mix(sl, mix(vec3(.02), mix(vec3(dot(art, vec3(.33))), art, .4) * vec3(.5, .44, .36), step(.05, min(dc.x + .1, dc.y))), cad); sl = mix(sl, phl(w * vec2(.5, 1.), 6., l2) * .55, step(w.y, 1.05)); } sl = mix(sl, vec3(.035, .03, .028), rayon_ * .72 * smoothstep(5.5, 2., l2)); sl = mix(sl, co2 * (.6 + .6 * y), obj * rayon_); sl = mix(sl, phl(w * vec2(.5, 2.), 6., l2) * 1.2, rayon_ * step(y, .09)); }
               // Présentoir en vitrine
-${LIBRE && BEAU ? `              { float tp = .85 / prof; if (tp < t) { vec3 kp = p + d3 * tp; bool cafeV = fract(hb * 53.) < .36, habV = fract(hb * 23.) < .62; float pas = cafeV ? 1.75 : 1.05, ip = floor(kp.x / pas), ap = alea(vec3(ip, hb * 5., 2.)), aq = alea(vec3(ip, hb * 5., 7.)), x = (fract(kp.x / pas) - .5) * pas, ax = abs(x), y = kp.y, ob = 0.; vec3 cp = vec3(.1), tn = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + aq * 3.1 + hb * 7.)); tn = mix(vec3(dot(tn, vec3(.33))), tn, .55) * (.12 + .55 * fract(ap * 13.));
+${LIBRE ? `              { float tp = .85 / prof; if (${BEAU ? '' : 'loinV < 22. && '}tp < t) { vec3 kp = p + d3 * tp; bool cafeV = gC < .36, habV = gH < .62; float pas = cafeV ? 1.75 : 1.05, ip = floor(kp.x / pas), ap = alea(vec3(ip, hb * 5., 2.)), aq = alea(vec3(ip, hb * 5., 7.)), x = (fract(kp.x / pas) - .5) * pas, ax = abs(x), y = kp.y, ob = 0.; vec3 cp = vec3(.1), tn = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + aq * 3.1 + hb * 7.)); tn = mix(vec3(dot(tn, vec3(.33))), tn, .55) * (.12 + .55 * fract(ap * 13.));
                 if (cafeV) { float tb = max(step(abs(y - .75), .022) * step(ax, .36), max(step(ax, .025) * step(y, .75), step(y, .035) * step(ax, .20))), ch = max(step(abs(ax - .56), .17) * step(abs(y - .46), .025), max(step(abs(ax - .72 - (y - .46) * .08), .018) * step(y, .92), step(abs(ax - .41), .014) * step(y, .46))); ob = max(tb, ch); cp = tb > .5 ? vec3(.30, .19, .11) : vec3(.07, .065, .06); if (abs(x - .12) < .034 && abs(y - .815) < .042) { ob = 1.; cp = vec3(.75); }
                   float dl_ = max(step(ax, .006) * step(2.12, y), step(ax, .17 * sqrt(max(0., 1. - pow((y - 1.98) / .16, 2.)))) * step(1.98, y) * step(y, 2.14)); if (dl_ > .5) { ob = 1.; cp = vec3(.05); } if (abs(y - 1.965) < .02 && ax < .13) { ob = 1.; cp = vec3(3.6, 2.6, 1.5); } }
                 else if (habV) { y -= .16; bool robe = fract(aq * 9.) > .55; float lt = y < .82 ? 0. : y < 1.0 ? mix(.155, .118, (y - .82) / .18) : y < 1.34 ? mix(.118, .175, smoothstep(1., 1.3, y)) : y < 1.42 ? mix(.175, .045, smoothstep(1.34, 1.41, y)) : y < 1.49 ? .036 : 0.; if (robe && y < .86) lt = mix(.27, .15, smoothstep(.38, .86, y)) * step(.38, y); float jm = y < .84 ? 1. - step(.055 + .022 * y, abs(ax - .078)) : 0., bra = step(abs(ax - .215 + (y - 1.3) * .05), .034) * step(.74, y) * step(y, 1.33), te = step(length(vec2(ax / .078, (y - 1.60) / .115)), 1.), so = step(kp.y, .16) * step(ax, .34), co = step(ax, lt);
                   ob = max(max(co, jm), max(max(bra, te), so)); float rl = co > .5 ? x / max(lt, .01) : jm > .5 ? (ax - .078) / .07 : bra > .5 ? (ax - .215) / .034 : ax / .08; vec3 mq = vec3(.62, .58, .53); cp = so > .5 ? vec3(.42) : te > .5 || y > 1.40 ? mq : co > .5 || bra > .5 ? (bra > .5 && y < 1.0 ? mq : tn) : robe ? mq : tn.bgr * .45 + .02; cp *= .35 + .75 * sqrt(max(0., 1. - rl * rl)); if (co > .5 && !robe) cp *= 1. - .6 * step(ax, .008); }
                 else { float ta = step(y, .62) * step(ax, .44), rg = floor((y - .62) / .19), nb = 4. - rg, l = nb * .11; vec2 bx2 = vec2(fract((x + l) / .22), fract((y - .62) / .19)); float ib2 = floor((x + l) / .22), a3 = alea(vec3(ib2, rg, ap)); float bt = step(.62, y) * step(ax, l) * step(rg, 2.5) * step(.08, bx2.x) * step(bx2.y, .88); ob = max(ta, bt); vec3 c3 = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + a3 * .6 + hb * 7.)); cp = ta > .5 ? phl(kp.xy * .8, 6., l2) * .6 * (.6 + .4 * step(.03, abs(y - .32))) : mix(vec3(.5), c3, .6) * .5 * (.7 + .5 * bx2.y); cp = mix(cp, vec3(.75), bt * step(abs(bx2.y - .45), .14) * step(abs(bx2.x - .54), .22)); }
                 ob *= step(.24, ap) * smoothstep(75., 40., loinV); sl = mix(sl, cp * (.75 + .35 * kp.y / 2.), ob); } }` : `              float tp = 1.0 / prof; if (${BEAU ? '' : 'loinV < 28. && '}tp < t) { vec3 kp = p + d3 * tp; float ip = floor(kp.x / .62), ap = alea(vec3(ip, hb * 5., 2.)), h1 = .55 + .75 * ap; float ob = step(kp.y, h1) * step(abs(fract(kp.x / .62) - .5), .20 + .14 * ap) * step(.42, ap) * smoothstep(60., 25., loinV); vec3 cp = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + fract(hb * 71.) + ap * .5)); cp = cp * cp * .7; sl = mix(sl, (kp.y < .42 ? phl(kp.xy * .8, 6., l2) * .7 : mix(vec3(dot(cp, vec3(.33))), cp, .5) * .45) * (.6 + .5 * kp.y), ob); }`}
-              sl *= lum * (1.15 - .09 * k.z) * mix(.75, 1.2, fract(hb * 37.)); }
+              if (kM > .5) lum = mix(lum, vec3(1., .90, .76), .6) * mix(1.75, 1., uNuit); sl *= lum * (1.15 - .09 * k.z) * mix(.75, 1.2, fract(hb * 37.)); }
             lueurF = sl * vit * mont; diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.05), vec3(.012), mont), vit); verreF = vit * mont;
             lueurF += enseigne;
           } else { vec3 to = phv(vec2(x, v) * vec2(.35, .55), 7.); float gr = smoothstep(.55, .35, texture(uVille, vec3(vec2(x, v) * .2 + hb, 2.)).b) * step(v, 2.2); diffuseColor.rgb = mix(diffuseColor.rgb, mix(to * mix(vec3(.30, .32, .35), vec3(.42, .36, .30), fract(hb * 41.)), cn * .3, gr * .35), vit); }
@@ -2235,7 +2243,7 @@ ${LIBRE && BEAU ? `              { float tp = .85 / prof; if (tp < t) { vec3 kp 
         if (vTaille.y > 34. && min(vTaille.x, vTaille.z) > 15. && h2 > .45) { float l = length(q), w = .12; float an = smoothstep(.32 + w, .32, abs(l - 5.6)), hh = max(step(abs(abs(q.x) - 1.35), .32) * step(abs(q.y), 2.3), step(abs(q.x), 1.35) * step(abs(q.y), .32)); b = mix(b, vec3(.10, .11, .12), smoothstep(6.4, 6.2, l)); b = mix(b, vec3(.85, .72, .20), an); b = mix(b, vec3(.80), hh); }
         diffuseColor.rgb = b; } ` : ''} }`), '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n    roughnessFactor = mix(.8, .07, verreF);' + (LIBRE ? ' if (flancF > .5) { float jV = 1. - uNuit; metalF = verreF * (teinteV < .5 ? .80 : .42) * jV * mix(.16, 1., smoothstep(3.4, 5.2, vL.y)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.42, .56, .66), vec3(.66, .58, .46), step(.72, graineF)) * 1.05, metalF); }' : '')).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n    metalnessFactor = metalF;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n    if (verreF > .3 && metalF > .1) { vec3 jit = vec3(alea(vec3(idV, 3.)), alea(vec3(idV.yx, 5.)), alea(vec3(idV, 9.))) - .5; normal = normalize(normal + jit * .045 * verreF * smoothstep(420., 60., length(vViewPosition))); }').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n    if (metalF > .01) { vec3 rW = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix); float az = atan(rW.z, rW.x) * 9., hv = (.10 + .34 * alea(vec3(floor(az), 2., 1.)) * step(.25, alea(vec3(floor(az), 8., 4.)))) * smoothstep(110., 15., vL.y); reflectedLight.indirectSpecular *= mix(1., .30 + .18 * step(.5, fract(rW.y * 42.)), smoothstep(.012, -.012, rW.y - hv)); }`), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n    totalEmissiveRadiance += lueurF' + (LIBRE ? ' * mix(vL.y < 3.6 ? .42 : .05, 1., uNuit)' : '') + ';').replace('vBase', '0.');
 };
-shaderFacade.cle = 'facade' + !!VILLEPH;
+shaderFacade.cle = 'facadeM' + !!VILLEPH;
 
 const grain = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const bruit = (x, y) => {
@@ -3713,6 +3721,65 @@ const RYTHMES = {
   matin: [[0, 0], [5, 0], [6, 1], [10.5, 1], [12, .1], [13, 0]],
 };
 const affluence = (nom, h) => courbeH(RYTHMES[nom], h), courbeH = (K, h) => { let i = K.length - 1; while (i > 0 && K[i][0] > h) i--; const a = K[i], b = K[i + 1] ?? [24 + K[0][0], K[0][1]]; return a[1] + (b[1] - a[1]) * Math.min(1, (h - a[0]) / (b[0] - a[0])); };
+/* =====================================================================
+   COMMERCES DE QUARTIER (v26.2) : chaque vitrine des rues est une vraie boutique, avec son nom, son métier et ses étalages
+   vitrine : 1 café, 2 habits, 3 rayons, 5 à 11 rayons aux couleurs du métier (themeV) ; dehors : objets posés devant ; noms : [enseigne, fond, lettres]
+   ===================================================================== */
+const METIERS = {
+  boulangerie: { vitrine: 5, dehors: ['chevalet'], noms: [['Au Pain Doré', '#6b3d1c', '#ffe3b0'], ['La Mie du Coin', '#f1e4c8', '#7a4218'], ['Le Fournil', '#2f2119', '#f2c777']] },
+  cafe: { vitrine: 1, dehors: ['gueridons', 'gueridons', 'chevalet'], noms: [['Café des Halles', '#1f3b30', '#f3e6c4'], ['Le Petit Noir', '#17181b', '#f1c27a'], ['Café du Large', '#1f4f7a', '#ffffff'], ['La Tasse', '#8c2f25', '#ffeeda'], ['Chez Lulu', '#e9b63a', '#33200f']] },
+  resto: { vitrine: 1, dehors: ['gueridons', 'chevalet'], noms: [['La Bonne Marmite', '#5a1f1a', '#ffe1b8'], ['Kebab du Phare', '#c8321f', '#ffe45c'], ['Sushi Kaze', '#16181d', '#ff6a5a'], ['Trattoria Lina', '#2c5b3a', '#fff3dc'], ['Burger 26', '#f0a51e', '#5a1710'], ['Le Wok d\'Or', '#a01c24', '#ffd45e'], ['Tacos Sol', '#1c7f7a', '#ffe9a8'], ['Crêperie Armel', '#22406b', '#ffffff']] },
+  fruits: { vitrine: 6, dehors: ['etal', 'etal'], noms: [['Primeurs Rosa', '#2f6f35', '#fff2c8'], ['Le Panier Mûr', '#f3ead2', '#2f6f35'], ['Verger & Cie', '#8a3a1c', '#ffe7b0']] },
+  fleurs: { vitrine: 7, dehors: ['fleurs', 'fleurs'], noms: [['Pétale', '#f6dfe6', '#8a2f55'], ['Le Jardin d\'Iris', '#4b3a7a', '#f4e9ff'], ['Fleur de Rue', '#2d5c48', '#ffd9e4']] },
+  livres: { vitrine: 8, dehors: ['livres', 'chevalet'], noms: [['Librairie du Quai', '#1d3557', '#f6ead0'], ['La Page Cornée', '#6a2436', '#f8e6cf'], ['BD Bulle', '#f3c623', '#1b1d22']] },
+  mode: { vitrine: 2, dehors: ['portant', 'chevalet'], noms: [['Maison Céleste', '#efe9df', '#22242a'], ['Fil & Coton', '#3b5a78', '#f6f1e6'], ['Friperie Mimosa', '#e7b92f', '#3a1f4a'], ['Costume Barral', '#17191e', '#d8c18a'], ['Rue Denim', '#28466f', '#ffffff']] },
+  chaussures: { vitrine: 3, dehors: ['chevalet'], noms: [['Pas à Pas', '#8b4a2b', '#fff0d9'], ['Baskets Zone', '#f04e2e', '#ffffff']] },
+  coiffeur: { vitrine: 1, dehors: ['chevalet'], noms: [['Coup de Tête', '#20242b', '#7fe0d0'], ['Barbier Marius', '#7a1c22', '#f7ead4'], ['Salon Lumière', '#f2d7cf', '#5a2a3a']] },
+  sante: { vitrine: 9, dehors: [], noms: [['Pharmacie des Quais', '#f2f7f4', '#168a50'], ['Pharmacie du Sud', '#168a50', '#ffffff']] },
+  tabac: { vitrine: 3, dehors: ['journaux'], noms: [['Tabac Le Briquet', '#a8261c', '#fff1dc'], ['Presse & Loto', '#22408a', '#ffe15a']] },
+  ecrans: { vitrine: 11, dehors: [], noms: [['Allô Répar', '#12233c', '#6fe0ff'], ['Pixel & Co', '#2a1650', '#ff8af0']] },
+  glaces: { vitrine: 10, dehors: ['gueridons', 'chevalet'], noms: [['Glaces Nino', '#f7c9d6', '#7a2340'], ['Deux Boules', '#bfe8dc', '#1f5a58']] },
+  plage: { vitrine: 2, dehors: ['portant', 'bouees'], noms: [['Surf Shack', '#167a96', '#ffe68a'], ['Tout pour la Plage', '#ffd23c', '#c03a2a']] },
+  souvenirs: { vitrine: 8, dehors: ['bouees', 'livres'], noms: [['Souvenirs du Phare', '#2272b4', '#ffffff'], ['Le Coquillage', '#f4e3cb', '#a8522c']] },
+  jeux: { vitrine: 8, dehors: ['chevalet'], noms: [['Jouets Pirouette', '#e2452f', '#ffe45c'], ['Disques Sillon', '#1a1a1e', '#ff9d3c'], ['Manette & Pions', '#3a2a8a', '#8affc8']] },
+  velos: { vitrine: 3, dehors: ['velos'], noms: [['Cycles Fabre', '#1e6b4a', '#f4f1ea'], ['Bricolage Roux', '#d9691e', '#1c1c20']] },
+  bar: { vitrine: 1, dehors: ['gueridons'], noms: [['Bar des Dockers', '#1d3a4a', '#ffcf7a'], ['Le Zinc', '#3a1420', '#ffb0c8'], ['Tapas Luna', '#4a1a5a', '#ffd76a']] },
+  marin: { vitrine: 3, dehors: ['livraison'], noms: [['Poissonnerie Goulven', '#1c5f8c', '#ffffff'], ['Accastillage Ouest', '#24384a', '#ffd24a']] },
+};
+/* Part de vitrines ouvertes, et métiers préférés, par quartier */
+const RUES_COM = {
+  vieux: [.95, 'cafe cafe resto resto boulangerie fleurs livres mode souvenirs fruits coiffeur sante glaces jeux tabac'], arcades: [.95, 'bar bar resto resto cafe jeux jeux ecrans mode chaussures tabac coiffeur'], plage: [.94, 'glaces glaces plage plage souvenirs cafe resto resto mode sante velos boulangerie'],
+  bureaux: [.82, 'cafe cafe resto resto boulangerie mode mode chaussures ecrans livres sante coiffeur fleurs tabac'], sud: [.86, 'boulangerie fruits fruits coiffeur cafe resto tabac sante velos ecrans mode fleurs jeux'], docks: [.68, 'bar cafe resto velos marin jeux mode coiffeur boulangerie'], villas: [.75, 'boulangerie fleurs cafe mode coiffeur sante livres'], port: [.6, 'marin marin bar cafe resto velos tabac'],
+};
+const ENSEIGNES_C = Object.entries(METIERS).flatMap(([genre, M]) => M.noms.map(([nom, fond, encre]) => ({ genre, nom, fond, encre })));
+/** Répartit les métiers le long des façades : jamais deux fois le même nom tout près. */
+function ouvrirCommerces(facades) {
+  const al = hasard(2602), L = [], deja = new Map(), CASE = 90;
+  const loin = (cle, x, z, d) => !(deja.get(cle) ?? []).some((o) => Math.hypot(o.x - x, o.z - z) < d), noter = (cle, o) => (deja.get(cle) ?? deja.set(cle, []).get(cle)).push(o);
+  for (const f of facades) {
+    const b = f.b0; if (!f.q || !b || b.trou || !f.A.at || b.H < 6) continue; const [part, noms] = RUES_COM[f.quartier] ?? [.6, 'cafe boulangerie tabac'], G = noms.split(' '), n = Math.max(1, Math.floor(b.L / 7.5 + 1e-4)), lb = f.L / n; f.vitrines = []; b.metiers = [];
+    for (let i = 0; i < n; i++) {      // i suit A.at ; dans le nuanceur, les vitrines se comptent depuis l'autre bout
+      const ds = (i + .5) * lb - f.L / 2, m = f.A.at(ds, 0), q = f.A.at(ds, -1), nx = q.x - m.x, nz = q.z - m.z; let e = null;
+      if (al() < part) for (let k = 0; k < 14 && !e; k++) { const g = G[Math.floor(al() * G.length)], c = ENSEIGNES_C.filter((o) => o.genre === g), o = c[Math.floor(al() * c.length)], s = k < 9 ? 1 : .4; if (loin(g, m.x, m.z, 34 * s) && loin(o.nom, m.x, m.z, 130 * s)) e = o; }
+      b.metiers[n - 1 - i] = e ? METIERS[e.genre].vitrine : 4; f.vitrines[i] = e; if (!e) continue;
+      const o = { x: m.x, z: m.z, nx, nz, ry: Math.atan2(nx, nz), lb, ds, f, genre: e.genre, nom: e.nom, coul: e.fond, k: ENSEIGNES_C.indexOf(e), quartier: f.quartier }; L.push(o); noter(e.genre, o); noter(e.nom, o);
+    }
+  }
+  const T = new Map(); for (const o of L) { const c = Math.floor(o.x / 24) + ':' + Math.floor(o.z / 24); (T.get(c) ?? T.set(c, []).get(c)).push(o); }
+  /** Boutique dont la vitrine est juste devant ce point, ou null. */
+  L.devant = (x, z) => { let r = null, m = 2.6; const i = Math.floor(x / 24), j = Math.floor(z / 24); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const o of T.get(a + ':' + b) ?? []) { const X = x - o.x, Z = z - o.z, d = X * o.nx + Z * o.nz; if (d > -.3 && d < m && Math.abs(X * o.nz - Z * o.nx) < o.lb * .42) { m = d; r = o; } } return r; };
+  return L;
+}
+/** Tous les bandeaux peints : une image, un seul appel de dessin. */
+function poserEnseignes(L) {
+  if (!L.length) return; const COL = 4, LIG = 16, FA = prefs.qualite === 'faible', l = FA ? 256 : 512, h = l / 8, c = nouvelleToile(), x = c.getContext('2d'); c.width = COL * l; c.height = LIG * h; x.textAlign = 'center'; x.textBaseline = 'middle'; const POLICES = ['800 {}px "Avenir Next","Segoe UI",Arial', '700 {}px Georgia,"Times New Roman",serif', 'italic 700 {}px Georgia,"Times New Roman",serif'];
+  ENSEIGNES_C.forEach((e, i) => { const X = i % COL * l, Y = Math.floor(i / COL) * h, u = h / 64; x.save(); x.beginPath(); x.rect(X, Y, l, h); x.clip(); x.fillStyle = e.fond; x.fillRect(X, Y, l, h); x.strokeStyle = e.encre; x.globalAlpha = .55; x.lineWidth = 2 * u; x.strokeRect(X + 5 * u, Y + 5 * u, l - 10 * u, h - 10 * u); x.globalAlpha = 1; x.fillStyle = e.encre; const p = i % 3, t = p ? e.nom : e.nom.toUpperCase(); x.font = POLICES[p].replace('{}', 40 * u); x.fillText(t, X + l / 2, Y + h * .53, l - 40 * u); x.restore(); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = FA ? 2 : 8; const P = [], U = [], N = [], I = [];
+  for (const o of L) { const w = Math.min(o.lb - .6, 7.6), H = w / 8, n = FA ? 2 : 3, a = o.f.A, b0 = P.length / 3, u0 = o.k % COL / COL, v1 = 1 - Math.floor(o.k / COL) / LIG;
+    for (let i = 0; i <= n; i++) { const q = a.at(o.ds + (i / n - .5) * w, 0), e = .13; for (const k of [0, 1]) { P.push(q.x + o.nx * e, 4.23 + (k - .5) * H, q.z + o.nz * e); N.push(o.nx, 0, o.nz); U.push(u0 + (1 - i / n) * .998 / COL + .001 / COL, v1 - (1 - k) * .98 / LIG - .01 / LIG); } if (i) { const s = b0 + i * 2; I.push(s, s + 1, s - 2, s + 1, s - 1, s - 2); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+  const f = (s) => { s.fragmentShader = greffe(s.fragmentShader, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * mix(.10, .95, uNuit);'); }; f.cle = 'enseigneC'; const m = new THREE.Mesh(g, matiere(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide }), {}, f)); m.frustumCulled = false; scene.add(m);
+}
 /** Lieux sonores de la rue : { x, z, genre, quand } ; joués par sonner() quand on s'approche. */
 const SONS_RUE = [];
 function decorVieDeRue({ B, C, lots, enseignes }) {
@@ -3742,6 +3809,13 @@ function decorVieDeRue({ B, C, lots, enseignes }) {
     chariot: () => { const c = un(VIFS); return [[[B(1.9, .72, .82, 0, .72, 0), c], [B(1.96, .06, .9, 0, 1.1, 0), '#d5d8da'], [B(1.92, .16, .02, 0, .82, .42), '#f4f1ea'], roue(-.55, .3, .44, .28), roue(.55, .3, .44, .28), ...[[-.9, -.38], [.9, -.38], [-.9, .38], [.9, .38]].map(([x, z]) => [B(.04, 1.2, .04, x, 1.7, z), '#d5d8da']), ...Array.from({ length: 6 }, (_, i) => [B(2.3 / 6, .10, 1.35, (i - 2.5) * 2.3 / 6, 2.36, 0), i % 2 ? '#f4f1ea' : c]), [B(.4, .3, .4, -.55, 1.28, -.05), '#9aa0a5'], ...[.1, .3, .5].map((x) => [cyl(.05, .05, .2, 6, x, 1.23, .18), un(VIFS)])], [[B(1.7, .05, .05, 0, 2.27, .3), '#ffd9a0']], .8, 1.2, { lueur: '#ffb668' }]; },
     kiosque: () => { const c = un(['#3f8a6c', '#46688f', '#a8434a']); return [[[B(2.5, 2.3, .16, 0, 1.15, -.5), c], [B(.14, 2.3, 1, -1.2, 1.15, -.05), c], [B(.14, 2.3, 1, 1.2, 1.15, -.05), c], [B(2.8, .16, 1.5, 0, 2.38, .05), c], [B(2.0, .3, 1, 0, 2.6, -.05), c], [B(2.3, .85, .34, 0, .43, .26), '#7a5a3e'], ...Array.from({ length: 14 }, (_, i) => [B(.27, .34, .02, -.96 + (i % 7) * .32, 1.28 + (i > 6 ? .42 : 0), -.40), un(['#e9e6dc', ...VIFS])]), ...Array.from({ length: 6 }, (_, i) => [penche(new THREE.BoxGeometry(.32, .02, .28), .3, -.92 + i * .37, .88, .27), un(['#e9e6dc', '#d8372e', '#1f7fc4', '#f2b21c'])])], [[B(.95, 1.45, .03, -.58, 1.3, -.60), un(['#ffb3c8', '#a8d8ff', '#ffe08a'])], [B(.95, 1.45, .03, .58, 1.3, -.60), un(['#c8b0ff', '#a8f0d8', '#ffc09a'])], [B(.6, .28, .02, -.58, 1.68, -.625), '#7a1f3a'], [B(.6, .5, .02, .58, 1.2, -.625), '#1f3a5a'], [B(2.1, .06, .10, 0, 2.25, .2), '#ffe2b0'], [B(1.9, .22, .03, 0, 2.6, .47), '#ffd27a']], .85, 1.6, { lueur: '#ffc988' }]; },
     arret: () => [[[B(3.5, .08, 1.35, 0, 2.5, 0), FER], ...[-1.65, 1.65].flatMap((x) => [[B(.07, 2.5, .07, x, 1.25, .55), FER]]), [B(3.3, .06, .05, 0, 1.75, .56), FER], [B(3.3, .06, .05, 0, .5, .56), FER], [B(2, .06, .36, -.35, .5, .3), BOIS], [B(.07, .5, .3, -1.2, .25, .3), FER], [B(.07, .5, .3, .5, .25, .3), FER], [B(.08, 2.1, 1.1, 1.65, 1.2, 0), FER], [B(.05, 2.9, .05, -2.05, 1.45, 0), FER], [B(.42, .42, .05, -2.05, 2.75, 0), '#1f7fc4'], [B(.26, .16, .06, -2.05, 2.77, 0), '#f4f1ea']], [[B(.02, 1.7, .9, 1.60, 1.25, 0), '#a8d4ff'], [B(3, .03, .10, 0, 2.44, 0), '#e8f0ff']], .55, 1.9, { lueur: '#b9d4ff' }],
+    // Devant les boutiques
+    gueridons: () => { const c = un(['#a8342a', '#2f6b4a', '#24476b', '#c98a2c', '#3a3d42']); return [[-1.05, 1.05].flatMap((x) => [[cyl(.34, .34, .035, FAIBLE ? 7 : 10, x, .74, 0), '#d9cdb8'], [cyl(.03, .03, .72, 5, x, .37, 0), FER], [cyl(.2, .22, .03, 7, x, .02, 0), FER], ...[-1, 1].flatMap((k) => [[B(.40, .04, .40, x + k * .62, .46, 0), c], [B(.04, .46, .40, x + k * .82, .70, 0), c], ...[-.16, .16].flatMap((z) => [B(.03, .46, .03, x + k * .47, .23, z), B(.03, .46, .03, x + k * .80, .23, z)]).map((g) => [g, FER])]), [cyl(.04, .03, .08, 6, x + .1, .79, .08), '#f4f1ea']]), [], .45, 1.85]; },
+    fleurs: () => [[-.72, -.24, .24, .72].flatMap((x, i) => { const f = un(['#e0568a', '#f2b21c', '#d8372e', '#f4efe4', '#9a5ad0', '#f58a4a']); return [-.17, .2].flatMap((z, j) => { const y = j ? .28 : 0; return [[cyl(.17, .13, .3, 7, x, y + .17, z), un(['#8f959b', '#4a5a52', '#c9c2b4'])], [boule(.18, x, y + .42, z), '#4c7a35'], ...[0, 1, 2, 3].map((k) => [boule(.075, x + Math.cos(k * 1.7 + i) * .11, y + .55 + (k % 2) * .05, z + Math.sin(k * 1.7 + i) * .11), f])]; }); }).concat([[B(1.95, .28, .38, 0, .14, .22), BOIS]]), [], .4, 1],
+    livres: () => [[...[-.5, .5].flatMap((x) => [[B(.92, .5, .5, x, .5, .05), '#6a4a30'], ...[-.36, .36].map((k) => [B(.05, .3, .42, x + k, .15, .05), FER]), ...Array.from({ length: 8 }, (_, i) => [B(.085, .2, .32, x - .37 + i * .105, .82, .03), un(['#e9e6dc', ...VIFS, '#24476b', '#6a2436'])])])], [], .35, 1.05],
+    portant: () => [[[B(1.7, .035, .035, 0, 1.5, 0), GRIS], ...[-.83, .83].flatMap((x) => [[B(.035, 1.5, .035, x, .75, 0), GRIS], [B(.05, .04, .5, x, .03, 0), GRIS]]), ...Array.from({ length: 9 }, (_, i) => { const h = en(.6, .95); return [B(.07, h, .44, -.68 + i * .17, 1.44 - h / 2, 0), un(['#e9e6dc', '#24476b', '#17181b', '#8a6442', '#6fa3a0', ...VIFS])]; })], [], .3, .9],
+    bouees: () => [[[B(.05, 1.8, .05, -.8, .9, .1), GRIS], [B(.05, 1.8, .05, .8, .9, .1), GRIS], [B(1.65, .05, .05, 0, 1.78, .1), GRIS], ...[-.45, .45].flatMap((x) => [[new THREE.TorusGeometry(.27, .09, 5, 9).translate(x, 1.36, .02), un(VIFS)], [new THREE.TorusGeometry(.27, .09, 5, 9).translate(x, .74, .02), un(VIFS)]]), [boule(.2, 0, .22, -.18, 6), un(VIFS)], [cyl(.16, .13, .36, 7, .5, .18, -.12), '#f4f1ea'], [cyl(.03, .03, .8, 5, .46, .6, -.12), '#d8372e'], [cyl(.03, .03, .75, 5, .55, .58, -.1), '#1f7fc4']], [], .35, .95],
+    toile: () => { const [a, b] = un([['#a63226', '#efe6d4'], ['#28533f', '#ece6d6'], ['#24476b', '#e9e7e0'], ['#c9822c', '#f1e8d6']]); return [Array.from({ length: 9 }, (_, i) => [[penche(new THREE.BoxGeometry(.67, .02, 1.3), -.40, (i - 4) * .67, 3.3, -.62), i % 2 ? b : a], [B(.67, .2, .015, (i - 4) * .67, 2.95, -1.21), i % 2 ? b : a]]).flat(), [], .1, 3]; },
     // Contre les façades
     chevalet: () => { const c = un(['#2a2320', '#1f4a3a', '#22344a']); return [[[penche(new THREE.BoxGeometry(.6, 1, .04), .2, 0, .5, -.12), c], [penche(new THREE.BoxGeometry(.6, 1, .04), -.2, 0, .5, .12), c], ...[.78, .62, .5, .38].map((y, i) => [penche(new THREE.BoxGeometry(i ? .34 : .42, i ? .03 : .07, .01), .2, 0, y, -.075 - y * .08 - .03), i ? '#e9e6dc' : '#f2b21c'])], [], .1, .35]; },
     etal: () => [[-.62, 0, .62].flatMap((x, i) => { const F = [['#d8372e', '#e2622a'], ['#6fa03a', '#a6c34a'], ['#f2a21c', '#f2d21c']][i]; return [...caisse(x, .62, .12, F[0]), ...caisse(x, .82, -.24, F[1])]; }).concat([[B(1.9, .5, .5, 0, .26, .1), '#5c4630'], [B(1.9, .7, .3, 0, .36, .32), '#5c4630']]), [], .5, 1],
@@ -3770,7 +3844,7 @@ function decorVieDeRue({ B, C, lots, enseignes }) {
   const SORTES = { 1: 'bar', 4: 'club', 8: 'club', 7: 'jazz', 2: 'cinema', 6: 'cinema', 5: 'table', 11: 'table' }, sorties = [];
   for (const e of enseignes) {
     const g = SORTES[e.n]; if (!g || !e.mx || !loinDe(sorties, e.mx, e.mz, g === 'table' ? 20 : 24) || devant(e.mx, e.mz, 5.5)) continue; const nx = e.x - e.mx, nz = e.z - e.mz, l = Math.hypot(nx, nz), s = nx / l, k = nz / l, ry = Math.atan2(-s, -k), P = (u, d) => ({ x: e.mx + s * d - k * u, z: e.mz + k * d + s * u }), h = al(), q = PLI.inv(e.mx + s * 2, e.mz + k * 2, W), il = CITE.ilotDe(e.mx, e.mz);
-    if (q.z > 660 || q.x < QR.OX || PLACES.reserve(q.x, q.z) || il.type !== 'bati') continue; if (!degage(P(0, 1).x, P(0, 1).z, 1.1)) continue;
+    if (q.z > 660 || q.x < QR.OX || PLACES.reserve(q.x, q.z) || il.type !== 'bati') continue; { const o = CITE.commerces?.devant(e.mx + s * 1.5, e.mz + k * 1.5); if (o && g !== 'table' && !/bar|resto|cafe|jeux/.test(o.genre)) continue; }      // pas de tapis de club devant un fleuriste if (!degage(P(0, 1).x, P(0, 1).z, 1.1)) continue;
     sorties.push({ x: e.mx, z: e.mz }); const cap = Math.atan2(s, k), vers_ = (A, D) => Math.atan2(D.x - A.x, D.z - A.z);
     if (g === 'club' || g === 'cinema') {
       const T = P(0, .35); poser('tapis', T.x, T.z, ry); const V = P(1.35, .7); if (g === 'club') place(V.x, V.z, cap, 'videur', 'nuit', h * .5, {}); const n = g === 'club' ? 5 : 3; for (let i = 0; i < n; i++) { const A = P(-1.5 - i * .95, .75 + en(-.15, .15)), D = P(0, .75); if (degage(A.x, A.z, .3)) place(A.x, A.z, vers_(A, D) + en(-.3, .3), 'attente', 'nuit', Math.min(.98, h * .4 + i * .13)); }
@@ -3778,6 +3852,20 @@ function decorVieDeRue({ B, C, lots, enseignes }) {
     } else if (g !== 'table') { for (const [u, d, n] of [[-1.9, 1.4, 3], [1.7, 1.6, 4]]) { const Q = P(u, d); if (degage(Q.x, Q.z, .8)) cercle(Q.x, Q.z, n, 'nuit', al() * .7); } const V = P(0, .5); place(V.x, V.z, cap, 'fete', 'nuit', .5 + h * .4, {}); }
     else { for (const u of [-1, 0, 1]) { const A = P(u * .8, 1.3 + Math.abs(u) * .2), D = P(0, 0); if (degage(A.x, A.z, .3)) place(A.x, A.z, vers_(A, D), 'attente', 'terrasse', .25 + al() * .7); } const T = P(1.9, .55); if (degage(T.x, T.z, .3)) poser('chevalet', T.x, T.z, ry); }
     if (g !== 'table') SONS_RUE.push({ ...P(0, 0), genre: g === 'cinema' ? 'latin' : g === 'bar' ? 'latin' : g, quand: 'nuit' });
+  }
+
+  /* ---------- Devant les commerces : étalages, tables, clients qui regardent la vitrine ---------- */
+  const COM = CITE.commerces ?? []; let etalages = 0; const FAIM = /cafe|resto|bar|glaces/;
+  for (const o of COM) {
+    const ry = o.ry + PI, P = (u, d) => ({ x: o.x + o.nx * d + o.nz * u, z: o.z + o.nz * d - o.nx * u }), D = METIERS[o.genre].dehors, cote = al() < .5 ? 1 : -1, qd = o.genre === 'bar' ? 'nuit' : FAIM.test(o.genre) ? 'terrasse' : 'commerce'; if (o.x < QR.OX || o.z > 640 || PLACES.reserve(o.x + o.nx * 2, o.z + o.nz * 2)) continue;
+    if (!BEAU && al() < (FAIBLE ? .25 : .45)) { const m = modele('toile'), c = Math.floor(o.x / TU) + ':' + Math.floor(o.z / TU), T = tuiles.get(c) ?? tuiles.set(c, { p: [], n: [], c: [] }).get(c); verser(T, m.a, o.x, .05, o.z, Math.sin(ry), Math.cos(ry), 1); }
+    if (D.length && al() < (FAIBLE ? .4 : .8)) for (let k = 0; k < (al() < .4 && !FAIBLE ? 2 : 1); k++) {
+      const n = D[Math.floor(al() * D.length)], m = modele(n), Q = P((k ? -cote : cote) * Math.max(0, o.lb / 2 - m.l - .5), .45 + m.r), c = Math.cos(ry), s = Math.sin(ry); if (![-1, -.5, 0, .5, 1].every((e) => { const a = Q.x + c * m.l * e, b = Q.z - s * m.l * e; return degage(a, b, m.r) && !devant(a, b, 2.4) && !CITE.surChaussee(a - s * 1.6, b - c * 1.6) && !CITE.feux.some((f) => Math.hypot(f.x - a, f.z - b) < 3); })) continue;
+      poser(n, Q.x, Q.z, ry); poses.push({ x: Q.x, z: Q.z, n }); etalages++; const L = (a, d) => [Q.x + c * a + s * d, Q.z - s * a + c * d];
+      if (n === 'gueridons') { for (const a of [-1.67, -.43, .43, 1.67]) if (al() < .6) place(...L(a, 0), ry + (a === -1.67 || a === .43 ? PI / 2 : -PI / 2), 'assise', qd, .15 + al() * .8); }
+      else if (/etal|fleurs|livres|portant|bouees/.test(n)) { if (al() < .7) place(...L(en(-.5, .5), -m.r - .55), ry, 'attente', 'commerce', .15 + al() * .8); if (al() < .3) place(...L(m.l + .4, 0), ry + PI, 'vendeur', 'commerce', al() * .5); }
+    }
+    if (al() < .34) { const Q = P(-cote * en(.2, 1.2), 1.25); if (degage(Q.x, Q.z, .35)) { place(Q.x, Q.z, ry + en(-.25, .25), 'attente', qd, .2 + al() * .75); if (al() < .4) { const R = P(-cote * 2, 1.35); if (degage(R.x, R.z, .35)) place(R.x, R.z, ry + en(-.3, .3), 'attente', qd, .3 + al() * .7); } } }
   }
 
   /* ---------- Trottoirs : une place entre chaque arbre et chaque réverbère ---------- */
@@ -3799,7 +3887,7 @@ function decorVieDeRue({ B, C, lots, enseignes }) {
         }
       }
       if (bati && al() < taux * .45) {
-        const w = u + t.pas * .08, [px, pz] = A(4.08, w), o = { x: px, z: pz, ry: cap(w) }; if (w > t.b - 9) continue; const n = tirer(MUR, o.x, o.z), m = modele(n), k = Math.cos(o.ry), s = Math.sin(o.ry);
+        const w = u + t.pas * .08, [px, pz] = A(4.08, w), o = { x: px, z: pz, ry: cap(w) }; if (w > t.b - 9) continue; let n = tirer(MUR, o.x, o.z); if (n === 'etal' && COM.devant?.(px, pz)?.genre !== 'fruits') n = 'pots'; const m = modele(n), k = Math.cos(o.ry), s = Math.sin(o.ry);
         if (PLACES.reserve(px, pz) || devant(o.x, o.z, 3 + m.l) || ![-1, 0, 1].every((e) => degage(o.x + k * m.l * e, o.z - s * m.l * e, .45))) continue; poser(n, o.x, o.z, o.ry); poses.push({ x: o.x, z: o.z, n });
         if (n === 'etal') { place(o.x - s * 1.1 + k * .5, o.z - k * 1.1 - s * .5, o.ry, 'attente', 'commerce', .2 + al() * .7); if (al() < .5) place(o.x + k * 1.35, o.z - s * 1.35, o.ry + PI, 'vendeur', 'commerce', al() * .5); }
       }
@@ -3815,7 +3903,7 @@ function decorVieDeRue({ B, C, lots, enseignes }) {
   const nappe = (L, o, y, teinte) => { const p = [], t = [], c = [], id = []; L.forEach(([x, z, ry, l, h, k], n) => { const s = Math.sin(ry), q = Math.cos(ry); co.set(k ?? '#ffffff'); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x + q * a * l / 2 + s * b * h / 2, y, z - s * a * l / 2 + q * b * h / 2); t.push(a / 2 + .5, b / 2 + .5); c.push(co.r, co.g, co.b); } const i = n * 4; id.push(i, i + 2, i + 1, i, i + 3, i + 2); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(id); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, ...o })); m.renderOrder = 1; scene.add(m); return m; };
   { const c = nouvelleToile(); c.width = c.height = 64; const x = c.getContext('2d'), d = x.createImageData(64, 64); for (let i = 0; i < 4096; i++) { const a = Math.abs(i % 64 - 31.5) / 32, b = Math.abs((i >> 6) - 31.5) / 32; d.data[i * 4 + 3] = 120 * lisse(1, .55, a) * lisse(1, .45, b); } x.putImageData(d, 0, 0); nappe(sols.ombre, { map: new THREE.CanvasTexture(c) }, .172); }
   if (sols.lueur.length) { const m = nappe(sols.lueur, { map: texHalo, blending: THREE.AdditiveBlending, color: C('#ffffff').multiplyScalar(.55) }, .176); CYCLE.lampe(m.material, 0); }
-  return CITE.vieDeRue = { poses, sorties, triangles: Math.round(triangles), tuiles: tuiles.size };
+  return CITE.vieDeRue = { etalages, poses, sorties, triangles: Math.round(triangles), tuiles: tuiles.size };
 }
 
 /** La ville : trottoirs, îlots d'immeubles, enseignes, réverbères, métro aérien et silhouette des tours au loin. */
@@ -3874,9 +3962,10 @@ function decorVille() {
   const gPercee = ({ u0, u1, h }) => { const P = [], N = [], U = [], q = gBloc.toNonIndexed(), p = q.attributes.position, n = q.attributes.normal; for (let i = 0; i < p.count; i++) if (n.getZ(i) < .5) { P.push(p.getX(i), p.getY(i), p.getZ(i)); N.push(n.getX(i), n.getY(i), n.getZ(i)); U.push(0, 0); } for (const [a, b, c, d] of [[-.5, u0, 0, 1], [u1, .5, 0, 1], [u0, u1, h, 1]]) for (const [x, y] of [[a, c], [b, c], [b, d], [a, c], [b, d], [a, d]]) { P.push(x, y, .5); N.push(0, 0, 1); U.push(x + .5, y); } const g = new THREE.BufferGeometry(); for (const [k, t, m] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) g.setAttribute(k, new THREE.Float32BufferAttribute(t, m)); return g; };
   const poserBlocs = (liste, parent, mat, base = gBloc) => {
     const g = base.clone(), a = new Float32Array(liste.length * 4), m = new THREE.InstancedMesh(g, mat, liste.length); liste.forEach((b, i) => { a.set(b.g, i * 4); m.setMatrixAt(i, m4.compose(v1.set(b.x, b.y ?? -.1, b.z), qt.setFromAxisAngle(HAUT, b.ry), v2.set(b.L, b.H, b.P))); });
-    g.setAttribute('graine', new THREE.InstancedBufferAttribute(a, 4)); if (LIBRE) for (let k = 0; k < 3; k++) { const c = new Float32Array(liste.length * 4); liste.forEach((b, i) => { const C = b.courbe ?? (b.courbe = [-1, 0, 1].flatMap((u) => [u * b.L / 2, b.P / 2]).concat([-1, 0, 1].flatMap((u) => [u * b.L / 2, -b.P / 2]))); c.set(C.slice(k * 4, k * 4 + 4), i * 4); }); g.setAttribute('aC' + k, new THREE.InstancedBufferAttribute(c, 4)); }
+    g.setAttribute('graine', new THREE.InstancedBufferAttribute(a, 4)); if (LIBRE) for (let k = 0; k < 3; k++) { const c = new Float32Array(liste.length * 4); liste.forEach((b, i) => { const C = b.courbe ?? (b.courbe = [-1, 0, 1].flatMap((u) => [u * b.L / 2, b.P / 2]).concat([-1, 0, 1].flatMap((u) => [u * b.L / 2, -b.P / 2]))); c.set(C.slice(k * 4, k * 4 + 4), i * 4); }); g.setAttribute('aC' + k, new THREE.InstancedBufferAttribute(c, 4)); } if (LIBRE) { const c = new Float32Array(liste.length * 4); liste.forEach((b, i) => b.metiers?.forEach((k, j) => { if (j < 8) c[i * 4 + (j >> 1)] += k * (j % 2 ? 16 : 1); })); g.setAttribute('aM', new THREE.InstancedBufferAttribute(c, 4)); }
     m.computeBoundingSphere(); if (LIBRE) m.boundingSphere.radius += 6; parent.add(m); return m;
   };
+  if (LIBRE) CITE.commerces = ouvrirCommerces(facades);
   if (LIBRE) { CITE.relever([...blocs, ...CITE.blocs2]); CITE.pleins = blocs; }
   { const T = new Map(); for (const b of blocs) { if (b.trou) { poserBlocs([b], scene, matFacade, gPercee(b.trou)); continue; } const k = Math.floor(b.x / 170) + ':' + Math.floor(b.z / 170); T.has(k) ? T.get(k).push(b) : T.set(k, [b]); } for (const t of T.values()) poserBlocs(t, scene, matFacade); }
 
@@ -3902,7 +3991,7 @@ function decorVille() {
     if (rnd() < .7) { const l = entre(5, 9); plats.push({ ...(A.plaquer ? A.plaquer(entre(-.2, .2) * f.L, l, .22) : poser(entre(-.2, .2) * f.L, l0 + vers * .22)), y: 5.2 + l / 4 + entre(.2, 2), get ry() { return this.cap + f.c * 1.5708; }, l, h: l / 2, n: Math.floor(rnd() * 16) }); }
     if (f.H > 38 && rnd() < .5) ecrans.push({ ...(A.plaquer ? A.plaquer(0, f.L * .7, .3) : poser(0, l0 + vers * .3)), y: entre(16, 24), get ry() { return this.cap + f.c * 1.5708; }, l: f.L * .7, h: entre(8, 13), n: rnd() });
   }
-  if (LIBRE) decorVieDeRue({ B, C, lots, enseignes: drapeaux });
+  if (LIBRE) { decorVieDeRue({ B, C, lots, enseignes: drapeaux }); poserEnseignes(CITE.commerces); }
   /* ---------- Ornements d'Élevée : balcons, stores, climatiseurs, cadres d'enseignes, câbles, affiches, déchets ---------- */
   if (LIBRE && BEAU) {
     const al = hasard(7331), en = (a, b) => a + (b - a) * al(), un = (t) => t[Math.floor(al() * t.length)], W1 = C('#ffffff'), P = Math.PI, tube = (r, h, x, y, z, n = 6) => new THREE.CylinderGeometry(r, r, h, n).translate(x, y, z), FER = '#24272b';
@@ -3915,7 +4004,7 @@ function decorVille() {
       if (beton && !mag && al() < .62) { const genre = al() < .55 ? 0 : 1, motif = Math.floor(al() * 3); for (let j = 0; 5 + j * 3.5 + 3.2 < haut && j < 7; j++) for (let i = 0; i < n; i++) if (motif === 0 ? i % 2 : motif === 1 ? i && i < n - 1 : (i + j) % 2) { const ds = (i + .5) * tr - L / 2, q = versRue(A, ds, 0), y = 5 + j * 3.5 - .02; balcons[genre].push({ x: q.x, y, z: q.z, ry: q.ry, sx: 1, sy: 1, c: C(un(['#ffffff', '#f2ece0', '#e4e2dc'])) }); const t = al(); if (t < .20) jardins.push({ x: q.x, y, z: q.z, ry: q.ry, sx: 1, sy: 1, c: W1 }); else if (t < .30) linge.push({ x: q.x, y, z: q.z, ry: q.ry, sx: 1, sy: 1, c: W1 }); } }
       else if (beton) for (let j = 0; 5 + j * 3.5 + 3 < haut && j < 8; j++) for (let i = 0; i < n; i++) if (al() < .13) { const q = versRue(A, (i + .5) * tr - L / 2 + .45, .02); clims.push({ x: q.x, y: 5 + j * 3.5 + .18, z: q.z, ry: q.ry, sx: 1, sy: 1, c: W1 }); }
       if (beton) for (const s of [-1, 1]) if (al() < .7 && !mag) { const q = versRue(A, s * (L / 2 - .16), .09), h = Math.min(b.H, 40); tuyaux.push({ x: q.x, y: .1, z: q.z, ry: q.ry, sx: 1, sy: h, c: W1 }); }
-      if (mag) continue; const nb = Math.max(1, Math.floor(L / 7.5)), lb = L / nb; for (let i = 0; i < nb; i++) { const ds = (i + .5) * lb - L / 2; if (al() < .30) { const q = versRue(A, ds, .04); if (libreDe(q.x, q.z)) stores[Math.floor(al() * 4)].push({ x: q.x, y: 3.02, z: q.z, ry: q.ry, sx: (lb - .9) / 5, sz: 1, sy: 1, c: W1 }); }
+      if (mag) continue; const nb = Math.max(1, Math.floor(L / 7.5)), lb = L / nb; for (let i = 0; i < nb; i++) { const ds = (i + .5) * lb - L / 2; const boutique = f.vitrines?.[i]; if (al() < (boutique ? .5 : 0)) { const q = versRue(A, ds, .04); if (libreDe(q.x, q.z)) stores[Math.floor(al() * 4)].push({ x: q.x, y: 3.02, z: q.z, ry: q.ry, sx: (lb - .9) / 5, sz: 1, sy: 1, c: W1 }); }
         if (al() < .55) { const e = versRue(A, i * lb - L / 2 + (i ? 0 : .32), .035); if (libreDe(e.x, e.z, 2)) affiches.push([e, en(1.45, 1.75), Math.floor(al() * 8)]); }
         if (al() < .16) { const q = versRue(A, ds + en(-2, 2), en(.45, .8)); if (libreDe(q.x, q.z, 3)) { for (let k = 0, m = 1 + Math.floor(al() * 4); k < m; k++) (al() < .55 ? sacs : cartons).push({ x: q.x + en(-.5, .5), y: .16, z: q.z + en(-.3, .3), ry: en(0, 6), sx: en(.75, 1.15), sy: en(.7, 1.1), c: C(un(['#ffffff', '#d8d0c4', '#b9c3cc'])) }); } }
         for (let k = 0; k < 2; k++) if (al() < .5) { const q = versRue(A, ds + en(-3, 3), en(.3, 6.5)); (al() < .55 ? papiers : canettes).push({ x: q.x, y: .172, z: q.z, ry: en(0, 6), sx: en(.8, 1.3), sy: 1, c: C(un(['#ffffff', '#e8dcc2', '#c8372d', '#2f7fc4', '#e9b52c', '#3b9a5a'])) }); } }
@@ -7311,7 +7400,7 @@ const libre = !LIBRE ? null : (() => {
     return { nx: X, nz: Z, p, cx: cx / n, cz: cz / n };
   }
   /** Objet léger du trottoir : la voiture passe sans être freinée, avec un petit choc. */
-  function renverserObjet(o, a) { if (horloge - (o.t ?? -9) < 1.5) return; o.t = horloge; if (Math.hypot(a.vx, a.vz) < 2) return; son.choc(1.6); for (let k = 0; k < 3; k++) pouf(o.x + entre(-.4, .4), .5, o.z + entre(-.4, .4), entre(-1, 1), entre(-1, 1), '#8d8478', 1.1, .7); }
+  function renverserObjet(o, a) { if (horloge - (o.t ?? -9) < 1.5) return; o.t = horloge; if (Math.hypot(a.vx, a.vz) < 2) return; son.choc(1.6); cam.secousse = Math.max(cam.secousse, .6); for (let k = 0; k < 3; k++) pouf(o.x + entre(-.4, .4), .5, o.z + entre(-.4, .4), entre(-1, 1), entre(-1, 1), '#8d8478', 1.1, .7); }
   /** Collisions de la voiture du héros (appelée à chaque pas de physique). */
   function collisionsAuto(a, S) {
     const dl = S.demiLong || DEMI_LONG, dw = S.demiLarg || DEMI_LARG;
@@ -7568,12 +7657,19 @@ const libre = !LIBRE ? null : (() => {
   const tete = new THREE.Vector3(), vise = new THREE.Vector3();
   function couperCamera(ox, oy, oz) { const dx = camera.position.x - ox, dz = camera.position.z - oz, d = Math.hypot(dx, dz); if (d < .05) return; const l = rayon(ox, oz, dx / d, dz / d, d + .35) - .35; if (l < d) { const k = Math.max(.12, l / d), serre = Math.max(0, 1.5 - d * k); camera.position.set(ox + dx * k, oy + (camera.position.y - oy) * k + serre * .5, oz + dz * k); CAM_.x = camera.position.x; CAM_.z = camera.position.z; if (CAM_.x < 1500 && degager(CAM_, .16, false)) { camera.position.x = CAM_.x; camera.position.z = CAM_.z; } } }
   const CAM_ = { x: 0, z: 0 };
+  /** Place libre entre les façades, mesurée dans une direction à la fois : cam.serre va de 0 (large) à 1 (ruelle). */
+  const largeurs = [99, 99, 99, 99]; let tourL = 0, tL = 0;
+  function mesurerRue(dt, x, z, e0, e1) {
+    if (piece || ici || H.voile || x > 1500) largeurs.fill(99);
+    else if ((tL += dt) > .05) { tL = 0; tourL = (tourL + 1) % 4; const s = Math.sin(tourL * Math.PI / 4), c = Math.cos(tourL * Math.PI / 4), m = e1 * .6; largeurs[tourL] = rayon(x, z, s, c, m) + rayon(x, z, -s, -c, m); }
+    cam.serre += (1 - lisse(e0, e1, Math.min(...largeurs)) - cam.serre) * amorti(2, dt);
+  }
   function majVue(dt) {
-    vue.repos += dt; const v = H.vise > .3 && (cmd.coup || H.tenir > .9) ? 1 : 0, etroit = camera.aspect < 1; vue.epaule += ((ca && camera.aspect > 1 ? 1.05 : H.arme ? .42 + v * .12 : .16) - vue.epaule) * amorti(6, dt); vue.dist += ((v ? 3.0 : ca ? 3.3 : 4.3) + (H.voile ? H.voile.ouvert ? 9 : 2 : 0) + H.v * .09 + (etroit ? .9 : 0) - (ici ? 1.25 : 0) - vue.dist) * amorti(5, dt);
+    mesurerRue(dt, H.x, H.z, 5, 13); vue.repos += dt; const v = H.vise > .3 && (cmd.coup || H.tenir > .9) ? 1 : 0, etroit = camera.aspect < 1; vue.epaule += ((ca && camera.aspect > 1 ? 1.05 : H.arme ? .42 + v * .12 : .16) - vue.epaule) * amorti(6, dt); vue.dist += ((v ? 3.0 : ca ? 3.3 : 4.3) + (H.voile ? H.voile.ouvert ? 9 : 2 : 0) + H.v * .14 - (v ? 0 : 1.1 * cam.serre) + (etroit ? .9 : 0) - (ici ? 1.25 : 0) - vue.dist) * amorti(5, dt);
     const k = amorti(16, dt); vue.x += (H.x - vue.x) * k; vue.z += (H.z - vue.z) * k; vue.y += (H.y - vue.y) * amorti(9, dt); if (Math.abs(vue.x - H.x) + Math.abs(vue.z - H.z) > 4) { vue.x = H.x; vue.z = H.z; }
     const cp = Math.cos(vue.tang), dx = Math.sin(vue.lacet) * cp, dy = Math.sin(vue.tang), dz = Math.cos(vue.lacet) * cp, rx = -Math.cos(vue.lacet), rz = Math.sin(vue.lacet); tete.set(vue.x + rx * vue.epaule, vue.y + 1.52, vue.z + rz * vue.epaule); vue.secousse = (vue.secousse ?? 0) * Math.exp(-8 * dt); const sc = vue.secousse * .05 + arme.recul * .012;
     camera.position.set(tete.x - dx * vue.dist, tete.y - dy * vue.dist + .12 + Math.sin(horloge * 71) * sc, tete.z - dz * vue.dist); if (!H.voile || altitude() < 25) couperCamera(vue.x, tete.y, vue.z); camera.position.y = Math.max(camera.position.y, .35 + CITE.sol(camera.position.x, camera.position.z), H.nage ? H.nage.y + .5 : -99); cameraMag();
-    vise.set(tete.x + dx * 12, tete.y + dy * 12 + .1 + (H.voile?.ouvert ? 5 : 0), tete.z + dz * 12); camera.lookAt(vise); let fov = 58 + H.v * .8 - v * 6; if (etroit) fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(1.45, .72 / camera.aspect)) * 180 / Math.PI; camera.fov += (fov - camera.fov) * amorti(5, dt); camera.clearViewOffset(); camera.updateProjectionMatrix(); cam.dist = vue.dist; cam.dir.set(Math.sin(vue.lacet), 0, Math.cos(vue.lacet));
+    vise.set(tete.x + dx * 12, tete.y + dy * 12 + .1 + (H.voile?.ouvert ? 5 : 0), tete.z + dz * 12); camera.lookAt(vise); if (!CALME) camera.rotateZ(Math.sin(horloge * 43) * vue.secousse * .004); let fov = 58 + H.v * .8 - v * 6; if (etroit) fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(1.45, .72 / camera.aspect)) * 180 / Math.PI; camera.fov += (fov - camera.fov) * amorti(5, dt); camera.clearViewOffset(); camera.updateProjectionMatrix(); cam.dist = vue.dist; cam.dir.set(Math.sin(vue.lacet), 0, Math.cos(vue.lacet));
   }
   function fondreCamera(dt) { if (vue.fondu < 1) { vue.fondu = Math.min(1, vue.fondu + dt / .65); const u = lisse(0, 1, vue.fondu); camera.position.lerpVectors(vue.p0, camera.position, u); camera.quaternion.slerpQuaternions(vue.q0, camera.quaternion.clone(), u); } camera.updateMatrixWorld(); const f = camera.getWorldDirection(vHaut3); cam.dir2 = { x: f.x, z: f.z }; }
 
@@ -8307,6 +8403,13 @@ const libre = !LIBRE ? null : (() => {
     epicerie: () => [manger('Pomme du jour', 2, 8), manger('Panier de fruits', 10, 38), manger('Soupe du jardin', 15, 55)],
     epiceriefine: () => [manger('Olives et pain grillé', 7, 25), manger('Assiette de l\'affineur', 18, 68), { nom: 'Panier garni pour le quartier', detail: 'les habitants t\'apprécient un peu plus', ico: 'etoile', prix: 40, acheter: bonusCoeur }],
   });
+
+  /* Commerces de quartier : on commande depuis le trottoir, sans entrer */
+  const bouquetC = (nom, prix) => ({ nom, detail: 'les habitants t\'apprécient un peu plus', ico: 'etoile', prix, acheter: bonusCoeur }), CARTES_C = {
+    boulangerie: () => [manger('Croissant', 2, 10), manger('Quiche du jour', 7, 28), manger('Sandwich', 11, 40)], cafe: () => [manger('Café', 2, 8), manger('Chocolat chaud', 4, 14), manger('Tarte maison', 7, 26)], resto: () => [manger('À emporter', 9, 34), manger('Plat du jour', 16, 62), manger('Grand menu', 24, 100)], bar: () => [manger('Citronnade', 4, 12), manger('Planche à partager', 13, 48)],
+    fruits: () => [manger('Pomme', 1, 5), manger('Barquette de fraises', 5, 20), manger('Panier de fruits', 10, 38)], glaces: () => [manger('Une boule', 3, 11), manger('Trois boules', 7, 28)], fleurs: () => [bouquetC('Bouquet pour le quartier', 25)], sante: () => [{ nom: 'Trousse de soins', detail: 'toute la vie revient', ico: 'croix', prix: 45, pris: () => etatH.vie >= 100, acheter() { etatH.vie = 100; } }, manger('Vitamines', 9, 20)], tabac: () => RAYONS.tabac('').slice(0, 2),
+  }; let boutiqueC = null; LIEUX.comptoir = { x: 0, z: 0, cache: true, coul: '#ffd23c', nom: 'Commerce' }; RAYONS.comptoir = () => CARTES_C[boutiqueC?.genre]?.() ?? null;
+  const commerceV = () => { if (volant || mission || ici || piece || ouverte || etatH.fin || PO.etoiles || H.v > 4) return null; const o = CITE.commerces?.devant(H.x, H.z); return o && CARTES_C[o.genre] ? () => { boutiqueC = o; Object.assign(LIEUX.comptoir, { x: H.x, z: H.z, nom: o.nom }); ouvrir('comptoir'); } : null; };
 
   /* =====================================================================
      COMMERCES À SOI : on les achète au comptoir, ils remplissent une caisse à venir vider, des bandits s'y attaquent parfois
@@ -11156,7 +11259,7 @@ const libre = !LIBRE ? null : (() => {
   function choisirV(chat) {
     const O = offreV(); if (O) return ['Accepter', O];
     if (volant || etatH.fin || H.entree || H.chute > 0 || PO.vu) return null; if (piece) { let m = 9, q = null; for (const s of piece.spots) { const d = Math.hypot(s.x - H.x, s.z - H.z); if (d < s.r && d / s.r < m) { m = d / s.r; q = s; } } return q && [q.mot, q.f]; }
-    if (mission || ici) return null; const n = dedans; if (n && FOYERS[n] && sac.foyers[n]) return ['Entrer chez toi', () => entrerPiece(n)]; if (n && SALLES[n]) return ['Entrer', () => entrerPiece(n)]; if (n && JX[n]) return [JX[n], n === 'footing' ? footing : () => JEUX[n]()]; if (chat !== null) return ['Caresser le chat', () => caresserChat(chat)]; if (chienLa() && !CHIEN_T.va && H.v < .1 && vue.repos > 2.5 && !dedans && !H.nage) return [`Caresser ${sac.chien.nom}`, caresser]; return null;
+    if (mission || ici) return null; const n = dedans; if (n && FOYERS[n] && sac.foyers[n]) return ['Entrer chez toi', () => entrerPiece(n)]; if (n && SALLES[n]) return ['Entrer', () => entrerPiece(n)]; if (n && JX[n]) return [JX[n], n === 'footing' ? footing : () => JEUX[n]()]; if (chat !== null) return ['Caresser le chat', () => caresserChat(chat)]; if (chienLa() && !CHIEN_T.va && H.v < .1 && vue.repos > 2.5 && !dedans && !H.nage) return [`Caresser ${sac.chien.nom}`, caresser]; if (!dedans) { const f = commerceV(); if (f) return ['Acheter', f]; } return null;
   }
   function majVille(dt) {
     majPiece(dt); majChien(dt); const chat = majChats(); majSauvages(dt); majAmi(dt); majFete(dt); FEUX.maj(dt); majBourse(dt); photoAnimaux(); const c = centre(); if (!piece && !decorSport && dist(c, TB) < 230) sport(); if (decorSport) decorSport.g.visible = !piece && dist(c, TB) < 330;
@@ -11776,7 +11879,7 @@ const libre = !LIBRE ? null : (() => {
     if (volant) {
       if (freiner) { const v = Math.hypot(auto.vx, auto.vz); commandes.gaz = 0; commandes.frein = auto.vLong > .8 ? 1 : 0; commandes.main = commandes.frein ? 0 : 1; if (v < 2.2) { descendre(); } }
       if (enAvion(volant)) majAvion(dt); else if (volant?.engin && !deuxRoues(volant)) majEngin(dt);
-      else if (volant) { avantSaut(); terrainAuto(dt); simuler(dt); if (volant) { volant.x = visuel.x; volant.z = visuel.z; volant.cap = visuel.lacet; volant.v = Math.hypot(auto.vx, auto.vz); if (volant.engin) majMoto(dt); if (volant) majSaut(dt); } if (volant) { majCamera(dt); const x = camera.position.x, z = camera.position.z; couperCamera(visuel.x, visuel.y + 1.2, visuel.z); bougerCamera(dt, Math.hypot(auto.vx, auto.vz), cam.recaler); if (volant.engin) { const l = Math.hypot(camera.position.x - x, camera.position.z - z); if (l > .3) { camera.position.y += Math.min(1.6, l * .5); camera.lookAt(vTmpE.set(visuel.x + cam.dir.x * 3, visuel.y + 1, visuel.z + cam.dir.z * 3)); } } } }
+      else if (volant) { avantSaut(); terrainAuto(dt); simuler(dt); if (volant) { volant.x = visuel.x; volant.z = visuel.z; volant.cap = visuel.lacet; volant.v = Math.hypot(auto.vx, auto.vz); if (volant.engin) majMoto(dt); if (volant) majSaut(dt); } if (volant) { mesurerRue(dt, visuel.x, visuel.z, 10, 22); majCamera(dt); const x = camera.position.x, z = camera.position.z; couperCamera(visuel.x, visuel.y + 1.2, visuel.z); bougerCamera(dt, Math.hypot(auto.vx, auto.vz), cam.recaler); if (volant.engin) { const l = Math.hypot(camera.position.x - x, camera.position.z - z); if (l > .3) { camera.position.y += Math.min(1.6, l * .5); camera.lookAt(vTmpE.set(visuel.x + cam.dir.x * 3, visuel.y + 1, visuel.z + cam.dir.z * 3)); } } } }
     } else { if (H.voile) majAir(dt); else if (H.entree || H.chute > 0 || !majNage(dt)) majHeros(dt); if (!volant) { visuel.x = H.x; visuel.y = H.solY; visuel.z = H.z; visuel.normale.set(0, 1, 0); auto.sol.s = 0; majVue(dt); } }
     majAventure(dt); VIEV.maj(dt); majCauser(dt); majRue(dt); majTunnels(dt); fondreCamera(dt); afficherTout(dt);
     if (!volant) { traces.couper(); fumee.maj(dt, 0, roueAr); feuEchap.forEach((h) => { h.visible = false; }); etincelles.maj(dt); }
@@ -12299,7 +12402,7 @@ addEventListener('orientationchange', () => { for (const d of [150, 500]) setTim
 /* =====================================================================
    9. CAMÉRA
    ===================================================================== */
-const cam = { dir: new THREE.Vector3(0, 0, 1), dist: 6.5, orbite: .6, decalX: 0, decalY: 0, secousse: 0, y: 0, yCible: 0, elan: 0, recaler: true };
+const cam = { recul: 0, serre: 0, dir: new THREE.Vector3(0, 0, 1), dist: 6.5, orbite: .6, decalX: 0, decalY: 0, secousse: 0, y: 0, yCible: 0, elan: 0, recaler: true };
 const vAvant = new THREE.Vector3(), vHaut = new THREE.Vector3(), vGauche = new THREE.Vector3(), vTmp = new THREE.Vector3(), vVitesse = new THREE.Vector3(), mBase = new THREE.Matrix4();
 
 /** Applique l'état physique au modèle 3D : hauteur, inclinaison, roues, caisse. */
@@ -12331,10 +12434,11 @@ function majCamera(dt, instantane) {
   if (a.vLong > 4 && v > .5) vTmp.lerp(vVitesse.set(a.vx / v, vAvant.y, a.vz / v), .45 * lisse(4, 12, v)).normalize();
   cam.dir.lerp(vTmp, instantane ? 1 : amorti(5.2, dt)).normalize();
   cam.elan += (borne(a.axl, -6, 6) - cam.elan) * (instantane ? 1 : amorti(4, dt));      // gomme les à-coups des changements de rapport
-  cam.dist += ((7.7 + (a.spec.recul || 0) + Math.min(.5, v * .012) + cam.elan * .06) - cam.dist) * (instantane ? 1 : amorti(3.5, dt));
+  { const but = LIBRE ? 2.4 * lisse(2, 38, v) : 0; cam.recul += (but - cam.recul) * (instantane ? 1 : amorti(but > cam.recul ? 1.8 : 1.3, dt)); }      // elle prend du champ avec la vitesse, et revient plus lentement
+  cam.dist += ((7.7 + (a.spec.recul || 0) + Math.min(.5, v * .012) + cam.elan * .06 + cam.recul - 1.7 * cam.serre) - cam.dist) * (instantane ? 1 : amorti(3.5, dt));
   cam.secousse *= Math.exp(-9 * dt);
   // Hauteurs de la caméra et du point visé lissées séparément, avec anticipation de la pente
-  const hCam = p.y - cam.dir.y * cam.dist + 3.45 + Math.min(.6, v * .014), hCible = p.y + .85 + cam.dir.y * 5;
+  const hCam = p.y - cam.dir.y * cam.dist + 3.45 + Math.min(.6, v * .014) + .16 * cam.recul - .3 * cam.serre, hCible = p.y + .85 + cam.dir.y * 5;
   if (instantane) { cam.y = hCam; cam.yCible = hCible; }
   else {
     cam.y += p.vy * dt; cam.y += (hCam - cam.y) * amorti(8, dt);
@@ -12716,13 +12820,17 @@ function majHud() {
    12 bis. SENSATIONS, REMISE EN ROUTE, PRISE EN MAIN, MANETTE
    ===================================================================== */
 /** Mouvements ajoutés à la caméra de poursuite. Ils ne la baissent et ne la rapprochent jamais. */
-const sens = { virage: 0, choc: 0, cote: 1, rapport: 0, rapportL: 0, avant: 0, bord: 0, t: 0, silence: 0 };
+const sens = { virage: 0, choc: 0, cote: 1, rapport: 0, rapportL: 0, avant: 0, bord: 0, t: 0, silence: 0, px: 0, pz: 0, ux: 0, uz: 0, ax: 0, az: 0 };
 function bougerCamera(dt, v, instantane) {
-  const a = auto, S = sens; if (instantane) { S.virage = S.choc = S.rapport = S.rapportL = S.bord = 0; S.avant = a.rapport; }
+  const a = auto, S = sens; if (instantane) { S.virage = S.choc = S.rapport = S.rapportL = S.bord = S.px = S.pz = S.ux = S.uz = 0; S.avant = a.rapport; S.ax = a.vx; S.az = a.vz; }
   if (a.rapport > S.avant && a.pedale > .6 && v > 6) S.rapport = 1; S.avant = a.rapport;
   S.t = (S.t + dt) % 1000; S.rapport *= Math.exp(-7 * dt); S.rapportL += (S.rapport - S.rapportL) * amorti(16, dt); S.choc *= Math.exp(-6 * dt);
   S.virage += (borne(a.ayl, -11, 11) * lisse(5, 16, v) - S.virage) * amorti(2.6, dt); S.bord += (0 - S.bord) * amorti(14, dt);
+  // Au choc, la caméra continue sur sa lancée puis revient, comme retenue par un ressort
+  const cx = a.vx - S.ax, cz = a.vz - S.az, c = Math.hypot(cx, cz); S.ax = a.vx; S.az = a.vz; if (LIBRE && c > 1 + 14 * dt) { const k = Math.min(.45, 5.5 / c); S.ux -= cx * k; S.uz -= cz * k; }
+  { const f = Math.exp(-15 * dt); S.ux = (S.ux - 260 * S.px * dt) * f; S.uz = (S.uz - 260 * S.pz * dt) * f; S.px = borne(S.px + S.ux * dt, -.25, .25); S.pz = borne(S.pz + S.uz * dt, -.25, .25); }
   if (CALME) return;
+  camera.position.x += S.px; camera.position.z += S.pz;
   const t = S.t, tremble = (LIBRE ? .0095 * lisse(20, 62, v) + .004 * a.abs : .0065 * lisse(38, 72, v)) + .017 * S.bord;
   camera.rotateY(S.virage * .0032);                          // on regarde un peu vers l'intérieur du virage
   camera.rotateZ(S.virage * .0026 + S.cote * S.choc * .011 * Math.sin(t * 41));
