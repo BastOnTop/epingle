@@ -12872,7 +12872,7 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
   /* ---------- Contours lisses (v26.18, Moyenne ; Faible sur téléphone) ----------
      Sur une capture d'iPhone, les bords étaient en escalier malgré l'anticrénelage demandé à la page. La scène est donc dessinée dans notre propre image, avec
      quatre échantillons par point, puis agrandie à la taille exacte de l'écran par un filtre bicubique, plus net que l'agrandissement du navigateur. */
-  let lisse = false, L = null, ratioS = 1;
+  let lisseActif = false, L = null, ratioS = 1;
   const mNet = passe(U({ t: null, uT: new THREE.Vector2() }), `uniform sampler2D t; uniform vec2 uT;
     void main(){ vec2 p = u * uT, c = floor(p - .5) + .5, f = p - c, w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f), w = w1 + w2;
       vec2 a = (c - 1.) / uT, m = (c + w2 / w) / uT, b = (c + 2.) / uT;
@@ -12880,10 +12880,10 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
       gl_FragColor = vec4(clamp(k.rgb / k.a, 0., 1.), 1.); }`);
   const libererL = () => { L?.dispose(); L = null; };
   function dimensionnerL() {
-    if (!lisse) return; const w = Math.max(2, Math.floor(innerWidth * ratioS)), h = Math.max(2, Math.floor(innerHeight * ratioS)); if (L && L.width === w && L.height === h) return;
+    if (!lisseActif) return; const w = Math.max(2, Math.floor(innerWidth * ratioS)), h = Math.max(2, Math.floor(innerHeight * ratioS)); if (L && L.width === w && L.height === h) return;
     libererL(); L = new THREE.WebGLRenderTarget(w, h, { samples: 4 }); L.isXRRenderTarget = true; L.texture.colorSpace = THREE.SRGBColorSpace; L.texture.internalFormat = 'RGBA8';      // mêmes couleurs qu'un rendu direct
     rendu.setRenderTarget(L); const gl = rendu.getContext(), bon = gl.isContextLost() || gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; rendu.properties.get(L).__ignoreDepthValues = true; rendu.setRenderTarget(null);      // la profondeur ne sert plus après le dessin : ne pas la recopier
-    if (!bon) { lisse = false; libererL(); }      // refusé par l'appareil : dessin direct, comme avant
+    if (!bon) { lisseActif = false; libererL(); }      // refusé par l'appareil : dessin direct, comme avant
   }
   const tracer = (m, vers) => { quad.material = m; rendu.setRenderTarget(vers); rendu.render(sQuad, camQuad); };
   const liberer = () => { libererL(); expo?.forEach((x) => x.dispose()); expo = null; if (c) { c.scene.depthTexture.dispose(); for (const x of [c.scene, c.ao, c.rayons, ...c.b]) x.dispose(); c = null; } cubes?.forEach((x) => x.cible.dispose()); cubes = null; uReflets.uRefA.value = uReflets.uRefB.value = null; };
@@ -12928,10 +12928,10 @@ ${LIBRE ? `      { float vu = texture2D(tR, clamp(uSolE, 0., 1.)).r; if (vu > .0
   }
   const vS = new THREE.Vector3(), avantVP = new THREE.Matrix4(), mTmp = new THREE.Matrix4(); let premier = true;
   const api = {
-    reetiqueter() { etiquetes = false; }, equiper(m) { etiquetes = false; etiqueter(); m.groupe.traverse((o) => { for (const k of [o.material ?? []].flat()) if (k.userData.reflets && actif) { k.defines ??= {}; k.defines.REFLETS = ''; k.needsUpdate = true; } }); }, async preparer(compiler) { const lot = (L) => { const S = new THREE.Scene(); for (const m of L) S.add(new THREE.Mesh(quad.geometry, m)); return S; }; await compiler(lot([mAO, mClair, mBas, mHaut, mRayons, ...(LIBRE ? [mExpo] : [])]), camQuad, c.ao); await compiler(lot([mFinal]), camQuad, null); }, get cibles() { return [c.scene, cubes[0].cible]; }, amorcer(k) { face(cubes[1], k); if (k === 5) uReflets.uRefA.value = uReflets.uRefB.value = cubes[1].cible.texture; }, get actif() { return actif; }, get lisse() { return lisse; }, get imageL() { return L; }, get hauteur() { return actif || !L ? rendu.domElement.height : L.height; }, get allege() { return allege; }, liberer,
+    reetiqueter() { etiquetes = false; }, equiper(m) { etiquetes = false; etiqueter(); m.groupe.traverse((o) => { for (const k of [o.material ?? []].flat()) if (k.userData.reflets && actif) { k.defines ??= {}; k.defines.REFLETS = ''; k.needsUpdate = true; } }); }, async preparer(compiler) { const lot = (L) => { const S = new THREE.Scene(); for (const m of L) S.add(new THREE.Mesh(quad.geometry, m)); return S; }; await compiler(lot([mAO, mClair, mBas, mHaut, mRayons, ...(LIBRE ? [mExpo] : [])]), camQuad, c.ao); await compiler(lot([mFinal]), camQuad, null); }, get cibles() { return [c.scene, cubes[0].cible]; }, amorcer(k) { face(cubes[1], k); if (k === 5) uReflets.uRefA.value = uReflets.uRefB.value = cubes[1].cible.texture; }, get actif() { return actif; }, get lisse() { return lisseActif; }, get imageL() { return L; }, get hauteur() { return actif || !L ? rendu.domElement.height : L.height; }, get allege() { return allege; }, liberer,
     alleger() { if (actif && !allege) allege = true; }, retablir() { allege = false; },
     regler(q) {
-      actif = !!q.post; lisse = !!q.lisse && !actif; liberer(); etiqueter();
+      actif = !!q.post; lisseActif = !!q.lisse && !actif; liberer(); etiqueter();
       for (const m of modeles) m.groupe.traverse((o) => { for (const k of [o.material ?? []].flat()) if (k.userData.reflets) { k.defines ??= {}; if (actif) k.defines.REFLETS = ''; else delete k.defines.REFLETS; k.needsUpdate = true; } });
       if (actif) creerCubes();
     },
