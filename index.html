@@ -13188,7 +13188,7 @@ const AIR = (() => {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('gr', new THREE.BufferAttribute(a, 4));
   const uC = { value: new THREE.Vector3() }, uPays = { value: 0 }, uH = { value: 400 }, uni = { ...CYCLE.U, uTemps, uC, uPays, uH, uCs: { value: soleil.color } };
   const m = new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, fog: false, vertexShader: `attribute vec4 gr; uniform vec3 uC; uniform float uTemps, uNuit, uPays, uPl, uH; varying vec4 vK; varying float vA;
-    void main(){ bool feuille = gr.w > .86; float vit = feuille ? 1. : .35; vec3 b = vec3(44., 9., 44.), p = gr.xyz * b + vec3(uTemps * (.7 + gr.w) * vit, -uTemps * (feuille ? .75 : .05 * gr.x), uTemps * .4 * vit);
+    void main(){ bool feuille = gr.w > .97; float vit = feuille ? 1. : .35; vec3 b = vec3(44., 9., 44.), p = gr.xyz * b + vec3(uTemps * (.7 + gr.w) * vit, -uTemps * (feuille ? .75 : .05 * gr.x), uTemps * .4 * vit);
       p.x += sin(uTemps * .9 + gr.y * 40.) * .7; p.z += cos(uTemps * .7 + gr.x * 40.) * .7; p = mod(p - uC, b) - b * .5; p.y += 3.4; vec3 w = p + vec3(uC.x, uC.y, uC.z); vec4 q = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * q; float d = -q.z;
       float luc = step(.45, gr.w) * uNuit * uPays * step(p.y, 2.6) * (feuille ? 0. : 1.); vA = smoothstep(21., 12., length(p.xz)) * smoothstep(1.6, 3.2, d) * (1. - uPl) * (luc > .01 ? luc * pow(.5 + .5 * sin(uTemps * (1.1 + gr.y) + gr.x * 60.), 3.) : (1. - uNuit) * (feuille ? .95 : .42));
       vK = vec4(feuille ? 1. : 0., luc, gr.y, uTemps * (1.5 + gr.x * 2.) + gr.z * 9.); gl_PointSize = vA < .01 ? 0. : (feuille ? .095 : luc > .01 ? .12 : .035) * uH / d; }`,
@@ -13202,17 +13202,18 @@ const AIR = (() => {
 
 /* ---------- Rues : feuilles et papiers soulevés par les voitures, plaques d'égout, vapeur la nuit ----------
    Chaque feuille est posée à un endroit fixe de la ville. Le processeur ne fait que noter « soulevée à tel instant, retombe là » ;
-   le vol se calcule dans la carte graphique. Trois appels de dessin en tout. */
+   le vol se calcule dans la carte graphique. Trois appels de dessin en tout.
+   Jf (1er janvier 2027) : trop de feuilles se soulevaient. Il en reste quelques-unes par rue, et quatre sur dix seulement s'envolent, bas. */
 const RUES = (() => {
   if (!LIBRE) return { maj() {} };
-  const FAIBLE = prefs.qualite === 'faible', al = hasard(2612), en = (a, b) => a + (b - a) * al(), N = FAIBLE ? 380 : BEAU ? 1400 : 1000, CASE = 16, PORTEE = 40, W = {}, T_ = CITE.troncons.filter((t) => !t.colline);
+  const FAIBLE = prefs.qualite === 'faible', al = hasard(2612), en = (a, b) => a + (b - a) * al(), N = FAIBLE ? 90 : BEAU ? 160 : 120, CASE = 16, PORTEE = 40, W = {}, T_ = CITE.troncons.filter((t) => !t.colline);
   /* ---------- Où sont les feuilles : [x, y, z, taille, genre, graine] ---------- */
   const F = [], cases = new Map(), semer = (t, s, lat, papier) => {
     const p = t.pt(borne(s, .5, t.L - .5), lat, W), x = p.x, z = p.z, n = CITE.nature(x, z); if (n !== 0 && n !== CITE.PAVE && !(n > 0 && n < 201)) return; const y = CITE.sol(x, z); if (!isFinite(y)) return;
     const k = Math.floor(x / CASE) * 4099 + Math.floor(z / CASE), f = { x, y, z, t: papier ? en(.26, .37) : en(.15, .25), g: (papier ? 1 : 0) + al() * .98, r: al(), px: x, py: y, pz: z, dx: x, dy: y, dz: z, t0: -99, h: 0, d: 1 }; F.push(f); (cases.get(k) ?? cases.set(k, []).get(k)).push(f); };
   for (const t of T_) {
     const q = t.cote[0]?.quartier ?? t.cote[1]?.quartier, vert = t.cote.some((b) => b && ['parc', 'villas', 'place', 'promenade'].includes(b.type)), papier = { plage: .22, villas: .05, port: .34, docks: .34, arcades: .36, bureaux: .26 }[q] ?? .18, dens = (vert ? 1.35 : 1) * (q === 'port' || q === 'docks' ? .7 : 1);
-    for (let i = Math.round(t.L * dens * .62); i > 0; i--) { const s = en(2, t.L - 2), c = al() < .5 ? 1 : -1, bord = !t.ferme && al() < .45, l = bord ? c * (t.dem - .3) : en(-.8, .8) * t.dem, n = 3 + Math.floor(al() * 9); for (let k = 0; k < n; k++) { const e = (al() + al() - 1); semer(t, s + e * (bord ? 3.2 : 2.6), l + (al() + al() - 1) * (bord ? .5 : 2), al() < papier); } }
+    for (let i = Math.round(t.L * dens * .10); i > 0; i--) { const s = en(2, t.L - 2), c = al() < .5 ? 1 : -1, bord = !t.ferme && al() < .45, l = bord ? c * (t.dem - .3) : en(-.8, .8) * t.dem, n = 1 + Math.floor(al() * 4); for (let k = 0; k < n; k++) { const e = (al() + al() - 1); semer(t, s + e * (bord ? 3.2 : 2.6), l + (al() + al() - 1) * (bord ? .5 : 2), al() < papier); } }
   }
   /* ---------- La réserve dessinée : seulement ce qui est à moins de 40 m ---------- */
   const quad = (seg) => { const g = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(1, 1, seg, 1); g.index = p.index; g.setAttribute('position', p.attributes.position); g.setAttribute('uv', p.attributes.uv); return g; };
@@ -13222,7 +13223,7 @@ const RUES = (() => {
     vertexShader: `attribute vec4 a, b, c; uniform sampler2D uOmbV; uniform vec4 uOmbR, uPhare; uniform float uTemps, uNuit, uForce; uniform vec3 uSoleil, uCiel; varying vec2 vU; varying vec3 vL; varying float vG;
     void main(){ float g = fract(c.w) , pap = step(1., c.w), u = clamp((uTemps - b.w) / c.y, 0., 1.), e = 1. - pow(1. - u, 2.4), v = smoothstep(0., .10, u) * (1. - smoothstep(.55, 1., u)), an = c.z * 6.283;
       vec3 w = mix(a.xyz, b.xyz, e); w.y += c.x * (1. - exp(-11. * u)) * pow(1. - u, 1.35) + .018; float ph = uTemps * (3. + g * 3.) + an * 3.; w.xz += vec2(sin(ph), cos(ph * .83)) * .38 * v; w.y += .10 * sin(ph * 1.6) * v;
-      float d = distance(w, cameraPosition), s = a.w * (1. + .45 * v) * smoothstep(${PORTEE}., ${PORTEE - 9}., d) * smoothstep(.5, 1.5, d), ro = (uTemps * (5. + g * 6.) + an) * step(.001, v), ti = sin(ro) * 1.5 * v + (c.z - .5) * .22, ya = an + e * 7. * step(.02, c.x);
+      float d = distance(w, cameraPosition), s = a.w * (1. + .1 * v) * smoothstep(${PORTEE}., ${PORTEE - 9}., d) * smoothstep(.5, 1.5, d), ro = (uTemps * (5. + g * 6.) + an) * step(.001, v), ti = sin(ro) * 1.5 * v + (c.z - .5) * .22, ya = an + e * 7. * step(.02, c.x);
       vec3 p = vec3(position.x * mix(1., .74, pap), (abs(position.x) * (.35 + .4 * v) - .04) * mix(.6, 1., c.z), position.y) * s; p = vec3(p.x, p.y * cos(ti) - p.z * sin(ti), p.y * sin(ti) + p.z * cos(ti)); p.y = max(p.y, -.012 - 9. * v); p = vec3(p.x * cos(ya) + p.z * sin(ya), p.y, p.z * cos(ya) - p.x * sin(ya));
       w += p; vec2 q = (w.xz - uOmbR.xy) * uOmbR.zw; float so = q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1. ? 1. : smoothstep(-.9, .9, w.y - texture2D(uOmbV, q).r);
       vec2 f = w.xz - uPhare.xy; float av = dot(f, uPhare.zw), la = abs(f.x * uPhare.w - f.y * uPhare.z);
@@ -13251,10 +13252,10 @@ const RUES = (() => {
     const v = Math.hypot(vx, vz); if (v < 2.5) return false; const ux = vx / v, uz = vz / v, F_ = Math.min(1, v / 24) * (1 - .55 * CYCLE.U.uPl.value), R = W_ / 2 + .7 + 2.1 * F_, t = uTemps.value; let fait = false;
     for (let i = 0; i < actifs.length; i++) {
       const f = actifs[i], ex = f.dx - x, ez = f.dz - z, av = ex * ux + ez * uz; if (av > .6 || av < -3.4) continue; const la = ex * uz - ez * ux, al_ = Math.abs(la); if (al_ > R || Math.abs(f.dy - y) > 1.6) continue;
-      const u = (t - f.t0) / f.d; if (u < .4) continue; if (u < 1) { const e = 1 - (1 - u) ** 2.4; f.px += (f.dx - f.px) * e; f.pz += (f.dz - f.pz) * e; f.py += (f.dy - f.py) * e + f.h * (1 - Math.exp(-11 * u)) * (1 - u) ** 1.35; } else { f.px = f.dx; f.py = f.dy; f.pz = f.dz; }
+      const u = (t - f.t0) / f.d; if (u < .4 || f.r > .4) continue; if (u < 1) { const e = 1 - (1 - u) ** 2.4; f.px += (f.dx - f.px) * e; f.pz += (f.dz - f.pz) * e; f.py += (f.dy - f.py) * e + f.h * (1 - Math.exp(-11 * u)) * (1 - u) ** 1.35; } else { f.px = f.dx; f.py = f.dy; f.pz = f.dz; }
       // Elle retombe toujours près de sa place : les rues ne se vident jamais
       const pres = 1 - al_ / R, k = Math.random(), devant = (1.2 + 4.2 * F_ * k), cote = (la < 0 ? -1 : 1) * (.3 + 1.5 * F_ * Math.random()); let X = f.x + ux * devant + uz * cote, Z = f.z + uz * devant - ux * cote, n = CITE.nature(X, Z), Y = CITE.sol(X, Z); if (n < 0 || n === CITE.EAU || !isFinite(Y) || Math.abs(Y - f.y) > .4) { X = f.x; Z = f.z; Y = f.y; }
-      f.dx = X; f.dy = Y; f.dz = Z; f.t0 = t; f.h = (.30 + 2.7 * F_ * (.35 + .65 * Math.random())) * (.45 + .55 * pres); f.d = .9 + f.h * .75 + Math.random() * .5; ecrire(f, i); fait = true;
+      f.dx = X; f.dy = Y; f.dz = Z; f.t0 = t; f.h = (.15 + 1.1 * F_ * (.35 + .65 * Math.random())) * (.45 + .55 * pres); f.d = .9 + f.h * .75 + Math.random() * .5; ecrire(f, i); fait = true;
     }
     return fait;
   }
