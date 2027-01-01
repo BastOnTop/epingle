@@ -717,6 +717,7 @@
   #hud.libre.pied > #causerie:not([hidden]) { display: grid; gap: 6px; box-sizing: border-box; position: absolute; right: 24px; bottom: 24px; width: min(420px, 48vw); pointer-events: auto; z-index: 6; }
   .tactile #hud.libre.pied > #causerie:not([hidden]) { right: var(--d); bottom: var(--b); width: min(404px, calc(100vw - var(--g) - var(--d) - 190px)); }
   .ca-tete { display: grid; grid-template-columns: auto 1fr 74px; align-items: center; gap: 9px; padding: 7px 12px; background: var(--noir-f); border-left: 4px solid var(--vert); } .ca-tete b { font: 800 italic 21px/1 var(--titre); } .ca-tete span { font-size: 14px; opacity: .78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ca-non { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 12px; background: var(--noir-f); border-left: 4px solid #ff7a9c; color: #ffd08a; font-size: 14px; line-height: 1.2; } .ca-non svg { flex: none; width: 17px; height: 17px; fill: none; stroke: #ff7a9c; stroke-width: 4; }
   .ca-tete i { height: 6px; background: rgba(121, 201, 138, .26); } .ca-tete em { display: block; height: 100%; background: var(--vert); transition: width .3s; } .ca-tete i.mal em { background: var(--rouge); }
   .ca-mots { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } #causerie button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px 0 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--noir); color: #fff; font: 700 15px/1.12 var(--police); text-align: left; touch-action: manipulation; }
   #causerie button > svg { flex: none; box-sizing: border-box; align-self: stretch; width: 40px; height: auto; padding: 8px; fill: none; stroke: #0f161d; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; color: #0f161d; background: #a5dbae; } #causerie button:active { background: rgba(255, 255, 255, .28); } #causerie kbd { margin-left: auto; opacity: .6; } #causerie button > span { flex: 1; } .tactile #causerie kbd { display: none; }
@@ -12450,7 +12451,10 @@ const libre = !LIBRE ? null : (() => {
   };
   const goutP = (p) => (p.gout ??= choix(Object.keys(GOUTS))), ageP = (p) => (p.ans ??= Math.round(25 + (p.app.age ?? .2) * 45));
   /** Une passante adulte qui n'a pas déjà répondu ; on n'aborde pas ainsi quelqu'un qui travaille, ni les tenues « jeune ». */
-  const draguable = (p) => !!p.app?.femme && p.app.role !== 'jeune' && !p.dragueFinie && !p.numero && !p.copain && !p.membre && !p.allie && !p.client && !p.mag && !p.vendeur && !p.sc && lienP(p) >= 0 && !METIERS[p.poste?.role]?.match(/marché|service|nettoie|garagiste/);
+  const draguable = (p) => !!p.app?.femme && p.app.role !== 'jeune' && !nonDrague(p);
+  /** Pourquoi on ne peut pas la draguer, en quelques mots. Personnages d'allure jeune et hommes : rien ne s'affiche, voir `mentionDrague`. */
+  const nonDrague = (p) => p.copain ? 'c\'est une amie' : p.numero ? 'tu as déjà son numéro, appelle-la' : p.dragueFinie ? 'tu as déjà tenté ta chance' : lienP(p) < 0 ? 'elle est fâchée contre toi' : p.allie || p.membre || p.client || p.mag || p.vendeur || (p.avant?.etat === 'poste' || p.etat === 'poste') && METIERS[p.poste?.role]?.match(/marché|service|nettoie|garagiste/) ? 'elle travaille' : p.sc ? 'elle est occupée, reviens plus tard' : '';
+  const mentionDrague = (p) => !p.app?.femme || p.app.role === 'jeune' ? '' : nonDrague(p) || (PO.etoiles ? 'sème d\'abord la police' : '');
   /** Trois ou quatre tons au choix, mélangés, gardés jusqu'à ce qu'on réponde. */
   function tirerTons(d) { const n = Math.min(d.n, 2), temps = d.n ? null : CYCLE.U.uPl.value > .3 ? DR.pluie : CYCLE.nuit > .7 ? DR.nuit : null; d.choix = Object.keys(TONS).map((k) => [al(), k, temps?.[k] ?? piocher(DR.moi[k][n])]).sort((a, b) => a[0] - b[0]).map(([, k, t]) => [k, t]); }
   /** Le ton plaît ou non : le goût d'abord, puis le caractère. Répéter le même ton lasse. */
@@ -12527,7 +12531,7 @@ const libre = !LIBRE ? null : (() => {
       const b = ['coeur', 'Tenter ta chance', () => { ca.pat = 99; ca.page = 'drague'; ca.dr = { s: lienP(p) >= 1.5 ? 1 : 0, n: 0, max: caractere(p) === 'presse' ? 2 : 3, der: '', prise: al() < .15, choix: null }; peindreCa(); }]; if (i >= 0) L[i] = b; else L.unshift(b); return L;
     };
     peindreCa = () => {
-      peindre1(); const d = ca?.dr; uiCa.classList.toggle('drague', !!d || !!ca?.am); if (ca?.am) { const n = ca.am; uiCa.querySelector('.ca-tete span').textContent = VIEV.AMIS[n].role; uiCa.querySelector('.ca-tete i').firstChild.style.width = `${Math.round(borne(VIEV.ptsA(n), 5, 100))}%`; } if (!d) return; const { p } = ca, c = caractere(p); uiCa.querySelector('.ca-tete span').textContent = `${ageP(p)} ans, ${GOUTS[goutP(p)]}${c === 'presse' ? ', pressée' : c === 'craintif' ? ', timide' : ''}`;
+      peindre1(); { const m = ca && !ca.attend && !ca.page && !ca.dr && !ca.am ? mentionDrague(ca.p) : ''; if (m) uiCa.querySelector('.ca-tete').after(elT('p', 'ca-non', `${svg('coeur')}<span>Pas de drague : ${m}</span>`)); } const d = ca?.dr; uiCa.classList.toggle('drague', !!d || !!ca?.am); if (ca?.am) { const n = ca.am; uiCa.querySelector('.ca-tete span').textContent = VIEV.AMIS[n].role; uiCa.querySelector('.ca-tete i').firstChild.style.width = `${Math.round(borne(VIEV.ptsA(n), 5, 100))}%`; } if (!d) return; const { p } = ca, c = caractere(p); uiCa.querySelector('.ca-tete span').textContent = `${ageP(p)} ans, ${GOUTS[goutP(p)]}${c === 'presse' ? ', pressée' : c === 'craintif' ? ', timide' : ''}`;
       const j = uiCa.querySelector('.ca-tete i'); j.className = d.s < 0 ? 'mal' : ''; j.firstChild.style.width = `${Math.round(borne(25 + d.s * 22, 5, 100))}%`;
     }; }
   /* =====================================================================
