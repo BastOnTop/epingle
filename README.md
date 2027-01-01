@@ -1,4 +1,4 @@
-# Épingle
+# Bitume
 
 Un jeu de conduite 3D dans le navigateur, sur téléphone et sur ordinateur.
 
@@ -8,7 +8,11 @@ Un jeu de conduite 3D dans le navigateur, sur téléphone et sur ordinateur.
 
 1. Ouvrir le lien dans Safari.
 2. Toucher Partager, puis « Sur l'écran d'accueil ».
-3. Lancer le jeu depuis l'icône Épingle.
+3. Lancer le jeu depuis l'icône Bitume.
+
+## Image d'accueil
+
+Calculée avec Blender (module Python `bpy` 5.3) : `outils/accueil/scene.py`, puis `outils/accueil/finir.py`.
 
 ## Mettre à jour la page
 

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Épingle">
-<title>Épingle – Ville libre</title>
+<meta name="apple-mobile-web-app-title" content="Bitume">
+<title>Bitume</title>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
 <script>
 /* Photos et modèles demandés avant même la lecture du jeu, puis gardés sur l'appareil. Changer « garde » quand un fichier change de contenu. */
@@ -35,11 +35,12 @@
   // Changement de qualité ou partie chargée : la page vient d'être rechargée pour rendre la mémoire, l'étape suivante attendait ici (voir relancer)
   var e = null; try { e = JSON.parse(sessionStorage.getItem('epingle-relance')); sessionStorage.removeItem('epingle-relance'); } catch (x) { /* stockage indisponible */ }
   if (e && e.ville) window.epingleRelance = e;
+  var sens = innerHeight > innerWidth ? 'portrait' : 'paysage'; ['soir', 'nuit'].forEach(function (h) { window.epingleFichier('textures/accueil-' + sens + '-' + h + '.webp').catch(function () { /* redemandé par l'affiche */ }); });
   window.epingleAvance(p.qualite || 'moyenne');
 })();
 </script>
-<meta name="description" content="Épingle, un jeu de conduite 3D jouable au téléphone et au clavier.">
-<meta name="theme-color" content="#15212b">
+<meta name="description" content="Bitume, un jeu de conduite 3D jouable au téléphone et au clavier.">
+<meta name="theme-color" content="#1b1440">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/icone-180.png">
@@ -366,12 +367,12 @@
   @media (hover: hover) { .fleche-retour:hover { background: rgba(247, 246, 241, .12); } }
 
   /* ---------- Accueil ---------- */
-  #menus #ecran-menu { justify-content: space-between; gap: 12px; overflow: hidden; background: linear-gradient(90deg, rgba(11, 16, 22, .90) 0, rgba(11, 16, 22, .62) 30%, rgba(11, 16, 22, 0) 58%), linear-gradient(transparent 62%, rgba(11, 16, 22, .72)); }
-  #menus #ecran-menu > * { margin: 0; width: min(400px, 42vw); }
+
+
   .logo { display: block; width: 100%; height: auto; overflow: visible; }
-  #ecran-menu h1 { line-height: 0; } #ecran-menu .intro { margin-top: 14px; font-size: 16px; line-height: 1.35; color: var(--doux); }
-  #ecran-menu .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #ecran-menu .actions .principal { grid-column: 1 / -1; }
-  #menus #auvolant { position: absolute; right: max(24px, var(--d)); bottom: max(20px, env(safe-area-inset-bottom)); width: auto; text-align: right; font-size: 13px; color: var(--doux); text-shadow: 0 1px 6px rgba(0, 0, 0, .7); } #auvolant b { display: block; font-size: 19px; line-height: 1.2; text-transform: uppercase; color: var(--blanc); }
+
+
+
 
   /* ---------- Choix de la route ---------- */ .trace svg { width: 100%; height: 100%; overflow: visible; } .trace polyline { stroke: #fff; stroke-width: 2.2px; }
   #menus #carte-libre { grid-column: 4; grid-row: 1 / 3; } #menus #carte-libre b { font-size: 24px; } #menus #carte-libre small { white-space: normal; }
@@ -393,20 +394,19 @@
   .tactile #pause-rappel .touche { display: none; }
 
   /* ---------- Chargement ---------- */
-  #chargement { position: fixed; inset: 0; z-index: 9; overflow: hidden; background: #0b1016; opacity: 0; visibility: hidden; transition: opacity .22s, visibility 0s .22s; } #chargement.ouvert { opacity: 1; visibility: visible; transition: opacity .15s; }
-  #c-image { position: absolute; inset: 0; background: center 42% / cover; opacity: 0; transition: opacity .25s; } #c-image.prete { opacity: 1; } #chargement::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(rgba(11, 16, 22, .35), rgba(11, 16, 22, 0) 34%, rgba(11, 16, 22, .30) 52%, rgba(11, 16, 22, .94)); }
-  #c-logo { position: absolute; z-index: 2; left: max(clamp(24px, 4.4vw, 64px), env(safe-area-inset-left)); top: max(20px, env(safe-area-inset-top)); width: 132px; } 
-  #c-bas { position: absolute; z-index: 2; left: max(clamp(24px, 4.4vw, 64px), env(safe-area-inset-left)); right: max(clamp(24px, 4.4vw, 64px), env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto minmax(0, 46ch); justify-content: space-between; align-items: end; gap: 6px 32px; }
-  #c-nom { font-size: clamp(34px, 5.4vw, 64px); line-height: 1; font-weight: 800; text-transform: uppercase; } #c-astuce { font-size: 15px; line-height: 1.4; text-align: right; color: var(--blanc); text-wrap: balance; }
-  #c-piste { grid-column: 1 / -1; height: 5px; margin-top: 8px; overflow: hidden; background: rgba(247, 246, 241, .22); transform: skewX(-30deg); } #c-fait { display: block; height: 100%; background: var(--jaune); transform: scaleX(0); transform-origin: 0 50%; transition: transform .8s cubic-bezier(.2, .7, .3, 1); }
-  #chargement #message, #chargement #message[hidden] { position: static; display: block !important; grid-column: 1 / -1; padding: 0; text-align: left; background: none; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--doux); font-variant-numeric: tabular-nums; }
-  #c-secours { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; } #c-secours[hidden] { display: none; } #c-secours p { flex: 1 0 100%; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; } #c-secours .bouton { width: auto; min-height: 44px; } #c-secours .bouton::after { content: none; }
-  #chargement.erreur #c-piste, #chargement.erreur #c-astuce { display: none; } #chargement.erreur #message { font-size: 18px; color: var(--blanc); max-width: 46ch; }
+  #chargement { position: fixed; inset: 0; z-index: 9; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; } #chargement.ouvert { opacity: 1; visibility: visible; transition: none; }
+
+
+
+
+
+  #chargement #message { position: static; display: none; padding: 0; text-align: left; background: none; font-size: 18px; font-weight: 600; line-height: 1.35; max-width: 46ch; } #chargement.erreur #message { display: block; }
+  #c-secours { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; } #c-secours[hidden] { display: none; } #c-secours p { flex: 1 0 100%; margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; } #c-secours .bouton { width: auto; min-height: 44px; } #c-secours .bouton::after { content: none; }
+  #chargement.erreur :is(#c-piste, #c-astuce, #c-rang) { display: none; }
 
   /* ---------- Transitions : courtes, coupées si le système le demande ---------- */
   @keyframes entree-g { from { opacity: 0; transform: translateX(-16px); } } @keyframes entree-f { from { opacity: 0; } }
-  #menus :is(#ecran-menu > *, #ecran-options > *, #ecran-pause > :not(#pause-rappel)) { animation: entree-g .2s ease-out backwards; }
-  #menus #auvolant { animation-name: entree-f; }
+  #menus :is(#ecran-options > *, #ecran-pause > :not(#pause-rappel)) { animation: entree-g .2s ease-out backwards; }
   @media (prefers-reduced-motion: reduce) { #menus *, #menus *::before, #chargement, #chargement * { animation: none !important; transition: none !important; } }
 
   /* ---------- Petits écrans en paysage ---------- */
@@ -418,10 +418,10 @@
   }
   /* ---------- Téléphone tenu droit ---------- */
   @media (max-width: 760px) and (orientation: portrait) {
-    #menus #ecran-menu { background: linear-gradient(rgba(11, 16, 22, .82), rgba(11, 16, 22, 0) 30%, rgba(11, 16, 22, 0) 58%, rgba(11, 16, 22, .92) 78%); } #menus #ecran-menu > * { width: 100%; } #menus #ecran-menu .marque { width: min(330px, 88%); } #ecran-menu .intro { display: none; } #ecran-menu .marque #conseil { display: block; } #menus #auvolant { display: none; } #menus #carte-libre { grid-column: 1; grid-row: auto; height: 138px; } #menus #carte-libre b { font-size: 20px; }
+    #ecran-menu .intro { display: none; } #ecran-menu .marque #conseil { display: block; } #menus #carte-libre { grid-column: 1; grid-row: auto; height: 138px; } #menus #carte-libre b { font-size: 20px; }
     #menus #ecran-options { background: rgba(11, 16, 22, .93); } .onglets button { flex: 1; padding: 0 4px; font-size: 15px; }
     #menus #ecran-pause { background: linear-gradient(rgba(11, 16, 22, .92), rgba(11, 16, 22, .74)); } #menus #ecran-pause { inset: 0; max-height: none; padding-top: max(24px, env(safe-area-inset-top)); } #menus #ecran-pause > * { flex: none; width: 100%; } #menus #ecran-pause .pile { margin-bottom: 0; } #menus #pause-rappel { position: static; transform: none; width: 100%; margin-bottom: auto; }
-    #c-bas { grid-template-columns: 1fr; } #c-astuce { text-align: left; }
+
   }
   /* ---------- Épreuves (patch 31) ---------- */
   .m1 { --m: #c98450; } .m2 { --m: #cdd5da; } .m3 { --m: #f7c600; } .but b, .bilan b { font-weight: 700; color: var(--blanc); font-variant-numeric: tabular-nums; }
@@ -646,8 +646,8 @@
   #menus .bouton { font-weight: 700; font-size: 18px; letter-spacing: 0; text-transform: none; } #menus .bouton::before { transform: none; border-radius: 4px; background: rgba(6, 9, 12, .72); box-shadow: none; } #menus .bouton.principal { font: 800 italic 34px/1 var(--titre); text-transform: uppercase; } #menus #ecran-pause .principal { font-size: 29px; } #menus .bouton:active::before { background: #fff; } #menus .bouton:active { color: #0b1016; }
   @media (hover: hover) { #menus .bouton:hover::before { background: #fff; } #menus .bouton:hover { color: #0b1016; } #menus .bouton.principal:hover::before { background: #ffdb3d; } }
   #menus .segments { border-radius: 4px; background: rgba(6, 9, 12, .72); box-shadow: none; } #menus .segments button { border-radius: 2px; font-size: 16px; font-weight: 700; } #menus .onglets button { font-size: 18px; } #menus .volume button { border-radius: 4px; background: rgba(6, 9, 12, .72); box-shadow: none; } #menus #carte-libre b { font: 800 italic 25px/.95 var(--titre); } #menus #carte-libre b { font-size: 36px; }
-  #menus #auvolant b { font: 800 italic 27px/1.05 var(--titre); } #menus #auvolant { font-size: 14px; } #menus #pause-rappel { padding: 4px 16px 6px; background: rgba(6, 9, 12, .72); } #menus #pause-rappel div { min-height: 38px; font-size: 15.5px; } #menus #pause-rappel div:last-child { border: 0; } #menus #pause-rappel button { min-height: 38px; }
-  #chargement #c-nom { font: 800 italic clamp(46px, 7.4vw, 92px)/.9 var(--titre); } #chargement #c-astuce { font-size: 16.5px; } #c-piste { transform: none; height: 4px; } #c-image.prete { animation: derive 26s ease-out forwards; } @keyframes derive { from { transform: scale(1.09) translateX(1.500%); } }
+  #menus #pause-rappel { padding: 4px 16px 6px; background: rgba(6, 9, 12, .72); } #menus #pause-rappel div { min-height: 38px; font-size: 15.5px; } #menus #pause-rappel div:last-child { border: 0; } #menus #pause-rappel button { min-height: 38px; }
+
 
   @media (max-height: 460px) and (orientation: landscape) { #hud #c-legende button { min-height: 29px; } #hud #c-cote { gap: 6px; } }
   @media (max-height: 460px) { #menus .tete h2 { font-size: 30px; } #menus #ecran-pause h2 { font-size: 44px; } #menus #carte-libre b { font-size: 31px; } }
@@ -658,7 +658,7 @@
     .tactile #hud.libre #but.guide { max-width: calc(100vw - var(--g) - var(--d) - 106px); padding-left: 10px; } #hud.libre #but.guide #m-ico { display: none; }
     .tactile #hud.libre #tel:not([hidden]) { left: 18px; right: 18px; width: auto; } #hud:has(#tel:not([hidden])) #but { max-width: calc(100vw - var(--g) - var(--d) - 106px); }
   }
-  @media (prefers-reduced-motion: reduce) { #hud *, #c-image.prete { animation-duration: .01s; } #lieu div { animation-duration: var(--dure, 3s); } #hud #nom-lieu.vu { animation-duration: 4s; } #hud .jauge em.bas { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { #hud * { animation-duration: .01s; } #lieu div { animation-duration: var(--dure, 3s); } #hud #nom-lieu.vu { animation-duration: 4s; } #hud .jauge em.bas { animation: none; } }
   /* Options > Partie */
   #menus #volet-partie { gap: 10px; } #s-choix, #s-confirmer { display: grid; gap: 14px; } #menus :is(#s-choix, #s-confirmer)[hidden], #s-avant[hidden] { display: none; }
   #s-choix .reglage { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center; } #menus #s-choix .reglage > :is(span, label) { grid-column: 1 / 3; margin: 0; } #s-resume { margin: 0; font-size: 16px; color: var(--doux); }
@@ -807,27 +807,75 @@
   }
   @media (orientation: portrait) and (max-width: 385px) { #p-gaz { --t: 84px; --x: 42px; --y: 42px; } #p-frein { --t: 68px; --x: 128px; --y: 34px; } #btn-nitro { --x: 96px; --y: 118px; } #p-plus, #p-moins { --x: 152px; } }
   @media (prefers-reduced-motion: reduce) { .act, .capsule, #vol-boutons button { transition: none; } .capsule { animation: none; } }
+  /* =====================================================================
+     AFFICHE, version 27 : une seule image pour le chargement et le menu. Le soir tombe et la ville s'allume à mesure que le jeu se charge.
+     Images calculées avec outils/accueil. Dessous, un aperçu minuscule évite l'écran vide à la première visite.
+     ===================================================================== */
+  :root { --am: max(clamp(26px, 5.2vw, 84px), env(safe-area-inset-left)); --amd: max(clamp(26px, 5.2vw, 84px), env(safe-area-inset-right)); --ab: max(26px, calc(env(safe-area-inset-bottom) + 10px)); --ah: max(clamp(26px, 8.5vh, 84px), calc(env(safe-area-inset-top) + 10px)); --al: clamp(230px, 32vw, 460px); }
+  #affiche { position: fixed; inset: 0; z-index: 4; overflow: hidden; background: #1b1440 center / cover; background-image: url(data:image/webp;base64,UklGRvAAAABXRUJQVlA4IOQAAACwBgCdASooABIAPt1cp00opSOiKrgN+RAbiWIApzVCiaoD7gDhLZZzbMpaD8lwmQ9KrYGA7uu00wAeKx5TgAD+sTpOjaXC/soVoHrTF7hutfkAKj1W2cEiYy+LuxGTnMSp0oFJmE+vSZGGheB6w24bvxSy9BHIBrrWLXtqoE4IhinPKbKEy/R0rYUGDHu5lIWKUO2EcnOJEN+j6Uu4E31LHyT8Ckv581acpZxuobLfrUK4XZlQBvFtVTpx0ysmkDxCQw+oCzI4u80ZpzBXQFeTlvxBVzHV6Ga3WD0IRv7OEo/RQAA=); opacity: 0; visibility: hidden; transition: opacity .55s, visibility 0s .55s; }
+  #affiche.vue { opacity: 1; visibility: visible; transition: none; }
+  #affiche div { position: absolute; inset: 0; background: 50% 80% / cover; opacity: 0; transition: opacity .4s linear; } #affiche #a-nuit { transition: opacity 4s ease-in-out .7s; }
+  #a-vue { animation: derive 24s ease-in-out infinite alternate; } #affiche #a-vue { opacity: 1; will-change: transform; } #a-vue { transform-origin: 50% 92%; } @keyframes derive { from { transform: scale(1.05) translateX(.9%); } to { transform: scale(1.005); } }
+  #affiche:not(.vue) #a-vue { animation-play-state: paused; }
+  #affiche::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(13, 8, 38, .66), rgba(13, 8, 38, .28) 34%, rgba(13, 8, 38, 0) 54%), linear-gradient(rgba(13, 8, 38, 0) 66%, rgba(13, 8, 38, .62)); }
+  html.en-charge :is(#menus, #hud) { visibility: hidden !important; } html.en-charge :is(#menus, #hud) * { visibility: hidden !important; }
+  #c-logo, #ecran-menu h1 { line-height: 0; width: var(--al); } .logo { overflow: hidden; filter: drop-shadow(0 3px 14px rgba(10, 5, 30, .45)); }
+  #c-logo { position: absolute; left: var(--am); top: var(--ah); }
+  #c-bas { position: absolute; left: var(--am); right: var(--amd); bottom: var(--ab); }
+  #c-astuce { max-width: 40ch; margin: 0 0 16px; font-size: 18px; font-weight: 600; line-height: 1.35; color: #fff; text-wrap: balance; text-shadow: 0 1px 10px rgba(10, 5, 30, .8); }
+  #c-rang { display: flex; align-items: center; gap: 18px; } #c-pour { flex: none; min-width: 2.4em; text-align: right; font: 800 italic 34px/1 var(--titre); font-variant-numeric: tabular-nums; color: #fff; }
+  /* La barre est une ligne de route : les tirets s'allument en jaune */
+  #c-piste { flex: 1; height: 9px; overflow: hidden; transform: skewX(-24deg); background: rgba(255, 255, 255, .26); -webkit-mask: repeating-linear-gradient(90deg, #000 0 34px, transparent 34px 48px); mask: repeating-linear-gradient(90deg, #000 0 34px, transparent 34px 48px); }
+  #c-fait { display: block; height: 100%; background: #ffc400; transform: scaleX(0); transform-origin: 0 50%; transition: transform .8s cubic-bezier(.2, .7, .3, 1); }
+  #menus #ecran-menu { inset: 0; width: 100%; max-width: none; max-height: none; justify-content: space-between; gap: 12px; overflow: hidden; padding: var(--ah) var(--amd) var(--ab) var(--am); background: none; }
+  #menus #ecran-menu > * { margin: 0; }
+  #ecran-menu .bas { display: grid; gap: 14px; width: min(430px, 100%); animation: monte .5s cubic-bezier(.2, .8, .2, 1) backwards; } @keyframes monte { from { opacity: 0; transform: translateY(18px); } }
+  #menus #auvolant { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.25; color: rgba(255, 255, 255, .86); text-shadow: 0 1px 10px rgba(10, 5, 30, .8); } #menus #auvolant b { display: block; font: 800 italic 31px/1 var(--titre); color: #fff; margin-bottom: 4px; }
+  #ecran-menu .actions { display: flex; gap: 12px; } #menus #ecran-menu .bouton { width: auto; min-height: 64px; padding: 0 26px; text-align: center; font-size: 20px; color: #fff; }
+  #menus #ecran-menu .bouton::before { transform: skewX(-9deg); border-radius: 3px; background: rgba(16, 10, 44, .62); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .34); }
+  #menus #ecran-menu .bouton.principal { flex: 1; font-size: 38px; color: #140c2e; } #menus #ecran-menu .bouton.principal::before { background: #ffc400; box-shadow: none; }
+  #menus #ecran-menu .bouton:active { color: #140c2e; transform: scale(.97); } #menus #ecran-menu .bouton:active::before { background: #fff; }
+  @media (hover: hover) { #menus #ecran-menu .bouton:hover { color: #140c2e; } #menus #ecran-menu .bouton:hover::before { background: #fff; } #menus #ecran-menu .bouton.principal:hover::before { background: #ffd643; } }
+  #menus #ecran-menu .bouton:focus-visible::before { box-shadow: 0 0 0 3px #140c2e, 0 0 0 6px #fff; }
+  /* Options et pause : mêmes teintes, mêmes boutons penchés */
+  #menus #ecran-options { background: linear-gradient(90deg, rgba(13, 8, 38, .95) 0, rgba(13, 8, 38, .86) 62%, rgba(13, 8, 38, 0)); } #menus #ecran-pause { background: linear-gradient(90deg, rgba(13, 8, 38, .93) 0, rgba(13, 8, 38, .74) 46%, rgba(13, 8, 38, .50)); }
+  #menus :is(#ecran-options, #ecran-pause) .bouton::before { transform: skewX(-9deg); border-radius: 3px; background: rgba(255, 255, 255, .09); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .20); } #menus :is(#ecran-options, #ecran-pause) .bouton.principal::before { background: #ffc400; box-shadow: none; } #menus :is(#ecran-options, #ecran-pause) .bouton:active::before { background: #fff; }
+  #menus .segments, #menus .volume button { background: rgba(255, 255, 255, .09); } #menus .volume button[aria-pressed=true] { background: var(--blanc); } #menus #pause-rappel { background: rgba(13, 8, 38, .62); border-radius: 3px; }
+  @media (hover: hover) { #menus :is(#ecran-options, #ecran-pause) .bouton:hover::before { background: #fff; } #menus #ecran-pause .bouton.principal:hover::before { background: #ffd643; } }
+  @media (max-height: 460px) { #menus #ecran-menu .bouton { min-height: 58px; font-size: 19px; } #menus #ecran-menu .bouton.principal { font-size: 34px; } #ecran-menu .bas { width: min(380px, 48vw); gap: 12px; } #menus #auvolant b { font-size: 27px; } #menus #auvolant { font-size: 16px; } }
+  @media (orientation: portrait) {
+    :root { --al: min(76vw, 460px); } #affiche { background-image: url(data:image/webp;base64,UklGRrIAAABXRUJQVlA4IKYAAACQBQCdASoSACgAPt1gqEyopiQiKrgN+RAbiUAXZCYQVI2g0palDfx9Qyg3xvSrWlXUW03q4ADJxlYwv/U3R6gz/GNdKSwKV+SMafckInJUMREfZOFrkIKA+hlJcsGw2NGyRr3gcJoLhK1kHXayREPmj5oSRuIl6DQdqm3kzFDReexfa+8BW3gi0M0iu3HtFSj906xcB6Gxs4gMfmbSzxIoTkoGiQAA); } #affiche div { background-position: 50% 50%; }
+    #affiche::after { background: linear-gradient(rgba(13, 8, 38, .55), rgba(13, 8, 38, 0) 34%, rgba(13, 8, 38, 0) 58%, rgba(13, 8, 38, .80) 86%); }
+    #menus #ecran-options { background: rgba(13, 8, 38, .88); } #menus #ecran-pause { background: linear-gradient(rgba(13, 8, 38, .92), rgba(13, 8, 38, .74)); }
+    #ecran-menu .bas { width: min(520px, 100%); } #menus #ecran-menu .bouton { min-height: 68px; }
+  }
 </style>
 </head>
 <body>
 
+<div id="affiche" class="vue" aria-hidden="true"><div id="a-vue"><div id="a-soir"></div><div id="a-nuit"></div></div></div>
 <div id="chargement" class="ouvert">
-  <div id="c-image"></div><div id="c-logo"><svg class="logo" viewBox="0 -32 469 114" role="img" aria-label="Épingle"><g transform="translate(12) skewX(-9)" fill="none" stroke="#f7f6f1" stroke-width="16" stroke-linejoin="miter"><g transform="translate(0)"><path d="M54 8H8V72H54M8 40H46"/><path stroke="#f7c600" d="M24 -8L42 -26" stroke-width="13"/></g><g transform="translate(67)"><path d="M8 80V8H38a19 19 0 0 1 0 38H8"/></g><g transform="translate(145)"><path d="M8 0V80"/></g><g transform="translate(174)"><path d="M8 80V8H14L50 72H56V0"/></g><g transform="translate(251)"><path stroke="#f7c600" d="M72 9H42a31 31 0 0 0 0 62H63V44H44" stroke-width="18"/><path stroke="#0b1016" stroke-width="2.6" stroke-dasharray="11 8" d="M69 9H42a31 31 0 0 0 0 62H55"/></g><g transform="translate(336)"><path d="M8 0V72H50"/></g><g transform="translate(399)"><path d="M54 8H8V72H54M8 40H46"/></g></g></svg></div>
-  <div id="c-bas"><b id="c-nom"></b><p id="c-astuce"></p><div id="c-piste"><span id="c-fait"></span></div><div id="message" role="status">Chargement de la ville…</div>
+  <div id="c-logo"><svg class="logo" viewBox="0 1 472 110" role="img" aria-label="Bitume"><g transform="translate(17.5 1) skewX(-9)" fill="none" stroke="#fff" stroke-width="21" stroke-miterlimit="6"><path d="M10.5 10.5H42L53 21V41L43.5 54.5L55 68V89L44 99.5H10.5ZM10.5 54.5H44"/><path stroke="#ffc400" stroke-width="20" d="M88 0V27M88 41.5V68.5M88 83V110"/><path d="M110 10.5H170M140 10.5V110M190.5 0V87L203 99.5H223L235.5 87V0M269.5 110V0M339.5 110V0M269.5 4L304.5 62L339.5 4M425 10.5H373.5V99.5H425M373.5 55H418"/></g></svg></div>
+  <div id="c-bas"><p id="c-astuce"></p><div id="c-rang"><div id="c-piste"><span id="c-fait"></span></div><b id="c-pour">0 %</b></div><div id="message" role="status">Chargement de la ville…</div>
   <div id="c-secours" hidden><p role="alert"></p><button class="bouton principal" type="button">Réessayer</button><button class="bouton" type="button">Ouvrir en qualité Faible</button></div></div>
 </div>
 <script>
 /* Écran de chargement. Il suit le texte de #message et vit en dehors du jeu : il survit donc au changement de qualité. */
 (function () {
-  var c = document.getElementById('chargement'), m = document.getElementById('message'), img = document.getElementById('c-image'), nom = document.getElementById('c-nom'), astuce = document.getElementById('c-astuce'), fait = document.getElementById('c-fait');
-  var tour = 0, ouvert = false, avance = 0, montree = false;
+  var c = document.getElementById('chargement'), m = document.getElementById('message'), pour = document.getElementById('c-pour'), affiche = document.getElementById('affiche'), soir = document.getElementById('a-soir'), nuit = document.getElementById('a-nuit'), astuce = document.getElementById('c-astuce'), fait = document.getElementById('c-fait');
+  var tour = 0, ouvert = false, avance = 0, posee = '';
   var ASTUCES = ['Approche-toi d\'une voiture pour la conduire.', 'La nuit tombe, la météo change : la ville vit sans toi.', 'Pour semer la police, sors de sa vue, puis roule doucement ou change de voiture.', 'Les lieux utiles sont marqués sur la carte de la ville.', 'Voiture volée ? Entre avec sur la place violette du Garage et change ses plaques : elle est à toi.', 'À pied, va au Garage : Nour vend des voitures, dès 900 €.'];
   function faible() { try { return JSON.parse(localStorage.getItem('epingle') || '{}').qualite === 'faible'; } catch (e) { return true; } }
-  function poserImage() {
-    if (montree) return; montree = true;
-    window.epingleFichier('textures/vue-libre.webp').then(function (b) { var u = URL.createObjectURL(b), i = new Image(); i.src = u; return i.decode().then(function () { img.style.backgroundImage = 'url(' + u + ')'; img.classList.add('prete'); }); }).catch(function () { /* fond uni conservé */ });
+  /* L'affiche : le soir d'abord, la nuit par-dessus. Chaque image arrive en fondu, dans le sens de l'écran ; le format couché ou debout se choisit seul. */
+  function poser(e, h, sens) {
+    return window.epingleFichier('textures/accueil-' + sens + '-' + h + '.webp').then(function (b) { var u = URL.createObjectURL(b), i = new Image(); i.src = u; return i.decode().then(function () { if (sens !== posee) { URL.revokeObjectURL(u); return; } if (e.dataset.u) URL.revokeObjectURL(e.dataset.u); e.dataset.u = u; e.style.backgroundImage = 'url(' + u + ')'; e.dataset.prete = '1'; eclairer(); }); }).catch(function () { /* l'aperçu reste */ });
   }
-  function barre(p) { avance = Math.max(avance, p); fait.style.transform = 'scaleX(' + avance.toFixed(3) + ')'; }
+  function poserImage() { var s = innerHeight > innerWidth ? 'portrait' : 'paysage'; if (s === posee) return; posee = s; delete soir.dataset.prete; delete nuit.dataset.prete; eclairer(); poser(soir, 'soir', s); poser(nuit, 'nuit', s); }
+  function eclairer() { soir.style.opacity = soir.dataset.prete ? 1 : 0; nuit.style.opacity = !nuit.dataset.prete ? 0 : ouvert ? Math.pow(Math.min(1, Math.max(0, (avance - .1) / .8)), 1.7).toFixed(3) : 1; }
+  /** L'affiche couvre le jeu pendant le chargement et sur l'accueil. Le jeu le signale par la classe « accueil » de la page. */
+  function voirAffiche() { affiche.classList.toggle('vue', ouvert || document.documentElement.classList.contains('accueil')); }
+  new MutationObserver(voirAffiche).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); addEventListener('resize', poserImage);
+  function barre(p) { avance = Math.max(avance, p); fait.style.transform = 'scaleX(' + avance.toFixed(3) + ')'; pour.textContent = Math.round(avance * 100) + ' %'; eclairer(); }
   /* Chargement en panne : une erreur ne laisse plus l'écran figé. La page repart seule une fois, puis propose de réessayer. */
   var secours = document.getElementById('c-secours'), boutons = secours.querySelectorAll('button'), trace = '', immobile = 0, erreur = false;
   function essais(n) { try { if (n === undefined) return +sessionStorage.getItem('epingle-echec') || 0; if (n) sessionStorage.setItem('epingle-echec', n); else sessionStorage.removeItem('epingle-echec'); return n; } catch (e) { return 1; } }
@@ -846,9 +894,9 @@
   if (window.epingleRelance) m.textContent = window.epingleRelance.texte || m.textContent;
   function suivre() {
     var t = m.textContent; if (m.hidden) { secours.hidden = true; erreur = false; if (ouvert) essais(0); }
-    if (m.hidden) { if (!ouvert) return; ouvert = false; barre(1); var moi = ++tour; requestAnimationFrame(function () { requestAnimationFrame(function () { if (moi === tour) c.classList.remove('ouvert'); }); }); return; }   // deux images du jeu sont prêtes derrière
+    if (m.hidden) { if (!ouvert) return; ouvert = false; barre(1); var moi = ++tour; requestAnimationFrame(function () { requestAnimationFrame(function () { if (moi !== tour) return; document.documentElement.classList.remove('en-charge'); voirAffiche(); c.classList.remove('ouvert'); }); }); return; }   // deux images du jeu sont prêtes derrière
     if (!ouvert) {
-      ouvert = true; tour++; nom.textContent = 'Ville libre'; astuce.textContent = ASTUCES[Math.floor(Math.random() * ASTUCES.length)]; poserImage();
+      ouvert = true; tour++; document.documentElement.classList.add('en-charge'); voirAffiche(); astuce.textContent = ASTUCES[Math.floor(Math.random() * ASTUCES.length)]; poserImage();
       fait.style.transition = 'none'; avance = 0; barre(.02); void fait.offsetWidth; fait.style.transition = ''; c.classList.add('ouvert');
     }
     c.classList.toggle('erreur', /recharge/i.test(t));
@@ -862,14 +910,12 @@
 
 <main id="menus" hidden>
   <section class="ecran" id="ecran-menu">
-    <div class="marque"><h1><svg class="logo" viewBox="0 -32 469 114" role="img" aria-label="Épingle"><g transform="translate(12) skewX(-9)" fill="none" stroke="#f7f6f1" stroke-width="16" stroke-linejoin="miter"><g transform="translate(0)"><path d="M54 8H8V72H54M8 40H46"/><path stroke="#f7c600" d="M24 -8L42 -26" stroke-width="13"/></g><g transform="translate(67)"><path d="M8 80V8H38a19 19 0 0 1 0 38H8"/></g><g transform="translate(145)"><path d="M8 0V80"/></g><g transform="translate(174)"><path d="M8 80V8H14L50 72H56V0"/></g><g transform="translate(251)"><path stroke="#f7c600" d="M72 9H42a31 31 0 0 0 0 62H63V44H44" stroke-width="18"/><path stroke="#0b1016" stroke-width="2.6" stroke-dasharray="11 8" d="M69 9H42a31 31 0 0 0 0 62H55"/></g><g transform="translate(336)"><path d="M8 0V72H50"/></g><g transform="translate(399)"><path d="M54 8H8V72H54M8 40H46"/></g></g></svg></h1>
-      <p class="intro" id="intro">Une ville entière, à pied ou au volant de la voiture que tu voudras.</p>
-      <p class="intro" id="conseil">Tourne ton téléphone à l'horizontale pour voir plus large.</p></div>
-    <p id="auvolant"><b></b><span></span></p>
+    <h1><svg class="logo" viewBox="0 1 472 110" role="img" aria-label="Bitume"><g transform="translate(17.5 1) skewX(-9)" fill="none" stroke="#fff" stroke-width="21" stroke-miterlimit="6"><path d="M10.5 10.5H42L53 21V41L43.5 54.5L55 68V89L44 99.5H10.5ZM10.5 54.5H44"/><path stroke="#ffc400" stroke-width="20" d="M88 0V27M88 41.5V68.5M88 83V110"/><path d="M110 10.5H170M140 10.5V110M190.5 0V87L203 99.5H223L235.5 87V0M269.5 110V0M339.5 110V0M269.5 4L304.5 62L339.5 4M425 10.5H373.5V99.5H425M373.5 55H418"/></g></svg></h1>
+    <div class="bas"><p id="auvolant"><b></b><span></span></p>
     <div class="actions">
       <button class="bouton principal" data-jouer data-defaut>Jouer</button>
       <button class="bouton" data-aller="options">Options</button>
-    </div>
+    </div></div>
   </section>
 
   <section class="ecran" id="ecran-options" hidden>
@@ -10881,7 +10927,7 @@ const libre = !LIBRE ? null : (() => {
   { let P = new Map(), e0 = 0; const zone_ = $('#photo-zone'); zone_.onpointerdown = (e) => { P.set(e.pointerId, [e.clientX, e.clientY]); try { zone_.setPointerCapture(e.pointerId); } catch { /* idem */ } e0 = 0; }; zone_.onpointermove = (e) => { const a = P.get(e.pointerId); if (!a || !ph) return; if (P.size === 2) { P.set(e.pointerId, [e.clientX, e.clientY]); const [u, v] = [...P.values()], d = Math.hypot(u[0] - v[0], u[1] - v[1]); if (e0) ph.d = borne(ph.d * e0 / d, 1.6, 40); e0 = d; return; } ph.a -= (e.clientX - a[0]) * .006; ph.t = borne(ph.t - (e.clientY - a[1]) * .005, -1.3, .5); P.set(e.pointerId, [e.clientX, e.clientY]); }; zone_.onpointerup = zone_.onpointercancel = (e) => { P.delete(e.pointerId); e0 = 0; }; zone_.onwheel = (e) => { if (ph) ph.d = borne(ph.d * (e.deltaY > 0 ? 1.1 : .9), 1.6, 40); }; }
   let urlP = null; function declencherPhoto() {
     afficherTout(0); majPhoto(); post.rendre(0); const S = rendu.domElement, c = nouvelleToile(); c.width = S.width; c.height = S.height; const x = c.getContext('2d'); x.drawImage(S, 0, 0); for (const [m, k, o] of FILTRES[filtre][1]) { x.globalCompositeOperation = m; x.globalAlpha = o; x.fillStyle = k; x.fillRect(0, 0, c.width, c.height); } x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
-    sac.stats.photos++; sale = true; son.bip(2300, .04); c.toBlob((b) => { if (!b) return; if (urlP) URL.revokeObjectURL(urlP); urlP = URL.createObjectURL(b); const f = new File([b], 'epingle.jpg', { type: 'image/jpeg' }), part = $('#photo-partage'); $('#photo-img').src = urlP; $('#photo-vue').hidden = false; part.hidden = !navigator.canShare?.({ files: [f] }); part.onclick = () => navigator.share({ files: [f] }).catch(() => {}); }, 'image/jpeg', .92);
+    sac.stats.photos++; sale = true; son.bip(2300, .04); c.toBlob((b) => { if (!b) return; if (urlP) URL.revokeObjectURL(urlP); urlP = URL.createObjectURL(b); const f = new File([b], 'bitume.jpg', { type: 'image/jpeg' }), part = $('#photo-partage'); $('#photo-img').src = urlP; $('#photo-vue').hidden = false; part.hidden = !navigator.canShare?.({ files: [f] }); part.onclick = () => navigator.share({ files: [f] }).catch(() => {}); }, 'image/jpeg', .92);
   }
   $('#photo-fermer').onclick = () => fermer(); $('#photo-prendre').onclick = declencherPhoto; $('#photo-filtre').onclick = () => choisirFiltre((filtre + 1) % FILTRES.length); $('#photo-reprendre').onclick = () => { $('#photo-vue').hidden = true; };
 
@@ -11714,7 +11760,7 @@ const libre = !LIBRE ? null : (() => {
   /* ---------- Marché du matin et concert du soir, sur la grande place ---------- */
   const PC = { x: PLACES.C.x + 7.8, z: PLACES.C.z + 9.5 }, RPL = Math.min(13, (PLACES?.R ?? 18) * .62), monte = { marche: null, concert: null }; let animP = null, mursA = [], gensA = [];
   function batirMarche() { const L = [], C = ['#d2322a', '#2c6a4a', '#1f4c86', '#d9a02c', '#6b4a7d', '#c8602f']; for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI + .3, x = PC.x + Math.sin(a) * RPL, z = PC.z + Math.cos(a) * RPL, y = CITE.sol(x, z), q = [Be(2.8, .8, 1.1, 0, .4, 0, '#8a6038'), ...[[-1.35, -.6], [1.35, -.6], [-1.35, .7], [1.35, .7]].map(([u, w]) => Be(.06, 2.3, .06, u, 1.15, w, '#d9d4c8'))]; for (let k = 0; k < 7; k++) q.push(Be(.42, .05, 1.9, -1.26 + k * .42, 2.38, .05, k % 2 ? '#f4ead2' : C[i])); for (let k = 0; k < 5; k++) { const c = [['#e8432e', '#ffb02e', '#7cb342', '#8e44ad', '#f4d03f'], ['#ff8ad8', '#fff', '#ffd23c', '#ff5a78', '#b04bff'], ['#e8d9a8', '#f2e2b0', '#d9b46a', '#efe3c4', '#c99a4a'], ['#c98a4a', '#a8683a', '#e0b070', '#8a5230', '#d8a050']][i % 4][k]; q.push(Be(.5, .12, .9, -1.08 + k * .54, .86, 0, '#6a4526')); for (let j = 0; j < 9; j++) q.push(SP(.075, -1.22 + k * .54 + (j % 3) * .14, .96, -.28 + Math.floor(j / 3) * .27, 1, 1, 1, c)); } for (const e of q) { e.rotateY(a + PI); L.push(e.translate(x, y, z)); } } const m = new THREE.Mesh(fondreE(L), matE); m.castShadow = m.receiveShadow = true; m.userData.mobile = true; scene.add(m); return m; }
-  function batirConcert() { const y = CITE.sol(PC.x, PC.z), g = new THREE.Group(), L = [Be(9, .8, 5, 0, .4, 0, '#1b1d22'), Be(9.1, .06, 5.1, 0, .83, 0, '#4a3a2c'), ...[-4.3, 4.3].flatMap((x) => [Be(.2, 5, .2, x, 2.9, -2.2, ACIER), Be(.2, 5, .2, x, 2.9, 2.2, ACIER), Be(1.1, 2.4, .9, x * 1.02, 2, 1.7, '#0e0f12')]), Be(9, .22, .22, 0, 5.4, 2.2, ACIER), Be(9, .22, .22, 0, 5.4, -2.2, ACIER), Be(8.6, 3.6, .1, 0, 3, -2.3, '#23163d'), cyl(.35, .35, .35, 16, 'x', 0, 1.2, -1.2, '#d2322a'), ...[-.6, .6].map((x) => cyl(.2, .2, .22, 14, '', x, 1.35, -1.1, '#f4f1ea')), ...[-.95, .95].map((x) => cyl(.28, .28, .02, 16, '', x, 1.75, -1.3, '#e2b93c'))]; const m = new THREE.Mesh(fondreE(L), matE); m.castShadow = true; g.add(m); const lam = []; for (let i = 0; i < 9; i++) lam.push(Be(.3, .3, .3, -4 + i, 5.2, 2.2, ['#ff5ac8', '#5ab8ff', '#ffd23c'][i % 3])); g.add(new THREE.Mesh(fondreE(lam), new THREE.MeshBasicMaterial({ vertexColors: true })), ecran(texte('ÉPINGLE LIVE', '#ff8ad8'), 6.4, 1.6, 0, 3.6, -2.2)); g.position.set(PC.x, y, PC.z - RPL * .55); g.traverse((o) => { o.userData.mobile = true; }); scene.add(g); return g; }
+  function batirConcert() { const y = CITE.sol(PC.x, PC.z), g = new THREE.Group(), L = [Be(9, .8, 5, 0, .4, 0, '#1b1d22'), Be(9.1, .06, 5.1, 0, .83, 0, '#4a3a2c'), ...[-4.3, 4.3].flatMap((x) => [Be(.2, 5, .2, x, 2.9, -2.2, ACIER), Be(.2, 5, .2, x, 2.9, 2.2, ACIER), Be(1.1, 2.4, .9, x * 1.02, 2, 1.7, '#0e0f12')]), Be(9, .22, .22, 0, 5.4, 2.2, ACIER), Be(9, .22, .22, 0, 5.4, -2.2, ACIER), Be(8.6, 3.6, .1, 0, 3, -2.3, '#23163d'), cyl(.35, .35, .35, 16, 'x', 0, 1.2, -1.2, '#d2322a'), ...[-.6, .6].map((x) => cyl(.2, .2, .22, 14, '', x, 1.35, -1.1, '#f4f1ea')), ...[-.95, .95].map((x) => cyl(.28, .28, .02, 16, '', x, 1.75, -1.3, '#e2b93c'))]; const m = new THREE.Mesh(fondreE(L), matE); m.castShadow = true; g.add(m); const lam = []; for (let i = 0; i < 9; i++) lam.push(Be(.3, .3, .3, -4 + i, 5.2, 2.2, ['#ff5ac8', '#5ab8ff', '#ffd23c'][i % 3])); g.add(new THREE.Mesh(fondreE(lam), new THREE.MeshBasicMaterial({ vertexColors: true })), ecran(texte('BITUME LIVE', '#ff8ad8'), 6.4, 1.6, 0, 3.6, -2.2)); g.position.set(PC.x, y, PC.z - RPL * .55); g.traverse((o) => { o.userData.mobile = true; }); scene.add(g); return g; }
   const figurer = (x, z, cap, mode, y = null) => { const p = nouveau(x, z); Object.assign(p, { etat: 'client', fixe: true, v: 0, cap, mode }); if (y !== null) { p.y = p.solY = y; } passants.push(p); gensA.push(p); return p; };
   function majPlace() {
     const h = CYCLE.heure, d = dist(centre(), PC), q = h >= 8 && h < 13 ? 'marche' : h >= 19 && h < 23 ? 'concert' : null; const veut = d < 130 && !piece && !PO.etoiles ? q : d < 160 && animP === q ? q : null; if (veut === animP) return; if (animP) { monte[animP].visible = false; mursA.length = 0; for (const p of gensA) { p.fixe = false; if (passants.includes(p) && p.etat === 'client') { p.y = p.solY = CITE.sol(p.x, p.z); flanerIci(p); } } gensA = []; LIEUX.marche.cache = true; LIEUX.marche.g.visible = false; } animP = veut; if (!veut) return; (monte[veut] ??= veut === 'marche' ? batirMarche() : batirConcert()).visible = true;
@@ -13410,7 +13456,7 @@ function bip(type) {
 
 /** Menus de la Ville libre : la caméra tourne autour de la voiture, décalée pour rester visible à côté du panneau. */
 function majCameraMenu(dt) {
-  cam.orbite += dt * .28;
+  cam.orbite += 2 * Math.PI / accueil.TOUR;
   const l = innerWidth, h = innerHeight, etroit = l <= 760 && h > l, r = etroit ? 12 : borne(6.2 * h / (l - 480) * 1.15, 6.4, 11);
   camera.position.set(auto.x + Math.sin(cam.orbite) * r, auto.y + r * .27, auto.z + Math.cos(cam.orbite) * r);
   camera.lookAt(auto.x, auto.y + .55, auto.z);
@@ -13437,11 +13483,14 @@ let etat = 'menu';                     // menu | options | jeu | pause
 let origineOptions = 'menu', temps = 0, chronoLance = false;
 const enPartie = () => etat === 'jeu' || etat === 'pause' || (etat === 'options' && origineOptions === 'pause');
 
+/** Derrière l'affiche, le jeu prépare un tour complet du décor, puis se repose : le téléphone ne chauffe pas sur l'accueil. */
+const accueil = { images: 0, TOUR: 48, repos() { return !enPartie() && ++this.images > this.TOUR; } };
 function afficher(nouvel) {
   if (nouvel === 'options') origineOptions = etat;
   etat = nouvel;
   document.querySelectorAll('.ecran').forEach((e) => { e.hidden = e.id !== 'ecran-' + etat; e.scrollTop = 0; });
-  $('#menus').hidden = etat === 'jeu';
+  $('#menus').hidden = etat === 'jeu'; if (etat === 'menu') accueil.images = 0;
+  document.documentElement.classList.toggle('accueil', !enPartie());
   $('#hud').hidden = etat !== 'jeu';
   relacher();
   if (etat === 'jeu') document.activeElement?.blur();
@@ -13514,7 +13563,7 @@ function relancer(etape, texte) {
 /* ---------- Menus : fiches, badges, sons, clavier ---------- */
 /** Met à jour ce qui dépend de la partie : voiture, rappel de la pause. */
 function majMenus() {
-  if (etat === 'menu') { const a = libre.sac.auto; $('#auvolant b').textContent = a === null ? 'Ville libre' : VOITURES[a].nom; $('#auvolant span').textContent = a === null ? 'Pas encore de voiture à toi' : 'Ville libre'; }
+  if (etat === 'menu') { const a = libre.sac.auto, h = CYCLE.heure; $('#auvolant b').textContent = a === null ? 'Ville libre' : VOITURES[a].nom; $('#auvolant span').textContent = `${Math.floor(h)} h ${String(Math.floor(h % 1 * 60)).padStart(2, '0')} · ${Math.round(libre.sac.argent).toLocaleString('fr-FR')} €`; }
   if (etat === 'pause') {
     $('#pause-lieu').textContent = 'Ville libre'; majRappel();
   }
@@ -13957,7 +14006,8 @@ function image(t) {
   if (enPreparation) { dernier = t; return; }
   if (prefs.fps) confort.battre(t);
   if (confort.sauter(t - dernier)) return; confort.compter(t);
-  if (etat !== 'pause') surveillerCadence(t - dernier);
+  if (enPartie() && etat !== 'pause') surveillerCadence(t - dernier);
+  if (accueil.repos()) { dernier = t; if (pad.actif) lireManette(); son.maj(false); if (LIBRE) son.taire(); return; }      // la musique d'accueil continue
   const debutJ = performance.now(); let dt = borne((t - dernier) / 1000, 0, DT_MAX);
   dernier = t;
   if (dt === 0) return;
