@@ -15,7 +15,9 @@ Personnages (modeles/personnages.bin, textures/visages.webp, textures/tissus.web
 
 Sons, voix et radios de la ville : composés en direct par le jeu, aucun enregistrement.
 
-Sols, roches, gravier et ciels (jour, coucher de soleil, nuit) : Poly Haven (https://polyhaven.com), domaine public CC0.
+Ciel, nuages, lune et houle (textures/nuages.webp, lune.webp, houle.webp) : calculés pour le jeu (outils/ciel).
+
+Sols, roches et gravier : Poly Haven (https://polyhaven.com), domaine public CC0.
 Écorces : Poly Haven et texturecan.com, distribuées avec EZ-Tree.
 Moteur 3D : Three.js, licence MIT.
 
