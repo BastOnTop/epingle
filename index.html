@@ -715,7 +715,7 @@
   #ed-barre button { min-height: 44px; min-width: 44px; padding: 0 13px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .14); color: #fff; font: 700 15px/1 var(--police); white-space: nowrap; touch-action: manipulation; } #ed-barre #ed-fin { background: #f7c600; color: #0b1016; }
   html.en-edition #hud .efface, html.en-edition #hud #tactile * { opacity: 1 !important; } html.en-edition #hud > :not(#tactile, #pile-a, #btn-arme, #btn-nitro, #btn-tel, #btn-pause) { visibility: hidden !important; } html.en-edition #hud button:not([hidden]) { opacity: 1 !important; }
   @media (orientation: portrait) { #ed-barre { width: min(430px, 92vw); top: 24vh; } }
-  #fps { position: fixed; left: 50%; top: max(4px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 30; padding: 2px 8px; background: rgba(6, 9, 12, .7); color: #a5dbae; font: 700 13px/1.3 var(--police); pointer-events: none; }
+  #fps { position: fixed; left: 50%; bottom: max(3px, calc(env(safe-area-inset-bottom) - 16px)); transform: translateX(-50%); z-index: 30; padding: 2px 8px; background: rgba(6, 9, 12, .7); color: #a5dbae; font: 700 13px/1.3 var(--police); pointer-events: none; }
   /* ---------- Conversation avec un passant ---------- */
   #causerie { display: none; }
   #hud.libre.pied > #causerie:not([hidden]) { display: grid; gap: 6px; box-sizing: border-box; position: absolute; right: 24px; bottom: 24px; width: min(420px, 48vw); pointer-events: auto; z-index: 6; }
@@ -971,7 +971,7 @@
     <div class="reglage"><span>Boutons tactiles</span><button class="bouton" id="r-boutons" type="button">Déplacer et agrandir les boutons</button><small>Une disposition à pied, une autre au volant.</small></div>
     <div class="reglage"><span id="lib-fps">Images par seconde</span><div class="segments deux" id="r-fps" role="group" aria-labelledby="lib-fps"><button data-v="0">Cachées</button><button data-v="1">Affichées</button></div></div>
     <div class="reglage"><span id="lib-banc">Test de performance</span><div class="segments" id="r-banc" role="group" aria-labelledby="lib-banc"><button aria-describedby="desc-banc">Lancer</button></div>
-      <small id="desc-banc">Une minute et quart en pleine partie, à pied : le jeu coupe ses effets un par un, puis donne un fichier à envoyer.</small></div>
+      <small id="desc-banc">Une minute et quart en pleine partie, à pied ou au volant (dans ce cas, roule pendant le test) : le jeu coupe ses effets un par un, puis donne un fichier à envoyer.</small></div>
     <details class="credits"><summary>Crédits</summary>
       <p>Voiture « Concept » : <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a>, Khronos Group, d'après Unity Fan, licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>, modèle allégé et repeint. Arbres : EZ-Tree, Daniel Greenheck, licence MIT. Sols, roches, ciel, briques et pavés : Poly Haven et ambientCG, domaine public (CC0). Dessins des boutons : Phosphor Icons, licence MIT. Moteur 3D : Three.js, licence MIT. Caractères : Barlow, The Barlow Project Authors, licence SIL Open Font 1.1.</p></details></div>
     <div class="volet" id="volet-conduite" role="tabpanel" hidden>
@@ -7449,7 +7449,8 @@ const son = (() => {
     if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
-    ctx = new AC(); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* ancien Safari */ }      // iPhone : on entend le jeu même en mode silencieux
+    ctx = new AC(); { const f0 = ctx.createBiquadFilter.bind(ctx); ctx.createBiquadFilter = () => { const b = f0(); try { for (const k of ['frequency', 'detune', 'Q', 'gain']) b[k].automationRate = 'k-rate'; } catch { /* ancien navigateur */ } return b; }; } try {      // un filtre recalculé tous les 128 échantillons, pas à chacun (28.4)
+      if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* ancien Safari */ }      // iPhone : on entend le jeu même en mode silencieux
     maitre = ctx.createGain(); maitre.gain.value = volume();
     const comp = ctx.createDynamicsCompressor(), voile = n0.voile = ctx.createBiquadFilter(); voile.type = 'lowpass'; voile.frequency.value = 20000; maitre.connect(voile); voile.connect(comp); const lim = ctx.createDynamicsCompressor(), sortie = ctx.createGain(); lim.threshold.value = -5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .11; sortie.gain.value = .8; comp.connect(lim); n0.voileM = ctx.createBiquadFilter(); n0.voileM.type = 'lowpass'; n0.voileM.frequency.value = 20000; n0.voileM.connect(lim); lim.connect(sortie); sortie.connect(ctx.destination);   // limiteur : jamais de saturation quand tout sonne ensemble
     const gain = (v = 0, vers = maitre) => { const g = ctx.createGain(); g.gain.value = v; g.connect(vers); return g; };
@@ -7504,7 +7505,12 @@ const son = (() => {
     o.frequency.setValueAtTime(155, t); o.frequency.exponentialRampToValueAtTime(62, t + .07); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.2 + .22 * force, t + .004); g.gain.exponentialRampToValueAtTime(.001, t + .11); o.connect(g); g.connect(maitre); o.start(t); o.stop(t + .12);
     s.buffer = n.buf; f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 1.4; h.gain.setValueAtTime(.16, t); h.gain.exponentialRampToValueAtTime(.001, t + .045); s.connect(f); f.connect(h); h.connect(maitre); s.start(t, Math.random()); s.stop(t + .05);
   }
-  const vers = (p, v, t = .04) => p.setTargetAtTime(v, ctx.currentTime, t);
+  /* Réglages continus (28.4) : un ordre n'est envoyé que s'il change quelque chose. Avant, conduire en envoyait 1 500 par seconde, et Safari les garde en file. */
+  const vers = (p, v, t = .04) => { const a = p.der; if (a !== undefined && Math.abs(v - a) <= Math.abs(a) * .003 + 1e-5 && (v !== 0 || a === 0)) return; p.der = v; p.quand = ctx.currentTime; p.setTargetAtTime(v, ctx.currentTime, t); };
+  /** Même chose, 22 fois par seconde au plus : pour les valeurs recalculées à chaque image. */
+  const suivre = (p, v, t = .045, ecart = .045) => { if (p.der === undefined || v === 0 || ctx.currentTime - p.quand >= ecart) vers(p, v, Math.max(t, ecart)); };
+  /** Une voie muette depuis plus d'une demi-seconde est débranchée : le téléphone ne calcule plus un son qu'on n'entend pas. */
+  const voie = (g, sortie, v) => { const t = ctx.currentTime; if (v > 1e-4) { g.muette = undefined; if (g.debranchee) { g.connect(sortie); g.debranchee = false; } } else if (!g.debranchee) { g.muette ??= t; if (t - g.muette > .6) { g.disconnect(); g.debranchee = true; } } };
   /** Sortie de la musique : même volume que le reste, mais sans l'écho des tunnels. */
   function sec() { if (!n.sec) { n.sec = ctx.createGain(); n.sec.gain.value = volume(); n.sec.connect(n0.voileM); } return n.sec; }
   return {
@@ -7517,15 +7523,15 @@ const son = (() => {
       if (!ctx) return;
       { const P = libre.police, F = libre.etatH?.fin, E = P?.etoiles, vu = P?.etat === 'vu';      // police aux trousses, caché, ou promenade à pied
         this.suivre(!enPartie() ? -2 : etat !== 'jeu' || !P ? -1 : E && !F ? (vu ? .28 + .144 * E : .14 + .06 * E) : 0, vu, F ? -1 : libre.volant || libre.piece || libre.enMiniJeu ? 0 : libre.ici ? .5 : 1, CYCLE.nuit > .5); }
-      const a = auto, v = Math.hypot(a.vx, a.vz), sirene = () => { const t = ctx.currentTime, p = libre.police, u = etat === 'jeu' ? (p?.active ? p.proche : p?.autre) ?? null : null; vers(n.gSir.gain, u ? .16 / (1 + (u.d / 26) ** 2) + (u.d < 140 ? .008 : 0) : 0, .08);
-        if (u) { const h = (t % 1.1 < .55 ? 435 : 580) * (1 + borne(u.dv, -30, 30) / 340); n.oSir.frequency.setValueAtTime(h, t); n.oSir2.frequency.setValueAtTime(h * 1.004, t); } };
-      if (!actif) { sirene(); vers(n.gMot.gain, 0, .08); vers(n.gPneu.gain, 0, .05); vers(n.gVent.gain, 0, .1); vers(n.gAir.gain, 0, .1); vers(n.gBas.gain, 0, .05); vers(n.gTur.gain, 0, .05); flammes.length = 0; mem.repos = 1; return; }
+      const a = auto, v = Math.hypot(a.vx, a.vz), sirene = () => { const t = ctx.currentTime, p = libre.police, u = etat === 'jeu' ? (p?.active ? p.proche : p?.autre) ?? null : null; { const g = u ? .16 / (1 + (u.d / 26) ** 2) + (u.d < 140 ? .008 : 0) : 0; voie(n.gSir, maitre, g); suivre(n.gSir.gain, g, .08); }
+        if (u) { const h = (t % 1.1 < .55 ? 435 : 580) * (1 + borne(u.dv, -30, 30) / 340); if (Math.abs(h - (n.hSir ?? 0)) > .8) { n.hSir = h; n.oSir.frequency.setValueAtTime(h, t); n.oSir2.frequency.setValueAtTime(h * 1.004, t); } } };
+      if (!actif) { sirene(); vers(n.gMot.gain, 0, .08); vers(n.gPneu.gain, 0, .05); vers(n.gVent.gain, 0, .1); vers(n.gAir.gain, 0, .1); vers(n.gBas.gain, 0, .05); vers(n.gTur.gain, 0, .05); for (const [g, d] of [[n.gMot, n.gDuck], [n.gPneu, maitre], [n.gVent, maitre], [n.gAir, maitre], [n.gBas, maitre], [n.gTur, maitre]]) voie(g, d, 0); flammes.length = 0; mem.repos = 1; return; }
       const im = a.spec.moteur ?? prefs.voiture; if (moteur?.i !== im) monterMoteur(im);
       const M = moteur.M, tr = M.tours * (.115 + .885 * borne(a.regime, 0, 1.03)), haut = lisse(.36, .66, tr / M.tours), ch = lisse(.05, .6, a.pedale), t = ctx.currentTime;
-      for (const c of moteur.couches) { vers(c.s.playbackRate, tr / c.tr, .02); vers(c.g.gain, Math.sqrt((c.tr > M.tours * .5 ? haut : 1 - haut) * (c.charge ? ch : 1 - ch)) * (c.charge ? 1 : .62), .035); }
-      vers(n.fMot.frequency, 700 + a.regime * 2600 + a.pedale * (2400 + a.regime * 3800)); vers(n.gMot.gain, (.30 + a.regime * .20 + a.pedale * .16) * M.volume);
+      for (const c of moteur.couches) { suivre(c.s.playbackRate, tr / c.tr, .02); suivre(c.g.gain, Math.sqrt((c.tr > M.tours * .5 ? haut : 1 - haut) * (c.charge ? ch : 1 - ch)) * (c.charge ? 1 : .62), .035); }
+      suivre(n.fMot.frequency, 700 + a.regime * 2600 + a.pedale * (2400 + a.regime * 3800)); voie(n.gMot, n.gDuck, 1); suivre(n.gMot.gain, (.30 + a.regime * .20 + a.pedale * .16) * M.volume);
       // Turbo : la pression monte avec les tours et les gaz ; au lâcher, la soupape la relâche
-      mem.boost += ((M.turbo ? ch * lisse(.22, .6, a.regime) : 0) - mem.boost) * (ch > .5 ? .035 : .16); vers(n.gTur.gain, mem.boost ** 2 * .035 * M.turbo); vers(n.oTur.frequency, 2600 + mem.boost * 6200 + a.regime * 900, .05); vers(n.fTur.frequency, 2400 + mem.boost * 5200, .05);
+      mem.boost += ((M.turbo ? ch * lisse(.22, .6, a.regime) : 0) - mem.boost) * (ch > .5 ? .035 : .16); { const g = mem.boost ** 2 * .035 * M.turbo; voie(n.gTur, maitre, g); suivre(n.gTur.gain, g); } suivre(n.oTur.frequency, 2600 + mem.boost * 6200 + a.regime * 900, .05); suivre(n.fTur.frequency, 2400 + mem.boost * 5200, .05);
       const lache = mem.pedale > .75 && a.pedale < .6, monte = a.rapport > mem.rapport, descend = a.rapport < mem.rapport;
       if (!mem.repos) {
         if ((lache || monte) && mem.boost > .45 && t - (mem.souffle ?? -1) > .5) { mem.souffle = t; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = n.buf; f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(1300, t + .3); g.gain.setValueAtTime(.26 * mem.boost * M.turbo, t); g.gain.exponentialRampToValueAtTime(.001, t + .34); s.connect(f); f.connect(g); g.connect(maitre); s.start(t, Math.random()); s.stop(t + .36); mem.boost *= .3; }
@@ -7536,13 +7542,12 @@ const son = (() => {
       if (a.pedale > .75 || a.pedale < .6) mem.pedale = a.pedale; if (monte && !mem.repos && a.vLong > 5) claquer(a.pedale); mem.rapport = a.rapport; mem.repos = 0;
       // Sirène : volume selon la distance, hauteur selon le rapprochement
       sirene();
-      if (0) { const u = 0; const h = (t % 1.1 < .55 ? 435 : 580) * (1 + borne(u.dv, -30, 30) / 340); n.oSir.frequency.setValueAtTime(h, t); n.oSir2.frequency.setValueAtTime(h * 1.004, t); }
-      vers(n.gPneu.gain, Math.max(a.glisse * a.glisse * .95 * Math.min(1, v / 7 + a.patine), v > 5 && a.abs ? (.10 + .16 * (a.appui ?? 1)) * (.55 + .45 * Math.sin(ctx.currentTime * 82)) * Math.min(1, v / 14) : 0), a.abs ? .012 : .03);
+      const crisse = Math.max(a.glisse * a.glisse * .95 * Math.min(1, v / 7 + a.patine), v > 5 && a.abs ? (.10 + .16 * (a.appui ?? 1)) * (.55 + .45 * Math.sin(ctx.currentTime * 82)) * Math.min(1, v / 14) : 0); voie(n.gPneu, maitre, crisse); suivre(n.gPneu.gain, crisse, a.abs ? .012 : .03, a.abs ? .015 : .03);
       const cri = 720 + Math.min(v, 40) * 7 + Math.sin(ctx.currentTime * 17) * 22;
-      vers(n.c1.frequency, cri, .02); vers(n.c2.frequency, cri * 1.018, .02); vers(n.fP1.frequency, cri * 1.25);
-      vers(n.gVent.gain, Math.min(.3, v * v * (PLUIE ? .0002 : .00011))); vers(n.fVent.frequency, 260 + v * 16);
-      const q = Math.min(1.25, v / 60); vers(n.gAir.gain, .30 * q * q * q); vers(n.fAir.frequency, 900 + v * 26);
-      vers(n.gBas.gain, bord * Math.min(1, v / 22) * .85, .03); vers(n.oBas.frequency, 6 + Math.min(34, v * .8), .05);
+      if (!n.gPneu.debranchee) { suivre(n.c1.frequency, cri, .02); suivre(n.c2.frequency, cri * 1.018, .02); suivre(n.fP1.frequency, cri * 1.25); }
+      { const g = Math.min(.3, v * v * (PLUIE ? .0002 : .00011)); voie(n.gVent, maitre, g); suivre(n.gVent.gain, g); } suivre(n.fVent.frequency, 260 + v * 16);
+      const q = Math.min(1.25, v / 60); voie(n.gAir, maitre, .30 * q * q * q); suivre(n.gAir.gain, .30 * q * q * q); suivre(n.fAir.frequency, 900 + v * 26);
+      voie(n.gBas, maitre, bord * Math.min(1, v / 22)); suivre(n.gBas.gain, bord * Math.min(1, v / 22) * .85, .03); suivre(n.oBas.frequency, 6 + Math.min(34, v * .8), .05);
     },
     basCote(x) { bord = x; },
     /** Tôle froissée et coup sourd ; le moteur s'efface un instant pour laisser passer le choc. */
@@ -7662,7 +7667,7 @@ const son = (() => {
     /** Voitures qui passent : trois voix de moteur suivent les plus proches, avec l'effet Doppler. L = [{ d, pan, v, dv, grave }]. */
     passages(L) {
       if (!ctx || !n) return; const P = n.pas3 ??= [0, 1, 2].map(() => { const sortie = ctx.createGain(), pan = ctx.createStereoPanner?.() ?? ctx.createGain(), f = ctx.createBiquadFilter(), o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), s = ctx.createBufferSource(), fr = ctx.createBiquadFilter(), gr = ctx.createGain(); sortie.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 420; f.Q.value = .8; o.type = 'sawtooth'; o2.type = 'triangle'; g.gain.value = .34; o.connect(g); o2.connect(g); g.connect(f); f.connect(sortie); s.buffer = n.buf; s.loop = true; s.playbackRate.value = .7; fr.type = 'bandpass'; fr.frequency.value = 620; fr.Q.value = .5; gr.gain.value = .5; s.connect(fr); fr.connect(gr); gr.connect(sortie); sortie.connect(pan); pan.connect(maitre); o.start(); o2.start(); s.start(0, Math.random()); return { sortie, pan, f, o, o2, fr, gr }; });
-      P.forEach((q, i) => { const e = L[i]; if (!e) { vers(q.sortie.gain, 0, .15); return; } const k = 1 + borne(e.dv, -40, 40) / 340, T = e.t ?? [46, 1, 1, 0], h = T[0] * (1 + e.v * .055) * k; vers(q.o.frequency, h, .06); vers(q.o2.frequency, h * 2.01, .06); vers(q.f.frequency, (260 + e.v * 38) * T[1], .08); vers(q.fr.Q, .5 + T[3] * 2.5, .1); vers(q.fr.frequency, (420 + e.v * 34) * k, .08); vers(q.gr.gain, Math.min(1, e.v / 13) * .75 + T[3] * .5, .1); if (q.pan.pan) vers(q.pan.pan, e.pan, .08); vers(q.sortie.gain, .30 * T[2] * (.35 + Math.min(1, e.v / 14)) / (1 + (e.d / 6.5) ** 2), .07); });
+      P.forEach((q, i) => { const e = L[i]; if (!e) { suivre(q.sortie.gain, 0, .15); return; } const k = 1 + borne(e.dv, -40, 40) / 340, T = e.t ?? [46, 1, 1, 0], h = T[0] * (1 + e.v * .055) * k; suivre(q.o.frequency, h, .06); suivre(q.o2.frequency, h * 2.01, .06); suivre(q.f.frequency, (260 + e.v * 38) * T[1], .08); suivre(q.fr.Q, .5 + T[3] * 2.5, .1); suivre(q.fr.frequency, (420 + e.v * 34) * k, .08); suivre(q.gr.gain, Math.min(1, e.v / 13) * .75 + T[3] * .5, .1); if (q.pan.pan) suivre(q.pan.pan, e.pan, .08); suivre(q.sortie.gain, .30 * T[2] * (.35 + Math.min(1, e.v / 14)) / (1 + (e.d / 6.5) ** 2), .07); });
     },
     /** Nature : oiseaux le jour, grillons la nuit, vent dans les herbes à la campagne. */
     nature(nom, v, pan = 0) {
@@ -8602,9 +8607,9 @@ const libre = !LIBRE ? null : (() => {
 
   /* ---------- Interface ---------- */
   const ui = { hud: $('#hud'), monter: $('#btn-monter'), txt: $('#txt-monter'), viseur: $('#viseur'), stocks: [null, $('#balles'), $('#balles2'), $('#balles3'), null, $('#balles5'), $('#balles6')], cases: [...document.querySelectorAll('.case-inv')], lieu: $('#lieu') }; let tLieu = 0, vMonter = '';
-  function annoncer(t) {                                     // les messages s'empilent sous la mini-carte, le plus récent en bas ; un message répété ne fait que durer
+  function annoncer(t, pied = false) {                                     // les messages s'empilent sous la mini-carte, le plus récent en bas ; un message répété ne fait que durer
     const v = ui.lieu.lastElementChild; tLieu = 2.4; if (v?.textContent === t) { v.style.animation = 'none'; void v.offsetWidth; v.style.animation = ''; return; }
-    const d = document.createElement('div'); d.textContent = t; d.style.setProperty('--dure', (2.8 + t.length * .035).toFixed(1) + 's'); d.onanimationend = () => d.remove(); ui.lieu.append(d); while (ui.lieu.children.length > 3) ui.lieu.firstElementChild.remove();
+    const d = document.createElement('div'); d.textContent = t; d.style.setProperty('--dure', (2.8 + t.length * .035).toFixed(1) + 's'); d.onanimationend = () => d.remove(); d.reste = 3.4 + t.length * .035; d.pied = pied; ui.lieu.append(d); while (ui.lieu.children.length > 3) ui.lieu.firstElementChild.remove();
   }
   const uiNom = $('#nom-lieu');
   function nommer(t) { if (!t) return; uiNom.textContent = t; uiNom.classList.remove('vu'); void uiNom.offsetWidth; uiNom.classList.add('vu'); }
@@ -8618,10 +8623,11 @@ const libre = !LIBRE ? null : (() => {
   function choisirCase(i) { if (volant || i < 0 || i > 6 || etatH.fin) return; if (!possede(i)) { annoncer('À acheter à l\'armurerie'); return; } if (i !== casier) { arme.recharge = 0; if (H.geste?.nom === 'recharge') H.geste = null; precedente = casier; casier = i; H.arme = estArme(i); if (H.arme) arme = ARMES[i]; montre('act'); H.vise = 0; H.tenir = H.arme ? .8 : 0; son.effet(i ? 'armer' : 'air', .5); } majMode(); }
   const vEcran = new THREE.Vector3();
   function majInterface(dt) {
+    for (const d of [...ui.lieu.children]) if ((d.reste -= dt) < 0 || d.pied && volant) d.remove();      // l'animation repart de zéro après une pause : le temps de jeu, lui, ne ment pas
     let t = '', d = ''; if (volant) t = (volant.engin === 'helico' || enAvion(volant)) && volant.alt - CITE.sol(volant.x, volant.z) > 12 ? 'Sauter' : 'Descendre'; else if (!H.entree && H.chute === 0) { const e = voitureProche(); if (e) { t = conducteur(e) || seraitVol(e) ? 'Voler' : 'Monter'; d = { moto: 'moto', scooter: 'moto', bateau: 'bateau', jetski: 'bateau', avion: 'avion', voltige: 'avion', jet: 'avion', helico: 'volant' }[e.engin] ?? 'auto'; } } if (volant) d = t === 'Sauter' ? 'voile' : 'sortir'; if (t + d !== vMonter) { vMonter = t + d; ui.monter.hidden = !t; if (t) { ui.txt.textContent = t; ui.monter.setAttribute('aria-label', t); poserDessin(ui.monter, d); } }
     if (tLieu > 0) tLieu -= dt; for (let i = 1; i < 7; i++) if (i !== 4) ecrire(ui.stocks[i], !possede(i) ? '' : ARMES[i].recharge > 0 ? '…' : `${ARMES[i].charge} / ${ARMES[i].res ? sac[ARMES[i].res] : '∞'}`); majBarres(dt); majEpure(); majAnneau();
     const vise = !volant && (H.arme || casier === 4), c = vise ? cible ?? cibleV : null; if (c) { vEcran.set(...(c.tronc ?? [c.x, c.y + 1.2, c.z])).project(camera); ui.viseur.style.transform = `translate(${((vEcran.x * .5 + .5) * innerWidth).toFixed(1)}px, ${((.5 - vEcran.y * .5) * innerHeight).toFixed(1)}px)`; } if (ui.viseur.hidden === vise) ui.viseur.hidden = !vise; if (vise) ui.viseur.classList.toggle('sur', !!c); if (vise && !c) ui.viseur.style.transform = `translate(${innerWidth / 2}px, ${innerHeight * HAUT_V}px)`;
-    if (volant) { ecrire(hud.v, String(Math.round(Math.hypot(auto.vx, auto.vz) * 3.6))); ecrire(hud.r, auto.vLong < -.3 ? 'R' : String(auto.rapport + 1)); hud.r.classList.toggle('monter', prefs.manuel && auto.regime > .9 && auto.rapport < 5); hud.reg.setAttribute('stroke-dasharray', `${(100 * borne(auto.regime, 0, 1)).toFixed(1)} 200`); hud.cpt.classList.toggle('zone', auto.regime > .9); }
+    if (volant && performance.now() - (hud.t ?? 0) > 60) { hud.t = performance.now(); ecrire(hud.v, String(Math.round(Math.hypot(auto.vx, auto.vz) * 3.6))); ecrire(hud.r, auto.vLong < -.3 ? 'R' : String(auto.rapport + 1)); hud.r.classList.toggle('monter', prefs.manuel && auto.regime > .9 && auto.rapport < 5); { const g = Math.round(100 * borne(auto.regime, 0, 1)); if (g !== hud.g) { hud.g = g; hud.reg.setAttribute('stroke-dasharray', `${g} 200`); } } hud.cpt.classList.toggle('zone', auto.regime > .9); }
   }
   const carte = $('#minimap'), cx2 = carte.getContext('2d'); let dprC = 0;
   const LM = 240, HM = 150, CY_M = .64, serre_ = { x: 0, z: 0 };
@@ -13425,7 +13431,7 @@ const libre = !LIBRE ? null : (() => {
   function installer() {                                    // remet la ville dans son état de départ
     if (volant) { volant.etat = 'libre'; volant = null; } mobiles.length = passants.length = 0; Object.assign(perso, DEPART, { etat: 'gare', phase: -1, v: 0, vx: 0, vz: 0, vr: 0, braq: 0, y: 0 }); for (const g of gares) if (g.etat === 'gare') g.phase = -1;
     Object.assign(H, DEPART_H, { v: 0, chute: 0, etat: null, geste: null, entree: null, visible: true, air: false, arme: false, vise: 0, pret: false }); H.y = H.solY = CITE.sol(H.x, H.z); Object.assign(vue, { lacet: H.cap + .15, tang: -.10, x: H.x, y: H.y, z: H.z, fondu: 1, repos: 9 }); casier = 0; remettreVie(); VIEV?.installer(); finirCa(''); freiner = false; if (sac.depart && LIEUX[sac.depart]) { const P = LIEUX[sac.depart]; Object.assign(H, { x: P.x + 1.6, z: P.z + 1.6 }); degager(H, .4, false); H.y = H.solY = CITE.sol(H.x, H.z); Object.assign(vue, { x: H.x, y: H.y, z: H.z }); const Q = placeRoute(H); if (Q) Object.assign(perso, { x: Q.x, z: Q.z, cap: Q.cap, y: CITE.sol(Q.x, Q.z) }); garerScooter(placeIci()); }
-    if (sac.auto === null && !sac.guide) annoncer('Ton vieux scooter vert est juste là');
+    if (sac.auto === null && !sac.guide) annoncer('Ton vieux scooter vert est juste là', true);
     if (sac.auto === null) { const i = gares.indexOf(perso); if (i >= 0) gares.splice(i, 1); } else if (!gares.includes(perso)) gares.push(perso); modeles.forEach((m, k) => { m.groupe.visible = k === sac.auto; });
     cam.dir2 = null; for (let k = 0; k < NB_VOITURES * 2; k++) if (mobiles.length < budget(H)) apparaitre(true); for (const P of POSTES) { P.qui = null; P.libreA = 0; } majPostes(true); const deja = passants.length; for (let k = 0; k < NB_PASSANTS * 3; k++) if (passants.length - deja < cibleP()) { const h = al(); if (h < (presMer(H) ? .7 : .2) && promeneur(true)) continue; if (h > .88) bavards(true); else peupler(true); } lent = 9; gerer(); majFeux(); majMode();
   }
@@ -13576,7 +13582,7 @@ const QUALITES = {
 // Écran de téléphone : petit mais très dense. On rend plus fin que sur PC, avec des ombres et une forêt plus légères.
 if (MOBILE) {
   Object.assign(QUALITES.faible, { ratio: () => Math.min(devicePixelRatio, 1.2), ecran: () => Math.min(devicePixelRatio, 2), aa: true, lisse: true });
-  Object.assign(QUALITES.moyenne, { ratio: () => Math.min(devicePixelRatio, 1.7), ecran: () => Math.min(devicePixelRatio, 3), mieux: () => Math.min(devicePixelRatio, 2), densite: .45, vue: 850, desc: 'Ombres et reflets, image nette. Conseillée sur téléphone.' });
+  Object.assign(QUALITES.moyenne, { ratio: () => Math.min(devicePixelRatio, 1.7), ecran: () => Math.min(devicePixelRatio, 3), densite: .45, vue: 850, desc: 'Ombres et reflets, image nette. Conseillée sur téléphone.' });
   Object.assign(QUALITES.elevee, { ratio: () => Math.min(devicePixelRatio, 2), ombres: 3072, desc: 'Reflets en direct, rayons du soleil, forêt dense. Pour un iPhone récent, consomme plus de batterie.' });
   QUALITES.faible.desc = 'Image et textures réduites, sans ombres. Si le jeu saccade ou si le téléphone chauffe.';
 }
@@ -14166,8 +14172,15 @@ for (const o of scene.children) if (o.isMesh && o !== ciel && !o.userData.mobile
    Chaque baisse est un essai : si le jeu ne va pas plus vite avec 40 % de points en moins, ce n'est pas la carte graphique qui freine et la finesse est rendue.
    Et dès que tout va bien, la finesse remonte par paliers. Avant, un simple à-coup au chargement laissait l'image grossière pour toute la partie. */
 const cadence = { charge: 0, facteur: 1, T: [], saut: 0, essai: null, attente: 0, repit: 12, calme: 0, repos: 3, oublier() { this.T.length = this.calme = this.lentes = 0; this.essai = null; } };
-/** Finesse la plus haute : un peu au-dessus du départ en Moyenne sur téléphone, si le jeu reste fluide. */
-const finesseMax = () => { const q = QUALITES[prefs.qualite]; return Math.max(1, (q.mieux?.() ?? 0) / q.ratio()); };
+/** Finesse la plus haute. Jusqu'à la 28.2 elle montait au-dessus de 100 % en Moyenne : 30 % de points en plus, assez pour faire décrocher un iPhone 15 Pro. */
+const finesseMax = () => 1;
+/* Relance (28.4). Un téléphone a deux régimes : la même scène coûte 17 ms dans l'un, 37 dans l'autre, et il reste coincé dans le second tant que rien ne l'allège.
+   Avant de dégrader l'image pour de bon, on l'allège donc très fort pendant une demi-seconde, puis on rend tout. Trois essais sans effet : ce n'est pas ça, on n'insiste plus. */
+const second = { fin: 0, rates: 0, essais: 0, reussies: 0, avant: 1,
+  possible() { return !this.fin && this.rates < 3 && MOBILE && etat === 'jeu' && !banc; },
+  commencer(t, f = .4) { this.avant = cadence.facteur; this.fin = t + 550; this.essais++; cadence.facteur = Math.min(this.avant, f); redimensionner(); },
+  finir() { if (!this.fin) return; this.fin = 0; reglerFinesse(this.avant); },
+  battre(t) { if (this.fin && t > this.fin) this.finir(); return !!this.fin; } };
 function reglerFinesse(f) { cadence.facteur = f; cadence.T.length = cadence.calme = 0; cadence.saut = 6; redimensionner(); }
 function surveillerCadence(ms) {
   if (document.hidden || ms > 1500 || (LIBRE && libre.carteOuverte)) { cadence.lentes = cadence.T.length = 0; return; }   // onglet en veille, chargement ou grande carte : mesure sans valeur
@@ -14182,12 +14195,14 @@ function surveillerCadence(ms) {
   // Moyenne sans les cinq images les plus lentes : un à-coup isolé ne compte pas
   const moyenne = cadence.T.sort((a, b) => a - b).slice(0, 45).reduce((a, b) => a + b, 0) / 45, seuil = prefs.fluide === 'stable' ? 37 : 21, lent = moyenne > seuil, E = cadence.essai; cadence.T.length = 0; cadence.essai = null;
   if (prefs.fluide === 'net') return;
+  if (E?.relance) { if (moyenne < E.avant * .75) { second.rates = 0; second.reussies++; } else second.rates++; }
+  else if (lent && !E && prefs.fluide !== 'stable' && moyenne > 24 && second.possible()) { second.commencer(performance.now()); cadence.essai = { relance: true, avant: moyenne }; return; }
   if (cadence.attente > 0) cadence.attente--; if (cadence.repos > 0) cadence.repos--;
   if (E?.baisse) { if (moyenne > E.avant * .93) { cadence.attente = cadence.repit; cadence.repit = Math.min(150, cadence.repit * 2); post.alleger(); reglerFinesse(E.facteur); if (!cadence.charge) { cadence.charge = 2; cadence.essai = { charge: 2, avant: moyenne }; } return; } cadence.repit = 12; cadence.repos = 8; }
   /* Ce n'est pas la finesse qui freine (26.31) : on essaie avec moins de petits détails lointains, moins de passants au loin et un plan plus lent. Gardé seulement si le jeu accélère, rendu quand tout va bien. */
   else if (E?.charge) { if (moyenne > E.avant * .95) cadence.charge = 0; }
   else if (E?.rendu && lent) { cadence.charge = E.rendu; cadence.pauseC = Math.min(300, (cadence.pauseC ?? 20) * 2); return; }
-  else if (E && (lent || moyenne > E.avant * 1.1)) { cadence.repos = cadence.pause = Math.min(150, (cadence.pause ?? 8) * 2); reglerFinesse(E.facteur); return; }
+  else if (E && !E.relance && (lent || moyenne > E.avant * 1.1)) { cadence.repos = cadence.pause = Math.min(150, (cadence.pause ?? 8) * 2); reglerFinesse(E.facteur); return; }
   if (lent) {
     cadence.calme = cadence.calmeC = 0; if (cadence.attente > 0) return;
     if (cadence.facteur > .65) { const facteur = cadence.facteur; reglerFinesse(Math.max(.64, facteur * .78)); cadence.essai = { baisse: true, avant: moyenne, facteur }; }
@@ -14334,7 +14349,10 @@ function entrer() { if (finition.presse) return; lancerPartie(); patienter(); }
 async function patienter() {
   await preparation.catch(() => {}); if (!finition.fait || finition.fini || finition.presse || etat !== 'jeu') return; const moi = rendu, M = $('#message'), fin = performance.now() + 7000;
   enPreparation = finition.presse = true; delete $('#chargement').dataset.avance; M.textContent = 'La ville se prépare…'; M.hidden = false; try { while (!finition.fini && performance.now() < fin && rendu === moi && etat === 'jeu' && !fini.signal.aborted) { avancee(Math.max(.03, finition.part).toFixed(3)); await Promise.race([finition.fait, new Promise((ok) => setTimeout(ok, 120))]); } }
-  finally { finition.presse = false; if (rendu === moi) { enPreparation = false; M.hidden = true; dernier = performance.now(); } }
+  finally {
+    // Quelques images très légères derrière le message : le téléphone aborde la ville dans son bon régime (28.4)
+    if (MOBILE && rendu === moi && etat === 'jeu') { const gris = new THREE.MeshBasicMaterial({ color: '#8a8f94' }), t0 = performance.now(); try { for (let k = 0; k < 40 && performance.now() - t0 < 650 && rendu === moi && etat === 'jeu'; k++) { await new Promise((ok) => { const d = setTimeout(ok, 120); requestAnimationFrame(() => { clearTimeout(d); ok(); }); }); scene.overrideMaterial = gris; post.rendre(.016); scene.overrideMaterial = null; } } catch (e) { console.warn(e); } scene.overrideMaterial = null; gris.dispose(); }
+    finition.presse = false; if (rendu === moi) { enPreparation = false; M.hidden = true; dernier = performance.now(); } }
 }
 function quitter() {
   degats.toutNeuf(); traces.vider(); brume.vider(); etincelles.vider(); auto.spec = VOITURES[prefs.voiture]; libre.installer(); const P = libre.sac.auto === null ? libre.H : libre.perso;
@@ -14704,6 +14722,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) son.
 const hud = { v: $('#vitesse'), r: $('#rapport'), reg: $('#cadran'), cpt: $('#compteur'), ch: $('#chrono'), f: $('#fait-rect'), d: $('#distance'), a: $('#altitude'), pt: $('#point'), prog: $('#progression') };
 const denivele = (() => { const y = route.pts.map((p) => p.y), y0 = Math.min(...y); return { y0, dy: Math.max(...y) - y0 || 1 }; })();
 const ecrire = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+/* Écrire « hidden » sans rien changer force quand même Safari à revérifier la page : on ne l'écrit que s'il change (28.4). */
+{ const D = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden'); if (D?.set && !D.set.econome) { const set = function (v) { if (D.get.call(this) !== !!v) D.set.call(this, v); }; set.econome = true; Object.defineProperty(HTMLElement.prototype, 'hidden', { ...D, set }); } }
 function majHud() {
   const a = auto, v = Math.hypot(a.vx, a.vz) / Math.max(.9, a.sol.ny), av = borne((a.sol.s - S_DEPART) / (S_ARRIVEE - S_DEPART), 0, 1);
   ecrire(hud.v, String(Math.round(v * 3.6)));
@@ -14855,10 +14875,10 @@ const confort = (() => {
 /* ---------- Test de performance (28.0) ----------
    Une seule chose change à chaque étape, pendant que la caméra fait le même tour. Le temps gagné dit ce que cette chose coûte sur cet appareil.
    Le fichier exporté ne contient que l'appareil, les réglages et les mesures : rien sur le joueur. */
-const VERSION = '28.3.1', QUALITES_NOMS = { faible: 'Faible', moyenne: 'Moyenne', elevee: 'Élevée' }; let banc = null;
+const VERSION = '28.4', QUALITES_NOMS = { faible: 'Faible', moyenne: 'Moyenne', elevee: 'Élevée' }; let banc = null;
 const lancerBanc = () => {
   if (banc) return; const note = (x) => { $('#desc-banc').textContent = x; }; if (etat !== 'jeu') { if (!(etat === 'options' && origineOptions === 'pause')) return note('Lance d’abord une partie, puis ouvre les Options depuis la pause.'); afficher('jeu'); }
-  const H_ = libre.H, aPied = !libre.volant && !libre.mission && !libre.dedans && !libre.piece && !H_.entree && H_.x < 1400, retour_ = { x: H_.x, y: H_.y, z: H_.z, solY: H_.solY, cap: H_.cap, heure: CYCLE.heure }, debutT = performance.now(), lacet = libre.vue.lacet, finesse = cadence.facteur, info = rendu.info, gl = rendu.getContext();
+  second.finir(); const H_ = libre.H, aPied = !libre.volant && !libre.mission && !libre.dedans && !libre.piece && !H_.entree && H_.x < 1400, retour_ = { x: H_.x, y: H_.y, z: H_.z, solY: H_.solY, cap: H_.cap, heure: CYCLE.heure }, debutT = performance.now(), lacet = libre.vue.lacet, finesse = cadence.facteur, info = rendu.info, gl = rendu.getContext();
   const masques = [], cacher = (f) => scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isSprite) && o.layers.mask && f(o)) { masques.push([o, o.layers.mask]); o.layers.mask = 0; } }), cle = (o) => [o.material].flat()[0]?.onBeforeCompile?.cle ?? '', uni = new THREE.MeshBasicMaterial({ color: '#8a8f94' });
   const regler_ = (f) => { cadence.facteur = f; redimensionner(); }, msaa = (n) => { const L = post.imageL; if (L) { L.samples = n; L.dispose(); } }, aller = (x, z) => { if (!aPied) return; const q = z < 700 ? CITE.rueProche(x, z, (t) => t.L > 50) : null, a = q ? q.t.pt(q.t.L / 2, q.t.dem + 1.8) : { x, z }; H_.x = a.x; H_.z = a.z; H_.y = H_.solY = CITE.sol(a.x, a.z); libre.vue.fondu = 1; }, rentrer = () => { if (!aPied) return; Object.assign(H_, { x: retour_.x, y: retour_.y, z: retour_.z, solY: retour_.solY, cap: retour_.cap }); };
   // [nom, préparation, durée de mise en place]
@@ -14881,24 +14901,28 @@ const lancerBanc = () => {
     ['Jeu normal, encore', () => {}],
     ...(aPied ? [['Centre-ville, jour', () => { CYCLE.regler(14); aller(0, 260); }, 2500], ['Centre-ville, nuit', () => { CYCLE.regler(23); aller(0, 260); }, 2500], ['Plage, jour', () => { CYCLE.regler(14); aller(300, 420); }, 2500], ['Campagne, jour', () => { CYCLE.regler(14); aller(0, 1100); }, 2500]] : [])];
   // Repères (28.1) : le jeu normal est remesuré entre deux étapes, sur le même tour de caméra. Une baisse de régime du téléphone ne passe plus pour un gain ou une perte.
-  const DUREE = 2600; for (let k = 14; k > 1; k--) E.splice(k, 0, ['Repère', () => {}, 500, 1500]);
+  const auVolant = !!libre.volant; if (auVolant) E.splice(0, E.length, ['Jeu normal', () => {}, 500, 9000], ['Au volant, son coupé', () => son.dormir(), 700, 7000], ['Repère', () => son.reveiller(), 700, 4000], ['Au volant, sans interface', () => { $('#hud').style.opacity = 0; }, 500, 5000], ['Repère', () => {}, 500, 4000], ['Points divisés par quatre', () => regler_(finesse * .5), 500, 5000], ['Repère', () => {}, 500, 4000], ['Sans voitures', () => cacher((o) => o.userData.trafic), 500, 5000], ['Repère', () => {}, 500, 4000], ['Matières toutes simples', () => { scene.overrideMaterial = uni; }, 500, 4000], ['Jeu normal, encore', () => {}, 500, 9000]);
+  const DUREE = 2600; if (!auVolant) for (let k = 14; k > 1; k--) E.splice(k, 0, ['Repère', () => {}, 500, 1500]);
   const voile = document.createElement('div'); voile.id = 'banc'; document.body.append(voile);
-  const defaire = () => { for (const [o, m] of masques) o.layers.mask = m; masques.length = 0; scene.overrideMaterial = null; camera.layers.set(0); banc.sansOmbre = false; $('#hud').style.visibility = ''; if (post.imageL && post.imageL.samples !== 4) msaa(4); cadence.facteur = finesse; redimensionner(); };
+  const defaire = () => { for (const [o, m] of masques) o.layers.mask = m; masques.length = 0; scene.overrideMaterial = null; camera.layers.set(0); banc.sansOmbre = banc.fige = false; $('#hud').style.visibility = $('#hud').style.opacity = ''; son.reveiller(); if (post.imageL && post.imageL.samples !== 4) msaa(4); cadence.facteur = finesse; redimensionner(); };
   const ranger = () => { defaire(); if (aPied) { rentrer(); CYCLE.regler(retour_.heure); } info.autoReset = true; uni.dispose(); banc = null; veille?.release().catch(() => {}); cadence.oublier(); };
   let i = -1, debut = 0, prec = 0, D = [], J = [], A = 0, T = 0; const R = [], f1 = (x) => x.toFixed(1), moy = (L) => (L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0), rang_ = (L, q) => [...L].sort((a, b) => a - b)[Math.min(L.length - 1, Math.floor(L.length * q))] ?? 0;
+  /* Relances (28.4) : tant que le jeu normal reste lent, on essaie tour à tour trois façons de débloquer le téléphone, et le repère suivant dit si ça a marché. */
+  const SECOURS = [['Relance : image réduite', () => { regler_(finesse * .4); banc.sansOmbre = true; }, 0, 550], ['Relance : image figée', () => { banc.fige = true; }, 0, 300], ['Relance : matières simples', () => { scene.overrideMaterial = uni; }, 0, 550]];
   const suite = (t) => {
+    if (i >= 0 && /^(Repère|Jeu normal)$/.test(E[i][0]) && moy(D) > 24 && SECOURS.length) E.splice(i + 1, 0, SECOURS.shift(), ['Repère', () => {}, 500, 1500]);
     if (i >= 0) { const n = J.length || 1; R.push({ nom: E[i][0], t: Math.round((t - debutT) / 1000), images: D.length, parSeconde: +f1(1000 / (moy(D) || 1)), moyenne: +f1(moy(D)), mediane: +f1(rang_(D, .5)), pires5: +f1(rang_(D, .95)), pire: +f1(rang_(D, 1)), calcul: +f1(moy(J)), calculPire: +f1(rang_(J, 1)), dessins: Math.round(A / n), triangles: Math.round(T / n), intervalles: D.map(Math.round) }); defaire(); }
-    if (++i >= E.length) return finir(); voile.textContent = `Test de performance\n${i + 1} / ${E.length} : ${E[i][0]}`; info.autoReset = false; try { E[i][1](); } catch (e) { console.error(e); } debut = t; prec = 0; D = []; J = []; A = T = 0; };
+    if (++i >= E.length) return finir(); voile.textContent = `Test de performance${auVolant ? ' : continue de rouler' : ''}\n${i + 1} / ${E.length} : ${E[i][0]}`; info.autoReset = false; try { E[i][1](); } catch (e) { console.error(e); } debut = t; prec = 0; D = []; J = []; A = T = 0; };
   const rapport = () => {
     const S = rendu.domElement, L = post.imageL, dbg = gl.getExtension('WEBGL_debug_renderer_info'), normal = (r) => /^(Repère|Jeu normal)/.test(r.nom), col = (x, n) => String(x).padStart(n), gain = (r) => { const k = R.indexOf(r), V = [R.slice(0, k).reverse().find(normal), R.slice(k + 1).find(normal)].filter(Boolean), g = moy(V.map((x) => x.moyenne)) - r.moyenne; return Math.abs(g) < .6 ? '=' : (g > 0 ? '-' : '+') + Math.abs(g).toFixed(1); };
-    const fiche = { jeu: 'Bitume ' + VERSION, date: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC', appareil: navigator.userAgent, puceGraphique: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), coeurs: navigator.hardwareConcurrency ?? 0, page: `${innerWidth}x${innerHeight}`, densite: devicePixelRatio, dessin: `${L?.width ?? S.width}x${L?.height ?? S.height}`, ecran: `${S.width}x${S.height}`, qualite: QUALITES_NOMS[prefs.qualite], fluidite: prefs.fluide ?? 'auto', foule: prefs.foule ?? 1, finesse: Math.round(finesse * 100) + ' %', detailsAlleges: cadence.charge, icone: !!navigator.standalone, minutesDeJeu: Math.round(debutT / 6e4), textures: info.memory.textures, formes: info.memory.geometries, programmes: info.programs?.length ?? 0, memoireLiberee: Math.round((rendues.octets ?? 0) / 1048576) + ' Mo', erreurGraphique: gl.getError() };
+    const fiche = { jeu: 'Bitume ' + VERSION, date: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC', appareil: navigator.userAgent, puceGraphique: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), coeurs: navigator.hardwareConcurrency ?? 0, page: `${innerWidth}x${innerHeight}`, densite: devicePixelRatio, dessin: `${L?.width ?? S.width}x${L?.height ?? S.height}`, ecran: `${S.width}x${S.height}`, qualite: QUALITES_NOMS[prefs.qualite], fluidite: prefs.fluide ?? 'auto', foule: prefs.foule ?? 1, finesse: Math.round(finesse * 100) + ' %', detailsAlleges: cadence.charge, relancesEnJeu: `${second.reussies} réussies sur ${second.essais}`, auVolant, son: prefs.muet ? 'coupé' : prefs.volume + ' %', icone: !!navigator.standalone, minutesDeJeu: Math.round(debutT / 6e4), textures: info.memory.textures, formes: info.memory.geometries, programmes: info.programs?.length ?? 0, memoireLiberee: Math.round((rendues.octets ?? 0) / 1048576) + ' Mo', erreurGraphique: gl.getError() };
     return ['TEST DE PERFORMANCE', ...Object.entries(fiche).map(([k, v]) => `${k} : ${v}`), '', 'étape                      img/s  moyenne  gain   5% pires  pire    calcul  dessins triangles', ...R.filter((r) => r.nom !== 'Repère').map((r) => r.nom.padEnd(25) + col(r.parSeconde, 7) + col(r.moyenne, 8) + col(normal(r) || R.indexOf(r) > R.findIndex((x) => x.nom === 'Jeu normal, encore') ? '' : gain(r), 8) + col(r.pires5, 9) + col(r.pire, 8) + col(r.calcul, 9) + col(r.dessins, 8) + col(r.triangles, 10)), '', 'Temps en millisecondes. « gain » : temps gagné par image quand cette chose est coupée, comparé au jeu normal mesuré juste avant et juste après. 16,7 ms = 60 images par seconde.', `Jeu normal au fil du test : ${R.filter(normal).map((r) => `${r.moyenne} (calcul ${r.calcul}) à ${r.t} s`).join(', ')}`, '', 'DONNÉES', JSON.stringify({ fiche, etapes: R })].join('\n'); };
   const finir = () => { const texte = rapport(), nom = `bitume-test-${VERSION}-${prefs.qualite}-${new Date().toISOString().slice(0, 16).replace(/\D/g, '')}.txt`; ranger(); voile.textContent = ''; const pre = document.createElement('pre'), rangee = document.createElement('div'); pre.textContent = texte.split('\n\nDONNÉES')[0]; voile.className = 'fini';
     const bouton = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; rangee.append(b); return b; };
     const exporter = bouton('Exporter le fichier', async () => { const F = new File([texte], nom, { type: 'text/plain' }); try { if (MOBILE && navigator.canShare?.({ files: [F] })) { await navigator.share({ files: [F] }); return; } } catch (e) { if (e.name === 'AbortError') return; } const u = URL.createObjectURL(F), l = document.createElement('a'); l.href = u; l.download = nom; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); });
     bouton('Copier', async (e) => { try { await navigator.clipboard.writeText(texte); e.target.textContent = 'Copié'; } catch { e.target.textContent = 'Copie refusée'; } }); bouton('Fermer', () => voile.remove()); voile.append(rangee, pre); afficher('pause'); exporter.focus({ focusVisible: false }); };
   let veille = null; navigator.wakeLock?.request('screen').then((v) => { veille = v; if (!banc) v.release(); }).catch(() => {});      // l'écran reste allumé pendant le test
-  banc = { sansOmbre: false, battre(t) { if (etat !== 'jeu') { ranger(); voile.remove(); return; } const pose = E[i]?.[2] ?? 800, duree = E[i]?.[3] ?? DUREE; if (i < 0 || t - debut > pose + duree) return suite(t); if (libre.etatH) libre.etatH.vie = Math.max(libre.etatH.vie, 60); const u = Math.max(0, t - debut - pose); libre.vue.lacet = lacet + u / duree * 3.12; libre.vue.repos = 0; this.mesure = u > 0; if (this.mesure && prec) D.push(t - prec); prec = this.mesure ? t : 0; info.reset(); }, chrono(ms) { if (this.mesure) { J.push(ms); A += info.render.calls; T += info.render.triangles; } } };
+  banc = { sansOmbre: false, battre(t) { if (etat !== 'jeu') { ranger(); voile.remove(); return; } const pose = E[i]?.[2] ?? 800, duree = E[i]?.[3] ?? DUREE; if (i < 0 || t - debut > pose + duree) return suite(t); if (libre.etatH) libre.etatH.vie = Math.max(libre.etatH.vie, 60); const u = Math.max(0, t - debut - pose); if (!auVolant) { libre.vue.lacet = lacet + u / duree * 3.12; libre.vue.repos = 0; } this.mesure = u > 0; if (this.mesure && prec) D.push(t - prec); prec = this.mesure ? t : 0; info.reset(); }, chrono(ms) { if (this.mesure) { J.push(ms); A += info.render.calls; T += info.render.triangles; } } };
 }; $('#r-banc').addEventListener('click', lancerBanc);
 
 let dernier = performance.now();
@@ -14909,7 +14933,7 @@ function image(t) {
   if (prefs.fps) confort.battre(t);
   if (confort.sauter(t - dernier)) return; confort.compter(t);
   if (ecranDebout.matches && etat === 'jeu') afficher('pause');
-  if (banc) banc.battre(t); else if (enPartie() && etat !== 'pause') surveillerCadence(t - dernier);
+  if (banc) banc.battre(t); else if (!second.battre(t) && enPartie() && etat !== 'pause') surveillerCadence(t - dernier);
   if (accueil.repos()) { dernier = t; if (pad.actif) lireManette(); son.maj(false); if (LIBRE) son.taire(); return; }      // la musique d'accueil continue
   if (ecranDebout.matches && etat === 'pause') { dernier = t; son.maj(false); if (LIBRE) son.taire(); return; }      // rien à dessiner, le téléphone se repose
   const debutJ = performance.now(); let dt = borne((t - dernier) / 1000, 0, DT_MAX);
@@ -14925,11 +14949,11 @@ function image(t) {
   } else if (!enPartie()) { majModele(); majCameraMenu(dt); if (LIBRE) libre.afficherTout(dt); }
   if (etat !== 'pause') { degats.maj(dt); brume.maj(dt); filets?.maj(dt); }
   son.maj(etat === 'jeu' && !!libre.volant); if (LIBRE && etat !== 'jeu') son.taire();
-  if (LIBRE) { CYCLE.maj(dt, etat === 'jeu'); ADHERENCE = MAITRISE * CYCLE.adherence; } majOmbre(); phares?.maj(); averse?.maj(); rendu.shadowMap.autoUpdate = soleil.intensity > .004 && !banc?.sansOmbre;      // la nuit, le soleil n'éclaire plus : sa carte d'ombre ne sert à rien
+  if (LIBRE) { CYCLE.maj(dt, etat === 'jeu'); ADHERENCE = MAITRISE * CYCLE.adherence; } majOmbre(); phares?.maj(); averse?.maj(); rendu.shadowMap.autoUpdate = soleil.intensity > .004 && !banc?.sansOmbre && !second.fin;      // la nuit, le soleil n'éclaire plus : sa carte d'ombre ne sert à rien
   uTemps.value += dt;
   decor.suivre(camera.position); gazon?.suivre(auto.sol.s || 0, post.allege);
   eclat.maj(dt);
-  if (!(LIBRE && libre.carteOuverte)) post.rendre(dt);
+  if (!(LIBRE && libre.carteOuverte) && !banc?.fige) post.rendre(dt);
   if (prefs.fps) confort.chrono(performance.now() - debutJ); banc?.chrono(performance.now() - debutJ);
 }
 
@@ -14954,7 +14978,7 @@ preparation.then(() => { if (fini.signal.aborted) return; $('#message').hidden =
 requestAnimationFrame(image);
 
 // Outil de mise au point : ouvrir la page avec #debug pour inspecter l'état depuis la console
-if (location.hash.includes('debug')) window.jeu = { THREE, apprets, finition, entrer, rendues, ici, secourir, occlusion, confort, TYPES, robe, PARC, PLI, degats, modeles, quitter, afficher, sens, pad, bougerCamera, doigts, joy, cam, image, post, passer, pousseeManuelle, RAPPORTS, cadence, son, visuel, decor, auto, commandes, route, prefs, scene, camera, pasPhysique, placer, simuler, majCamera, majHud, choisirVoiture, lancerPartie, libre, foule, CITE, CYCLE, QR, PAYS, get rendu() { return rendu; }, get etat() { return etat; } };
+if (location.hash.includes('debug')) window.jeu = { second, cadence, THREE, apprets, finition, entrer, rendues, ici, secourir, occlusion, confort, TYPES, robe, PARC, PLI, degats, modeles, quitter, afficher, sens, pad, bougerCamera, doigts, joy, cam, image, post, passer, pousseeManuelle, RAPPORTS, cadence, son, visuel, decor, auto, commandes, route, prefs, scene, camera, pasPhysique, placer, simuler, majCamera, majHud, choisirVoiture, lancerPartie, libre, foule, CITE, CYCLE, QR, PAYS, get rendu() { return rendu; }, get etat() { return etat; } };
 </script>
 </body>
 </html>
