@@ -8311,7 +8311,7 @@ const libre = !LIBRE ? null : (() => {
   /** Consigne affichée : celle de l'étape, remplacée par le geste à faire quand on est arrivé. */
   function texteM(m) {
     const E = m.type === 'histoire' ? m.e : null, t = E?.t ?? m.type, b = m.but, d = b ? dist(b, centre()) : 1e9, v = volant ? Math.hypot(auto.vx, auto.vz) : 0;
-    if (PO.etoiles && (t === 'semer' && (!E || m.pose) || t === 'braquage' && m.phase === 1) && (E || m.phase === 1)) return `Sème la police : ${TX_FUITE().replace(/^./, (q) => q.toLowerCase())}`;
+    if (PO.etoiles && (t === 'semer' && (!E || m.pose) || t === 'braquage' && m.phase === 1) && (E || m.phase === 1)) return `Sème la police : ${PO.etat === 'vu' ? 'sors de sa vue' : PO.etat !== 'perdu' ? 'éloigne-toi' : volant ? 'roule doucement' : 'reste caché'}`;
     const prendre = t === 'prendre' || t === 'voler' || t === 'livraison' && m.phase === 0;
     if (prendre && volant && d < 25 && !altitude()) return 'Arrête-toi et descends'; if (prendre && !volant && d < 6) return E?.engin ? 'Monte à bord' : 'Monte dedans pour la voler';
     if (volant && d < 20 && /^(serrure|charges)$/.test(t)) return 'Arrête-toi et descends';
@@ -8786,7 +8786,7 @@ const libre = !LIBRE ? null : (() => {
     } else if (type === 'tour') { mission = { type, titre: 'Tour chronométré', prime, temps: 45, reste: 6, but: rueAuHasard(90, 170), texte: 'Prends une voiture et passe les repères' }; }
     else if (type === 'gang') { const { x, z } = ilots.filter((q) => (q.type === 'parc' || q.type === 'parking' || q.type === 'place') && q.dans(q.cx, q.cz, 4)).map((q) => ({ x: q.cx, z: q.cz })).sort((p, q) => dist(p, H) - dist(q, H))[1], N = Math.min(6, 3 + Math.floor(n / 4)); mission = { type, titre: 'Nettoyer le quartier', prime: Math.round(prime * 1.4 / 10) * 10, reste: N, N, temps: 300, but: { x, z }, texte: `Neutralise les ${N} bandits`, pose: false }; }
     else if (type === 'taxi') mission = { type, titre: 'Taxi clandestin', prime: Math.round(prime * .8 / 10) * 10, phase: 0, temps: 240, but: auBord(rueAuHasard(90, 200)), texte: '' };
-    else if (type === 'braquage') { const c = centre(), L = Object.keys(LIEUX).filter((k) => /^superette\d*$/.test(k)).map((k) => LIEUX[k]).sort((a, b) => dist(a, c) - dist(b, c))[0]; rouvrir(); mission = { type, titre: 'Le braquage', prime: Math.round(prime * 1.6 / 10) * 10, phase: 0, temps: 480, but: L, texte: 'Entre dans la supérette, arme en main, et vise le vendeur' }; }
+    else if (type === 'braquage') { const c = centre(), L = Object.keys(LIEUX).filter((k) => /^superette\d*$/.test(k)).map((k) => LIEUX[k]).sort((a, b) => dist(a, c) - dist(b, c))[0]; rouvrir(); mission = { type, titre: 'Le braquage', prime: Math.round(prime * 1.6 / 10) * 10, phase: 0, temps: 480, but: L, texte: 'Braque la supérette, arme en main' }; }
     else mission = { type, titre: 'Provocation', prime: Math.round(prime * 1.5 / 10) * 10, phase: 0, temps: 420, but: null, texte: 'Attire la police, 2 étoiles : tire en l\'air' };
     dest = null; bandeau(mission.titre, `Prime : ${EURO(mission.prime)}`); son.bip(1100, .15); planRoute();
   }
