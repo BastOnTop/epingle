@@ -6883,7 +6883,7 @@ const brume = (() => {
     eclats(x, y, z, nb, vx, vz, couleur, sol, t = .05) { for (let k = 0; k < nb; k++) B.jet(x, y, z, vx + (al() - .5) * 4, 1.5 + al() * 3.5, vz + (al() - .5) * 4, t * (.5 + al()), t * .6, .6 + al() * .5, couleur, 1, .5, sol, 9.8); },
     vider() { A.aV.array.fill(0); neuf = true; fin = 0; g.instanceCount = n = haut = 0; },
     maj(dt) { uT.value += dt; if (neuf) { for (const k of noms) A[k].needsUpdate = true; neuf = false; } if (uT.value > fin) { if (haut) { n = haut = 0; } g.instanceCount = 0; m.visible = false; if (uT.value > 3000) { uT.value = fin = 0; A.aV.array.fill(0); } return; } g.instanceCount = haut; m.visible = true;
-      if (LIBRE) { uL.value.copy(soleil.color).multiplyScalar(soleil.intensity * Math.max(.2, DIR_SOLEIL.y) / Math.PI * .5); C.copy(voute.color).multiplyScalar(voute.intensity / Math.PI * .75); uL.value.add(C); uL.value.r += .42 * CYCLE.nuit; uL.value.g += .39 * CYCLE.nuit; uL.value.b += .40 * CYCLE.nuit; } } };
+      if (LIBRE) { uL.value.copy(soleil.color).multiplyScalar(soleil.intensity * Math.max(.2, DIR_SOLEIL.y) / Math.PI * .7); C.copy(voute.color).multiplyScalar(voute.intensity / Math.PI * .85); uL.value.add(C); uL.value.r += .42 * CYCLE.nuit; uL.value.g += .39 * CYCLE.nuit; uL.value.b += .40 * CYCLE.nuit; } } };
   return B;
 })();
 
