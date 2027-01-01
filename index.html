@@ -1716,7 +1716,7 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
     float versSoleil = max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.);
     teinteBrume = ${LIBRE ? 'mix(fogColor, uHaloV.rgb, uHaloV.a * pow(versSoleil, 4.))' : `mix(fogColor, vec3(${AMB.halo.slice(0, 3).map((v) => v.toFixed(3)).join()}), ${AMB.halo[3].toFixed(3)} * pow(versSoleil, 4.))`};
   #endif
-  ${LIBRE ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, teinteBrume, fogFactor);\n  #ifdef HALO\n    if (uNappe.a > .002) { float yN = max((vec4(-vViewPosition, 0.) * viewMatrix).y + cameraPosition.y, 0.); gl_FragColor.rgb = mix(gl_FragColor.rgb, uNappe.rgb, uNappe.a * (.45 * exp(-yN * .05) + .55 * exp(-yN * .30)) * (1. - exp(-vFogDepth * .014))); }      // nappe de brume au ras des rues, la nuit\n  #endif' : '// Perspective aérienne : le bleu se voile avant le rouge, les plans moyens tirent vers le bleu\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, teinteBrume, 1. - pow(vec3(max(1. - fogFactor, 1e-4)), vec3(.80, 1., 1.30)));'}
+  ${LIBRE ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, teinteBrume, fogFactor);\n  #ifdef HALO\n    if (uNappe.a > .002) { float eN = exp(-.05 * max(cameraPosition.y - dot(vViewPosition, viewMatrix[1].xyz), 0.)), eM = eN * eN * eN; gl_FragColor.rgb = mix(gl_FragColor.rgb, uNappe.rgb, uNappe.a * (.45 * eN + .55 * eM * eM) * (1. - exp(-vFogDepth * .014))); }      // nappe de brume au ras des rues, la nuit\n  #endif' : '// Perspective aérienne : le bleu se voile avant le rouge, les plans moyens tirent vers le bleu\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, teinteBrume, 1. - pow(vec3(max(1. - fogFactor, 1e-4)), vec3(.80, 1., 1.30)));'}
 #endif`;
 window.epingleBase.brume ??= THREE.ShaderChunk.fog_pars_fragment; THREE.ShaderChunk.fog_pars_fragment = LIBRE ? window.epingleBase.brume.replace('uniform vec3 fogColor;', 'uniform vec3 fogColor; uniform vec4 uHaloV, uNappe;') : window.epingleBase.brume;
 /* Reflets en direct (qualité Élevée) : la carrosserie lit deux instantanés cubiques du décor, fondus l'un dans l'autre */
@@ -3836,14 +3836,14 @@ ${!VILLEFA ? '' : `      { vec2 ca = floor(vec2(vT.x, vT.y) / vec2(1.15, .9)), f
 ` : ''}      { float bo = step(vT.x, .28), jo = smoothstep(.012, .0, abs(vT.x - .28)) + bo * smoothstep(.01, .0, abs(fract(vT.y) - .5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .295, .285), bo) * (1. - .5 * clamp(jo, 0., 1.));
         float sa = sin(vR.x * 1.9 + 1.7 * sin(vR.y * 1.3)) * sin(vR.y * 2.1 + 1.5 * sin(vR.x * 1.1)), dl_ = step(.28, vT.x); diffuseColor.rgb *= (1. - .30 * smoothstep(3.7, 4.6, vT.x + sa * .25)) * (1. - dl_ * .24 * smoothstep(.75, .28, vT.x + sa * .12)) * mix(vec3(1.), vec3(.56, .58, .72), uNuit); }`), '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float dl = abs(mod(vT.y, vT.z) - vT.z * .5), h = fract(sin(dot(floor(vR / 17.), vec2(12.9898, 78.233))) * 43758.5453); vec3 cn = h < .3 ? vec3(1., .16, .46) : h < .55 ? vec3(.12, .55, 1.) : h < .75 ? vec3(1., .55, .2) : vec3(.6, .25, 1.);
-        totalEmissiveRadiance += uNuit * diffuseColor.rgb * (vec3(1.5, 1.02, .58) * exp(-dl * dl / 46. - vT.x * vT.x / 40.) * 2.2 + mix(vec3(1., .72, .45), cn, .7) * (.25 + .75 * sin(fract(vT.y / 17.) * 3.14159)) * smoothstep(0., 4.6, vT.x) * .75); }`); }; shaderTrottoirC.cle = 'trottoirCite';
+        totalEmissiveRadiance += uNuit * diffuseColor.rgb * (vec3(1.5, 1.02, .58) * exp(-dl * dl / 46. - vT.x * vT.x / 40.) * 2.2 + mix(vec3(1., .72, .45), cn, .7) * (.25 + .75 * sin(fract(vT.y / 17.) * 3.14159)) * smoothstep(0., 4.6, vT.x) * .75); }`);  if (VILLEFA) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', ''); }; shaderTrottoirC.cle = 'trottoirCite';      // la dalle vient des photos : l'ancienne image était lue pour rien
   /* Filet lumineux des bordures, repris de la Ville de nuit : ambre d'un côté de la rue, bleu de l'autre */
   const shaderBordure = (s) => { s.vertexShader = greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vB; varying vec3 vBo;'), '#include <begin_vertex>', '#include <begin_vertex>\n  vB = vec2(position.y, normal.x + normal.z); vBo = vec3(position.x * normal.z - position.z * normal.x, position.xz);');
     s.fragmentShader = greffe(greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vB; varying vec3 vBo;'), '#include <color_fragment>', `#include <color_fragment>
     { float w = fwidth(vBo.x) + .004, pr = smoothstep(30., 8., length(vViewPosition)), id = floor(vBo.x), h = fract(sin(id * 12.9898) * 43758.5), g = fract(sin(dot(floor(vec2(vBo.x, vB.x) * 46.), vec2(12.9898, 78.233))) * 43758.5); diffuseColor.rgb *= (.84 + .30 * h) * mix(1., .78 + .44 * g, pr) * (1. - .55 * smoothstep(.012 + w, .012, abs(fract(vBo.x) - .5)) * smoothstep(.25, .05, w)) * (.55 + .45 * smoothstep(-.02, .09, vB.x)); }      // pierres d'un mètre, grain du granit, pied sali`), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float w = fwidth(vB.x) + .002; totalEmissiveRadiance += uNuit * mix(vec3(.10, .42, 1.), vec3(1., .50, .16), step(0., vB.y)) * smoothstep(.024 + w, .024, abs(vB.x - .115)) * min(1., .05 / w) * .8; }'); }; shaderBordure.cle = 'bordureCite';
   /* Cours et parkings la nuit : la clarté orangée de la rue y est peinte, plus ou moins forte selon l'endroit, sans lampe calculée */
   const clarteNuit = (cle, force) => { const f = (s) => { s.vertexShader = greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nvarying vec2 vR;'), '#include <begin_vertex>', '#include <begin_vertex>\n  vR = position.xz;');
-    s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vR;'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float l = sin(vR.x * .23 + 1.3 * sin(vR.y * .11)) * sin(vR.y * .21 + 1.1 * sin(vR.x * .13)); totalEmissiveRadiance += uNuit * diffuseColor.rgb * mix(vec3(.46, .42, .52), vec3(1.15, .88, .62), .5 + .5 * l) * ' + force + '; }'); }; f.cle = cle; return f; }, clarteCour = clarteNuit('', '.85'), shaderCour = (s) => { clarteCour(s); if (VILLEFA) { s.uniforms.uVille = { value: VILLEFA }; s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\n' + PHVF), '#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vR;'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float l = sin(vR.x * .23 + 1.3 * sin(vR.y * .11)) * sin(vR.y * .21 + 1.1 * sin(vR.x * .13)); totalEmissiveRadiance += uNuit * diffuseColor.rgb * mix(vec3(.46, .42, .52), vec3(1.15, .88, .62), .5 + .5 * l) * ' + force + '; }'); }; f.cle = cle; return f; }, clarteCour = clarteNuit('', '.85'), shaderCour = (s) => { clarteCour(s); if (VILLEFA) { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', ''); s.uniforms.uVille = { value: VILLEFA }; s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\n' + PHVF), '#include <color_fragment>', `#include <color_fragment>
       { vec2 q = vR / vec2(1.2, .8); q.x += .5 * mod(floor(q.y), 2.); vec2 c = floor(q), f = fract(q), w = fwidth(q) + .004, ja = smoothstep(.012 + w, vec2(.006), min(f, 1. - f)) * smoothstep(vec2(.45), vec2(.08), w); float h = fract(sin(dot(c, vec2(41.3, 289.1))) * 43758.5); diffuseColor.rgb = phv(vR * .42 + h * 7., 4.) * (.40 + .22 * h) * vec3(1.06, .99, .90) * (.74 + .5 * phv(vR * .07, 2.).r) * (1. - .55 * max(ja.x, ja.y)); }`); } }, clartePelouse = clarteNuit('', '.95'); shaderCour.cle = 'courCite2';
   /* Pelouse : bandes de tonte à peine visibles, herbe plus claire ou plus sèche par endroits, pâquerettes et trèfles vus de près */
   const shaderPelouse = (s) => { clartePelouse(s); s.fragmentShader = greffe(s.fragmentShader, '#include <color_fragment>', `#include <color_fragment>
@@ -13386,6 +13386,8 @@ function appliquerQualite() {
   scene.traverse((o) => {
     if (!o.material) return;
     // Les immeubles d'abord : ce qu'ils cachent n'a plus à être peint (26.31)
+    // Puis, tout à la fin, les sols : leur matière est la plus travaillée, et voitures, passants et murs en cachent une bonne part (27.6)
+    if (LIBRE && !o.renderOrder && o.parent === scene && !Array.isArray(o.material) && !o.material.transparent && !o.material.polygonOffset && /^(rue|trottoirCite|courCite|bitumeCite|pelouseCite)/.test(o.material.onBeforeCompile?.cle ?? '')) o.renderOrder = 40;
     if (LIBRE && !o.renderOrder && o.parent === scene && !Array.isArray(o.material) && !o.material.transparent && /^(facade|relief|paysBati)/.test(o.material.onBeforeCompile?.cle ?? '')) { o.renderOrder = -1; o.userData.devant = true; }
     for (const m of [o.material].flat()) {
       if (m.isMeshPhysicalMaterial) m.clearcoat = q.vernis;
@@ -13711,14 +13713,25 @@ const occlusion = !LIBRE ? null : (() => {
   /* Chaque objet fixe est découpé en pavés d'une vingtaine de mètres : un lot étalé sur dix rues n'est caché que si tous ses pavés le sont */
   const objets = [], connus = new WeakSet(), file = [], b3 = new THREE.Box3(), m4 = new THREE.Matrix4(); let tour = 0;
   const signe = (o) => { const e = o.matrix.elements; return e[12] + e[13] * 3 + e[14] * 7 + e[0] * 11 + e[2] * 13 + (o.isInstancedMesh ? o.instanceMatrix.version * 17 : 0); };
+  /* Grands morceaux d'un seul tenant (27.6) : trottoirs, bordures, reliefs, collines. Leurs triangles sont rangés par quartier, le long d'une courbe qui ne saute jamais loin ;
+     on ne dessine alors que la tranche qui va du premier au dernier pavé visible. Même image, même nombre de dessins. */
+  let usages = null; const courbe = (x, z) => { x = Math.max(0, Math.min(255, Math.floor(x / 24) + 64)); z = Math.max(0, Math.min(255, Math.floor(z / 24) + 32)); let d = 0; for (let s = 128; s; s >>= 1) { const a = x & s ? 1 : 0, b = z & s ? 1 : 0; d += s * s * ((3 * a) ^ b); if (!b) { if (a) { x = 255 - x; z = 255 - z; } [x, z] = [z, x]; } } return d; };
+  function rangeable(o) {
+    const g = o.geometry, n = (g.index ?? g.attributes.position).count; if (o.isInstancedMesh || n < 1800 || Array.isArray(o.material) || o.material.transparent || Object.hasOwn(o, 'onBeforeRender') || g.groups.length || g.drawRange.count !== Infinity || g.morphAttributes.position) return false;
+    if (!usages) { usages = new Map(); scene.traverse((q) => { if (q.geometry) usages.set(q.geometry, (usages.get(q.geometry) ?? 0) + 1); }); } return (usages.get(g) ?? 1) === 1;
+  }
   function decouper(o) {
     const g = o.geometry, P = g?.attributes.position; if (!P || o.matrixAutoUpdate || !(o.frustumCulled || o.isInstancedMesh && !o.userData.mobile && [o.material].flat().every((m) => !m.isShaderMaterial)) || o.children.length || g.isInstancedBufferGeometry || P.usage !== THREE.StaticDrawUsage) return;
-    const T = new Map(), marge = g.attributes.aC0 ? 7 : 1, mettre = (x0, z0, x1, z1, h) => { const x = (x0 + x1) / 2, z = (z0 + z1) / 2, c = z > 720 || x < -360 || x > 380 ? 70 : 24, k = (Math.floor(x / c) * 4096 + Math.floor(z / c)) * 2 + (c > 24), b = T.get(k); if (!b) T.set(k, [x0, z0, x1, z1, h]); else { if (x0 < b[0]) b[0] = x0; if (z0 < b[1]) b[1] = z0; if (x1 > b[2]) b[2] = x1; if (z1 > b[3]) b[3] = z1; if (h > b[4]) b[4] = h; } };
+    const T = new Map(), tri = rangeable(o) ? [] : null, marge = g.attributes.aC0 ? 7 : 1, mettre = (x0, z0, x1, z1, h) => { const x = (x0 + x1) / 2, z = (z0 + z1) / 2, c = z > 720 || x < -360 || x > 380 ? 70 : 24, k = (Math.floor(x / c) * 4096 + Math.floor(z / c)) * 2 + (c > 24), b = T.get(k); if (tri) tri.push(k); if (!b) T.set(k, [x0, z0, x1, z1, h, courbe(x, z)]); else { if (x0 < b[0]) b[0] = x0; if (z0 < b[1]) b[1] = z0; if (x1 > b[2]) b[2] = x1; if (z1 > b[3]) b[3] = z1; if (h > b[4]) b[4] = h; } };
     if (o.isInstancedMesh) { if (o.instanceMatrix.usage !== THREE.StaticDrawUsage) return; if (!g.boundingBox) g.computeBoundingBox(); for (let i = 0; i < o.instanceMatrix.count; i++) { o.getMatrixAt(i, m4); m4.premultiply(o.matrix); b3.copy(g.boundingBox).applyMatrix4(m4); mettre(b3.min.x, b3.min.z, b3.max.x, b3.max.z, b3.max.y); } }
     else { const I = g.index, n = I ? I.count : P.count, e = o.matrix.elements; for (let t = 0; t < n; t += 3) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, h = -1e9; for (let k = 0; k < 3; k++) { const i = I ? I.getX(t + k) : t + k, x = P.getX(i), y = P.getY(i), z = P.getZ(i), X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z; if (Y > h) h = Y; } mettre(x0, z0, x1, z1, h); } }
+    let D = null; if (tri && T.size > 3) {
+      const L = [...T].sort((a, b) => a[1][5] - b[1][5]), rang = new Map(L.map(([k], j) => [k, j])), nb = new Uint32Array(L.length + 1); for (const k of tri) nb[rang.get(k) + 1]++; for (let j = 0; j < L.length; j++) nb[j + 1] += nb[j];
+      const I = g.index, ou = nb.slice(), N = new (P.count > 65535 ? Uint32Array : Uint16Array)(tri.length * 3); tri.forEach((k, t) => { const u = ou[rang.get(k)]++ * 3; for (let j = 0; j < 3; j++) N[u + j] = I ? I.getX(t * 3 + j) : t * 3 + j; });
+      g.setIndex(new THREE.BufferAttribute(N, 1)); D = nb.map((v) => v * 3); T.clear(); for (const [k, b] of L) T.set(k, b); }
     if (!T.size) return; const B = new Float32Array(T.size * 5); let i = 0; for (const [x0, z0, x1, z1, h] of T.values()) { B.set([x0 - marge, z0 - marge, x1 + marge, z1 + marge, h + 1], i); i += 5; }
     let fin = 0; if (o.isInstancedMesh && !g.attributes.aC0) { if (!g.boundingSphere) g.computeBoundingSphere(); for (let k = 0; k < o.instanceMatrix.count; k++) { o.getMatrixAt(k, m4); fin = Math.max(fin, g.boundingSphere.radius * m4.getMaxScaleOnAxis()); } fin *= o.matrix.getMaxScaleOnAxis(); }      // rayon du plus gros exemplaire
-    objets.push({ o, fin, v: o.instanceMatrix?.version, B, V: Uint16Array.from({ length: T.size }, (_, k) => k), W: new Uint16Array(T.size), n: T.size, m: 0, s: signe(o) });
+    if (D) { o.onBeforeRender = poserTranche; o.onAfterRender = oterTranche; } objets.push({ o, D, fin, v: o.instanceMatrix?.version, B, V: Uint16Array.from({ length: T.size }, (_, k) => k), W: new Uint16Array(T.size), n: T.size, m: 0, s: signe(o) });
   }
   /* Le tour d'horizon est fait d'un coup, l'examen des objets s'étale sur quelques images ; l'ancien résultat sert tant que la caméra reste dans sa marge */
   const pos = new THREE.Vector3(1e9, 0, 0), neuf = new THREE.Vector3(1e9, 0, 0), vieux = new THREE.Vector3(), m5 = new THREE.Matrix4(), sautes = [], un = new Float32Array(5); let actif = true, panne = false, rang = -1, dehors = false;
@@ -13735,7 +13748,15 @@ const occlusion = !LIBRE ? null : (() => {
   const derriere = (x, z, r, h) => { if (!actif || panne || !dehors || neuf.distanceTo(camera.position) > MARGE) return false; un[0] = x - r; un[1] = z - r; un[2] = x + r; un[3] = z + r; un[4] = h; return cache(un, 0, neuf.x, neuf.y, neuf.z); }; CITE.derriere = derriere;
   /** Reste-t-il un pavé à découvert dans le champ de la caméra ? */
   const cone = new THREE.Frustum(), plans = new Float32Array(16);
+  function trancher(q) {
+    const { B, V, n, D } = q; if (n < 0) return true; let a0 = 1e9, a1 = 0;
+    for (let k = 0; k < n; k++) { const j = V[k]; if (D[j] >= a0 && D[j + 1] <= a1) continue; const i = j * 5; let ok = true; for (let p = 0; p < 16; p += 4) { const a = plans[p], b = plans[p + 1], c = plans[p + 2]; if (a * (a > 0 ? B[i + 2] : B[i]) + b * (b > 0 ? B[i + 4] : -200) + c * (c > 0 ? B[i + 3] : B[i + 1]) + plans[p + 3] < 0) { ok = false; break; } } if (ok) { if (D[j] < a0) a0 = D[j]; if (D[j + 1] > a1) a1 = D[j + 1]; } }
+    if (a1 <= a0) return false; q.o.userData.tranche = [a0, a1 - a0, numero]; return true;
+  }
+  // Posée juste avant le dessin : les ombres et les reflets gardent le morceau entier
+  let numero = 0; function poserTranche(rd, sc, cam, g) { const t = this.userData.tranche; if (cam === camera && t?.[2] === numero) g.setDrawRange(t[0], t[1]); } function oterTranche(rd, sc, cam, g) { g.setDrawRange(0, Infinity); }
   function utile(q) {
+    if (q.D) return trancher(q);
     const { B, V, n } = q; if (n < 0 || q.o.isInstancedMesh && q.o.instanceMatrix.version !== q.v) return true; const X = camera.position.x, Z = camera.position.z, loin = q.fin ? (q.fin * grain) ** 2 : 1e12; for (let k = 0; k < n; k++) { const i = V[k] * 5; let ok = true; for (let p = 0; p < 16; p += 4) { const a = plans[p], b = plans[p + 1], c = plans[p + 2]; if (a * (a > 0 ? B[i + 2] : B[i]) + b * (b > 0 ? B[i + 4] : -200) + c * (c > 0 ? B[i + 3] : B[i + 1]) + plans[p + 3] < 0) { ok = false; break; } } if (ok && loin < 1e12) { const dx = Math.max(B[i] - X, X - B[i + 2], 0), dz = Math.max(B[i + 1] - Z, Z - B[i + 3], 0); if (dx * dx + dz * dz > loin) ok = false; } if (ok) { if (k) { V[k] = V[0]; V[0] = i / 5; } return true; } }
     return false;
   }
@@ -13760,10 +13781,11 @@ const occlusion = !LIBRE ? null : (() => {
   return {
     murs, objets, horizon, get actif() { return actif; }, set actif(v) { actif = v; }, get sautes() { return sautes.length; }, oublier() { pos.x = 1e9; rang = -1; }, get panne() { return panne; }, get attente() { return file.length; },
     avant() {
-      if (!actif || panne || enPreparation) return;
+      numero++; if (!actif || panne || enPreparation) return;
       try {
         // Découpage des objets par petites tranches, pendant le jeu : rien de plus à attendre au chargement
         if (tour++ % 90 === 0) for (const o of scene.children) if (o.isMesh && !connus.has(o)) { connus.add(o); file.push(o); }
+        if (tour % 90 === 1 && file.length) { const poids = (o) => { const g = o.geometry; return (g?.index ?? g?.attributes.position)?.count * (o.isInstancedMesh ? o.count : 1) || 0; }; file.sort((a, b) => poids(a) - poids(b)); }      // les plus lourds d'abord
         if (tour % 90 === 1) recenser();
         if (file.length) { const t = performance.now(); while (file.length && performance.now() - t < 1.5) decouper(file.pop()); }
         const c = camera.position; dehors = !(libre.dedans || libre.sousTunnel || c.x > 1400 || c.y < -2);
