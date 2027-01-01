@@ -8,6 +8,7 @@
   "scope": "./",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
   "background_color": "#1b1440",
   "theme_color": "#1b1440",
   "icons": [
