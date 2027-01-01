@@ -12,8 +12,8 @@ import sys
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-ENTETE = """<meta name="description" content="Épingle, un jeu de conduite 3D jouable au téléphone et au clavier.">
-<meta name="theme-color" content="#15212b">
+ENTETE = """<meta name="description" content="Bitume, un jeu de conduite 3D jouable au téléphone et au clavier.">
+<meta name="theme-color" content="#1b1440">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/icone-180.png">

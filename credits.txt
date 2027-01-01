@@ -1,10 +1,9 @@
-Musique : composée et fabriquée pour le jeu par outils/musique.py, sans échantillon ni morceau existant.
-
 CRÉDITS
 
 Voiture « Concept » : « Car Concept », Khronos Group, d'après « Free Concept Car 004 » de Unity Fan.
 Licence Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). Modèle allégé, regroupé et repeint pour le jeu.
 Source : https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+La même voiture, repeinte en jaune, figure sur l'image d'accueil (textures/accueil-*.webp), calculée avec Blender pour le jeu.
 
 Ville (textures/ville.webp, textures/ville-legere.webp) - planches de neuf photos
   Poly Haven, CC0 1.0 : brick_4, red_bricks_04, concrete_wall_003, stone_brick_wall_001, floor_tiles_06, brown_planks_04, grass_path_3
