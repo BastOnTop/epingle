@@ -1764,9 +1764,9 @@ const eclairerVoiture = (groupe) => groupe.traverse((o) => { for (const k of [o.
 if (LIBRE) THREE.ShaderChunk.emissivemap_fragment += `
 #ifdef AUTO_NUIT
   { vec3 nM = normalize((vec4(normal, 0.) * viewMatrix).xyz); float ha = max(0., nM.y), fr = pow(1. - max(0., dot(normal, normalize(vViewPosition))), 4.);
-    totalEmissiveRadiance += uNuit * (diffuseColor.rgb + .010) * (vec3(1.25, .86, .52) * (.10 + .42 * ha) + mix(vec3(.50, .16, .55), vec3(.14, .36, .60), .5 + .5 * nM.x) * .42 * (1. - .6 * ha)) + uNuit * mix(vec3(.55, .20, .50), vec3(.18, .36, .55), .5 + .5 * nM.x) * fr * .16; }
+    totalEmissiveRadiance += AUTO_NUIT * uNuit * (diffuseColor.rgb + .010) * (vec3(1.25, .86, .52) * (.10 + .42 * ha) + mix(vec3(.50, .16, .55), vec3(.14, .36, .60), .5 + .5 * nM.x) * .42 * (1. - .6 * ha)) + uNuit * mix(vec3(.55, .20, .50), vec3(.18, .36, .55), .5 + .5 * nM.x) * fr * .16; }
 #endif`;
-const nuitAuto = (groupe) => { if (LIBRE) groupe.traverse((o) => { for (const k of [o.material ?? []].flat()) if (k.isMeshStandardMaterial && !k.transparent && !(k.defines && 'AUTO_NUIT' in k.defines)) { k.defines = { ...(k.defines || {}), AUTO_NUIT: '' }; k.needsUpdate = true; } }); };
+const nuitAuto = (groupe) => { if (LIBRE) groupe.traverse((o) => { for (const k of [o.material ?? []].flat()) if (k.isMeshStandardMaterial && !k.transparent && !(k.defines && 'AUTO_NUIT' in k.defines)) { k.defines = { ...(k.defines || {}), AUTO_NUIT: '.8' }; k.needsUpdate = true; } }); };
 /** Décor de nuit vu dans la carrosserie : rangées de vitrines et de néons en ville, lueur de lune ailleurs. */
 const decorReflets = () => {
   const g = new THREE.Group(), r = hasard(616), pose = (c, k, l, h, a, y, R) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide, fog: false })); m.position.set(Math.sin(a) * R, y, Math.cos(a) * R); m.lookAt(0, y, 0); g.add(m); };
@@ -10609,7 +10609,7 @@ const libre = !LIBRE ? null : (() => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); return peinte(g, c);
   }
   const tube = (pts, r, c, s = 6) => peinte(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 10, r, s), c);
-  const matE = matiere(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .22, side: THREE.DoubleSide })), NE = 12, LOTE = {}; matE.defines = { ...(matE.defines ?? {}), AUTO_NUIT: '' };
+  const matE = matiere(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .22, side: THREE.DoubleSide })), NE = 12, LOTE = {}; matE.defines = { ...(matE.defines ?? {}), AUTO_NUIT: '.3' };
   const [NOIR_, GRIS_, ACIER_, BLANC_, FEU_A, FEU_R] = ['#121316', '#3a3d42', '#9aa0a6', '#ffffff', '#fff2cf', '#c4181c'];
   const roueE = (r, l, z) => [peinte(new THREE.TorusGeometry(r - l * .5, l * .5, 8, 26).rotateY(Math.PI / 2).translate(0, r, z), NOIR_), cyl(r * .62, r * .62, .03, 20, 'z', 0, r, z, ACIER_), cyl(.05, .05, l + .06, 10, 'z', 0, r, z, GRIS_), ...[0, 1, 2].map((k) => peinte(new THREE.BoxGeometry(.05, (r - .06) * 1.86, .05).rotateX(k * 1.047).translate(0, r, z), GRIS_))];
   const { B: Be, fondreG: fondreE } = OBJ;
