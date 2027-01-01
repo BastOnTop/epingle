@@ -968,6 +968,7 @@
         <div class="reglage"><label for="s-code">Charger une partie</label><textarea id="s-code" rows="2" placeholder="Colle ton code ici" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><button class="bouton" id="s-charger">Charger ce code</button></div>
         <div class="reglage"><span>Consignes du début</span><button class="bouton" id="s-guide">Les revoir</button></div>
         <button class="bouton" id="s-avant" hidden>Reprendre ma partie d'avant</button>
+        <p id="s-journal" hidden style="margin:6px 0 0;font-size:13px;line-height:1.5;opacity:.6;-webkit-user-select:text;user-select:text"></p>
       </div>
       <div id="s-confirmer" hidden><div class="reglage"><span>Remplacer ta partie ?</span><dl><dt>Partie à charger</dt><dd id="s-nouvelle"></dd><dt>Partie actuelle</dt><dd id="s-actuelle"></dd></dl><small>Ta partie actuelle reste gardée sur cet appareil : tu pourras la reprendre ici.</small></div>
         <div id="s-reponses"><button class="bouton" id="s-oui">Remplacer</button><button class="bouton" id="s-non">Annuler</button></div></div>
@@ -1097,6 +1098,17 @@ const fini = new AbortController();
 /* v26.19 : sur iPhone, une toile dessinée par la puce graphique peut être vidée par le téléphone avant d'être envoyée comme texture (enseignes, peinture des voitures et chaussée noires).
    Les toiles restent donc en mémoire ordinaire ; quelques témoins opaques disent si l'une d'elles a quand même été vidée. */
 const toiles_ = [], temoins = [], nouvelleToile = () => { const c = document.createElement('canvas'), ouvrir = c.getContext; c.getContext = (g, o) => ouvrir.call(c, g, g === '2d' ? { willReadFrequently: true, ...o } : o); toiles_.push(new WeakRef(c)); return c; };
+/* v27.7 : la mémoire du téléphone n'est pas sans fond ; quand elle déborde, iOS recharge la page en pleine partie. Une fois dans la carte graphique, une image n'a plus besoin
+   de sa copie ici : « jetable » la rend dès que le jeu est prêt. Si la carte graphique oublie tout, la page est rechargée et la partie reprend au même endroit (voir « ici »). */
+const rendues = { ouvert: false, n: 0, file: [], rendre(t) { const i = t.image; if (!i) return; if (i.getContext) i.width = i.height = 0; else if (i.data) t.image = { data: null, width: i.width, height: i.height, depth: i.depth }; rendues.n++; }, ouvrir() { rendues.ouvert = true; for (const t of rendues.file.splice(0)) rendues.rendre(t); } };
+const jetable = (t) => { t.onUpdate = () => { if (rendues.ouvert) rendues.rendre(t); else if (!rendues.file.includes(t)) rendues.file.push(t); }; return t; };
+/** Liste de nombres rangée serré : un tableau ordinaire prend huit octets par nombre, et double en grandissant. */
+class Pile {
+  constructor(T) { this.a = new T(1536); this.length = 0; }
+  push() { const n = arguments.length, l = this.length; if (l + n > this.a.length) { const b = new this.a.constructor(Math.ceil(this.a.length * 1.6) + n); b.set(this.a); this.a = b; } for (let i = 0; i < n; i++) this.a[l + i] = arguments[i]; return this.length = l + n; }
+  /** Le tableau fini, à sa juste taille ; la pile est vidée. */
+  fin() { const r = this.a.slice(0, this.length); this.a = new this.a.constructor(0); return r; }
+}
 const temoin = (c) => { temoins.push(new WeakRef(c)); return c; }, toilesVidees = () => temoins.some((t) => { const c = t.deref(); try { return !!c?.width && c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] === 0; } catch { return false; } });
 const pageVierge = relance?.page ?? [$('#menus'), $('#hud')].map((e) => e.outerHTML);
 const addEventListener = (type, fn, o = {}) => window.addEventListener(type, fn, { ...o, signal: fini.signal });
@@ -1138,6 +1150,25 @@ const prefs = { qualite: 'moyenne', volume: 60, muet: false, voiture: 0, vuCondu
 try { Object.assign(prefs, JSON.parse(localStorage.getItem('epingle') || '{}')); } catch { /* stockage indisponible */ }
 /** Petit message en haut de l'écran, qui s'efface tout seul. */
 const prevenir = (t) => { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:50;max-width:86vw;padding:11px 18px;border-radius:12px;background:rgba(12,17,23,.94);color:#fff;font:600 15px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none'; document.body.append(d); setTimeout(() => d.remove(), 6500); };
+/* ---------- Où en est le joueur, et pourquoi la page a redémarré (27.7) ----------
+   « epingle-ici » : la place du joueur, pour reprendre au même endroit. « epingle-journal » : le dernier signe de vie de la page.
+   Une page coupée par le téléphone ne prévient pas : son dernier signe de vie dit « en jeu », sans raison d'arrêt. */
+const ici = (() => {
+  const A = 'epingle-ici', B = 'epingle-journal', lire = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, ecrire = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch { /* stockage indisponible */ } };
+  const debut = Date.now(), avant = lire(B), J = { d: debut, v: debut, e: 'chargement', c: false, f: null, r: null, L: avant?.L ?? [] }; let essais = 0;
+  if (avant && avant.f !== 'fermée' && !(avant.c && !avant.f)) { J.L.unshift({ t: avant.v, m: Math.round((avant.v - avant.d) / 60000), e: avant.e, f: avant.f, r: avant.r }); J.L.length = Math.min(J.L.length, 4); }
+  ecrire(B, J);
+  return {
+    erreur(m) { J.r = String(m).slice(0, 90); ecrire(B, J); },
+    /** Signe de vie ; S : photo du joueur, ou null hors partie. */
+    battre(etat_, S) { Object.assign(J, { v: Date.now(), e: etat_, c: document.hidden }); ecrire(B, J); if (S) ecrire(A, { ...S, t: J.v, n: J.v - debut < 45000 ? essais : 0 }); },
+    fermer(raison) { J.f = raison; J.v = Date.now(); ecrire(B, J); }, oublier() { ecrire(A, null); },
+    /** La partie à reprendre : moins d'une heure, et pas si la reprise elle-même vient d'échouer trois fois. */
+    lire() { const S = lire(A); if (!S?.H || Date.now() - S.t > 3600000 || (S.n ?? 0) >= 3) return null; essais = (S.n ?? 0) + 1; ecrire(A, { ...S, n: essais }); return S; },
+    texte() { const h = (t) => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); return J.L.map((q) => `${h(q.t)} : ${q.f ? q.f : 'page coupée par le téléphone'}, après ${q.m} min (${q.e})${q.r ? ` ; erreur : ${q.r}` : ''}`); },
+  };
+})();
+window.addEventListener('error', (e) => ici.erreur(`${e.message} l.${e.lineno}`)); window.addEventListener('unhandledrejection', (e) => ici.erreur(e.reason?.message ?? e.reason));
 let gele = false, majPartie = () => {};                    // gele : une autre partie vient d'être chargée, celle-ci ne doit plus s'enregistrer
 const sauver = () => { if (gele) return; try { localStorage.setItem('epingle', JSON.stringify(prefs)); } catch { /* idem */ } };
 
@@ -1284,7 +1315,7 @@ const photosVille = async () => {      // en Faible : les façades seulement, en
   const url = URL.createObjectURL(await epingleFichier(`textures/${BEAU ? 'ville' : 'ville-legere'}.webp`)), i = new Image(); i.src = url; await i.decode(); URL.revokeObjectURL(url);
   const N = i.naturalWidth / 3, c = nouvelleToile(), D = new Uint8Array(N * N * 4 * 9); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true });
   for (let k = 0; k < 9; k++) { x.setTransform(1, 0, 0, -1, 0, N); x.drawImage(i, (k % 3) * N, Math.floor(k / 3) * N, N, N, 0, 0, N, N); D.set(x.getImageData(0, 0, N, N).data, N * N * 4 * k); } c.width = c.height = 0;
-  const t = new THREE.DataArrayTexture(D, N, N, 9); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = BEAU ? 8 : 2; t.needsUpdate = true; return t;
+  const t = new THREE.DataArrayTexture(D, N, N, 9); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = BEAU ? 8 : 2; t.needsUpdate = true; return jetable(t);
 };
 /** Ciel et mer (27.2) : images calculées par outils/ciel, rangées en bandes grises superposées ; chaque bande devient un canal. Une image absente laisse un ciel sans nuages, une mer lisse ou une lune unie. */
 const bandes = async (nom, n, vide) => {
@@ -1294,7 +1325,7 @@ const bandes = async (nom, n, vide) => {
     const c = nouvelleToile(); W = c.width = i.naturalWidth; H = i.naturalHeight / n; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); d = new Uint8Array(W * H * 4).fill(255);
     for (let k = 0; k < n; k++) { x.drawImage(i, 0, k * H, W, H, 0, 0, W, H); const e = x.getImageData(0, 0, W, H).data; for (let q = 0; q < e.length; q += 4) d[q + k] = e[q]; } c.width = c.height = 0;
   } catch (e) { console.warn(nom, 'indisponible :', e.message); }
-  const t = new THREE.DataTexture(d, W, H); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  const t = jetable(new THREE.DataTexture(d, W, H)); t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 };
 const [texNuages, texHoule, texLune] = await Promise.all([bandes('nuages', 4, [128, 128, 128, 0]), bandes('houle', 4, [128, 128, 128, 0]), bandes('lune', 1, [220, 220, 220, 255])]);
 texHoule.wrapT = THREE.RepeatWrapping; texHoule.anisotropy = BEAU ? 8 : 4; for (const t of [texHoule, texLune]) { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; }
@@ -1487,7 +1518,7 @@ const textures = (() => {
   function ranger(t, fabriquer) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true; t.anisotropy = 8;
-    lot.push({ t, fabriquer });
+    lot.push({ t: jetable(t), fabriquer });
     if (actuelle) preparer(lot[lot.length - 1]);     // texture créée après le premier réglage
     return t;
   }
@@ -2849,7 +2880,7 @@ function decorPaysTerrain(K) {
   /** Rien ne pousse dans une maison, une cour ou une piscine. */
   const bati = (x, z) => (PAYS.emprises ?? []).some((e) => { if ((x - e.x) ** 2 + (z - e.z) ** 2 > (e.r + 1) ** 2) return false; let s = 0; for (let i = 0; i < 4; i++) { const [a, b] = e.Q[i], [c, d] = e.Q[(i + 1) % 4], v = (c - a) * (z - b) - (d - b) * (x - a); if (s * v < 0) return false; s = v || s; } return true; });
   const inst = (L, geo, taille, dmax, o) => limiter(dmax, () => instancier(L.filter((q) => { const r = bati(q.x, q.z); if (r) PAYS.retires = (PAYS.retires ?? 0) + 1; return !r; }), geo, taille, { type: 'fixe', ombre: false, ...o }));
-  const vert = (h, s, l) => C('#ffffff').setHSL(h, s, l), tex = (d, N, f) => { const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = FAIBLE ? 1 : 4; t.needsUpdate = true; return t; };
+  const vert = (h, s, l) => C('#ffffff').setHSL(h, s, l), tex = (d, N, f) => { const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = FAIBLE ? 1 : 4; t.needsUpdate = true; return jetable(t); };
 
   /* ---------- Carte d'occupation du sol (deux textures) ---------- */
   const NS = BEAU ? 1024 : FAIBLE ? 512 : 768, LX = BX1 - BX0, LZ = BZ1 - Z0, dA = new Uint8Array(NS * NS * 4), dB = new Uint8Array(NS * NS * 4);
@@ -2894,7 +2925,7 @@ function decorPaysTerrain(K) {
   const lot = (mat, atts) => { const L = new Map(); return {
     /** Ajoute un quadrilatère : a, b (rang i), c, d (rang i+1) ; chaque sommet = { p, n, <attributs> }. */
     quad(a, b, c, d) { const k = Math.floor(a.p[0] / 260) + ':' + Math.floor(a.p[2] / 260); let q = L.get(k); if (!q) { q = { p: [], n: [], id: [], at: atts.map(() => []) }; L.set(k, q); } const i = q.p.length / 3; for (const v of [a, b, c, d]) { q.p.push(...v.p); q.n.push(...v.n); atts.forEach(([nom], j) => q.at[j].push(...v[nom])); } q.id.push(i, i + 1, i + 2, i + 2, i + 1, i + 3); },
-    fin(dmax) { limiter(dmax, () => { for (const q of L.values()) mesh(geo(q.p, q.n, q.id, Object.fromEntries(atts.map(([nom, t], j) => [nom, [q.at[j], t]]))), mat); }); } }; };
+    fin(dmax) { limiter(dmax, () => { for (const q of L.values()) mesh(geo(q.p, q.n, q.id, Object.fromEntries(atts.map(([nom, t], j) => [nom, [q.at[j], t]]))), mat); }); L.clear(); } }; };
   const shaderRoute2 = (s) => {
     if (VILLEPH) s.uniforms.uVille = { value: VILLEPH }; Object.assign(s.uniforms, { uUsure: { value: textures.usure }, uBruit: { value: textures.bruit }, uGrav: { value: textures.gravier }, uHerbe: { value: textures.herbe } });
     s.vertexShader = greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nattribute vec4 aR, aJ; varying vec4 vA, vJ; varying vec2 vR;'), '#include <begin_vertex>', '#include <begin_vertex>\n  vA = aR; vJ = aJ; vR = position.xz;');
@@ -3065,7 +3096,7 @@ function decorPaysTerrain(K) {
       for (const [D, sd] of N.bras) { if (D === A) continue; const e = PAYS.point(D.R, (sd > 0 ? D.a : D.b) + sd * 14, 0, {}), l = Math.hypot(e.x - N.x, e.z - N.z), bx = (e.x - N.x) / l, bz = (e.z - N.z) / l, av = bx * fx + bz * fz, dr = bx * -fz + bz * fx; const f = av > .72 ? '↑' : dr > 0 ? '→' : '←', t = NOM[D.R.id]?.[sd > 0 ? 0 : 1]; if (t && !L.some((o) => o[0] === t)) L.push([t, f]); } if (L.length) panneaux.push({ x, z, y: solP(x, z), ry: Math.atan2(-fx, -fz), L: L.sort((a, b) => '↑←→'.indexOf(a[1]) - '↑←→'.indexOf(b[1])).map(([t, f]) => ligne(t, f)) }); }
     cv.width = W * 2; cv.height = Hl * Math.ceil(LIGNES.length / 2); const g = cv.getContext('2d'); LIGNES.forEach((k, i) => { const x = (i % 2) * W, y = Math.floor(i / 2) * Hl, f = k.at(-1), t = k.slice(0, -1); g.fillStyle = '#1d4e96'; g.fillRect(x, y, W, Hl); g.fillStyle = '#fff'; g.font = '700 40px "Avenir Next","Segoe UI",Arial'; g.textBaseline = 'middle'; g.textAlign = f === '→' ? 'right' : 'left'; g.fillText(t, f === '→' ? x + W - 92 : x + 92, y + Hl / 2 + 2, W - 120); g.font = '700 50px Arial'; g.textAlign = 'center'; g.fillText(f, f === '→' ? x + W - 46 : x + 46, y + Hl / 2); });
     const p = [], n = [], u = [], id = [], LG = 2.9, HG = .42; for (const q of panneaux) { const s = Math.sin(q.ry), c = Math.cos(q.ry), h = q.L.length * HG, y0 = q.y + 1.9; boite('metal', q.x, y0 - .06, q.z, LG + .14, h + .12, .05, q.ry, '#d9dde0'); for (const d of [-.95, .95]) boite('metal', q.x + c * d - s * .06, q.y - .4, q.z - s * d - c * .06, .08, 2.5 + h, .08, q.ry, '#8b9398'); q.L.forEach((l, i) => { const y = y0 + h - i * HG, b = p.length / 3, U = (l % 2) / 2, V = 1 - Math.floor(l / 2) * Hl / cv.height; for (const [a, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { p.push(q.x + c * a * LG / 2 + s * .032, y - v * HG + .0, q.z - s * a * LG / 2 + c * .032); n.push(s, 0, c); u.push(U + (a > 0 ? .5 : 0), V - v * Hl / cv.height); } id.push(b, b + 3, b + 1, b + 1, b + 3, b + 2); }); CITE.poteau(q.x, q.z, .9); }
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; mesh(geo(p, n, id, { uv: [u, 2] }), std({ map: t, roughness: .5, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .10 })); }
+    const t = jetable(new THREE.CanvasTexture(cv)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; mesh(geo(p, n, id, { uv: [u, 2] }), std({ map: t, roughness: .5, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .10 })); }
 
   /* ---------- Montagnes au loin : deux crêtes bleutées derrière le bord du monde ---------- */
   { const NA = 240, p = [], a = [], id = []; for (let c = 0; c < 2; c++) for (let i = 0; i <= NA; i++) { const t = i / NA * Math.PI * 2, r = 900 - c * 60, ouv = lisse(1.25, .55, t < Math.PI ? t : 0) + (t > Math.PI ? lisse(3.45, 4.1, t) : 0), q = i % NA, n1 = 1 - Math.abs(2 * bruit(q / 9 + c * 40, 3 + c) - 1), n2 = 1 - Math.abs(2 * bruit(q / 3.6 + 20, 9 + c * 5) - 1), n3 = bruit(q / 1.3, 17 + c), raccord = lisse(0, 14, Math.min(i, NA - i)), h = (c ? 46 : 92) * (.35 + .75 * melange(.6, n1, raccord) + .28 * melange(.5, n2, raccord) + .10 * n3) * Math.min(1, ouv); p.push(Math.sin(t) * r, -130, Math.cos(t) * r, Math.sin(t) * r, -8 + h, Math.cos(t) * r); a.push(0, c, h > 3 ? 1 : 0, c); if (i < NA) { const k = (c * (NA + 1) + i) * 2; id.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } }
@@ -3232,7 +3263,7 @@ function decorPaysBati(K) {
   couche(20, gris(200), (x, v) => { v.fillStyle = '#fff'; v.fillRect(14, 14, 484, 414); const g = x.createLinearGradient(0, 14, 0, 428); g.addColorStop(0, '#6e5236'); g.addColorStop(.5, '#7d5c3c'); g.addColorStop(1, '#2e2018'); x.fillStyle = g; x.fillRect(14, 14, 484, 414); x.fillStyle = '#4a3222'; x.fillRect(14, 210, 484, 100); for (let i = 0; i < 3; i++) { x.fillStyle = ['#a5432f', '#40604e', '#c9a45a'][i]; x.fillRect(60 + i * 160, 100, 74, 74); x.strokeStyle = '#d9b46a'; x.lineWidth = 6; x.strokeRect(60 + i * 160, 100, 74, 74); } for (let i = 0; i < 5; i++) { const u = 58 + i * 98; x.fillStyle = '#1c1612'; x.fillRect(u - 1, 14, 3, 50); const o = x.createRadialGradient(u, 76, 2, u, 76, 46); o.addColorStop(0, 'rgba(255,240,196,1)'); o.addColorStop(.3, 'rgba(255,214,140,.75)'); o.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = o; x.fillRect(u - 46, 30, 92, 92); } x.fillStyle = '#1f1611'; for (let i = 0; i < 5; i++) { const u = 34 + i * 96; x.fillRect(u, 300, 40, 70); x.fillRect(u + 46, 330, 34, 8); } for (let u = 14; u < 498; u += 11) { x.fillStyle = `rgba(226,214,188,${.75 + .2 * Math.sin(u)})`; x.fillRect(u, 336, 11.5, 92); } x.fillStyle = '#c9a24a'; x.fillRect(14, 330, 484, 5); const r = x.createLinearGradient(14, 14, 420, 428); r.addColorStop(.25, 'rgba(190,215,230,0)'); r.addColorStop(.4, 'rgba(190,215,230,.2)'); r.addColorStop(.52, 'rgba(190,215,230,.04)'); r.addColorStop(.62, 'rgba(190,215,230,.16)'); r.addColorStop(.7, 'rgba(190,215,230,0)'); x.fillStyle = r; x.fillRect(14, 14, 484, 414); x.fillStyle = gris(214); v.fillStyle = '#000'; x.fillRect(248, 0, 16, 430); v.fillRect(248, 0, 16, 430); x.fillStyle = gris(90); x.fillRect(12, 428, 488, 6); for (const u of [24, 270]) { x.fillStyle = gris(110); x.fillRect(u, 446, 218, 52); x.fillStyle = gris(222); x.fillRect(u + 5, 451, 210, 45); } });
   // Vitrine de l'armurerie : râtelier de fusils de chasse, boîtes de cartouches, grille
   couche(21, gris(200), (x, v) => { v.fillStyle = '#fff'; v.fillRect(14, 14, 484, 414); const g = x.createLinearGradient(0, 14, 0, 428); g.addColorStop(0, '#6a5a44'); g.addColorStop(1, '#30281f'); x.fillStyle = g; x.fillRect(14, 14, 484, 414); for (let i = 0; i < 24; i++) { x.fillStyle = 'rgba(20,14,8,.16)'; x.fillRect(14 + i * 20.2, 14, 2, 330); } for (let j = 0; j < 4; j++) { const y = 66 + j * 72, d = j % 2 ? -1 : 1; x.save(); x.translate(256, y); x.scale(d, 1); x.fillStyle = '#1b1c1f'; x.fillRect(-60, -7, 262, 6); x.fillRect(-60, 1, 250, 4); x.fillRect(-84, -9, 52, 17); x.fillRect(-20, -18, 60, 6); x.fillStyle = '#7d4a2a'; x.beginPath(); x.moveTo(-82, -8); x.lineTo(-130, -2); x.lineTo(-206, 0); x.lineTo(-206, 34); x.lineTo(-130, 14); x.lineTo(-82, 9); x.fill(); x.fillRect(-28, -1, 92, 11); x.strokeStyle = '#1b1c1f'; x.lineWidth = 3; x.beginPath(); x.arc(-66, 11, 9, 0, 3.2); x.stroke(); x.restore(); x.fillStyle = '#c9a45a'; for (const u of [150, 380]) x.fillRect(u, y + 8, 5, 14); } x.fillStyle = '#8f7048'; x.fillRect(14, 388, 484, 40); for (let i = 0; i < 13; i++) { x.fillStyle = ['#8a2f28', '#40604e', '#b98a3c'][Math.floor(h() * 3)]; const H_ = 24 + (i % 3) * 7; x.fillRect(28 + i * 35, 388 - H_, 30, H_); x.fillStyle = 'rgba(250,240,216,.7)'; x.fillRect(32 + i * 35, 388 - H_ + 8, 22, 5); } x.fillStyle = 'rgba(190,215,230,.10)'; x.beginPath(); x.moveTo(120, 14); x.lineTo(210, 14); x.lineTo(90, 428); x.lineTo(14, 428); x.lineTo(14, 380); x.fill(); x.fillStyle = gris(214); v.fillStyle = '#000'; x.fillRect(490, 0, 12, 430); v.fillRect(490, 0, 12, 430); x.fillStyle = gris(90); x.fillRect(12, 428, 488, 6); for (const u of [24, 270]) { x.fillStyle = gris(110); x.fillRect(u, 446, 218, 52); x.fillStyle = gris(222); x.fillRect(u + 5, 451, 210, 45); } });
-  const planche = new THREE.DataArrayTexture(DON, N, N, NC); planche.wrapS = planche.wrapT = THREE.RepeatWrapping; planche.minFilter = THREE.LinearMipmapLinearFilter; planche.magFilter = THREE.LinearFilter; planche.generateMipmaps = true; planche.anisotropy = BEAU ? 8 : LEGER ? 1 : 4; planche.needsUpdate = true; for (const c of [X, V, red]) if (c) c.canvas.width = c.canvas.height = 0;
+  const planche = jetable(new THREE.DataArrayTexture(DON, N, N, NC)); planche.wrapS = planche.wrapT = THREE.RepeatWrapping; planche.minFilter = THREE.LinearMipmapLinearFilter; planche.magFilter = THREE.LinearFilter; planche.generateMipmaps = true; planche.anisotropy = BEAU ? 8 : LEGER ? 1 : 4; planche.needsUpdate = true; for (const c of [X, V, red]) if (c) c.canvas.width = c.canvas.height = 0;
 
   /* ---------- Matière unique : teinte et usage par sommet ---------- */
   const shader = (s) => { s.uniforms.uPl_ = { value: planche };
@@ -3811,7 +3842,7 @@ function decorCite(O) {
       /** Nappe horizontale de n x m mailles ; f(i, j) : [point, attribut, coordonnées de texture]. */
       grille(n, m, f) { const b = p.length / 3; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const [q, k, u] = f(i, j); p.push(...q); N.push(0, 1, 0); uv.push(...(u ?? [q[0] * .25, q[2] * .25])); if (nom) a.push(...k); }
         for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const A = b + j * (n + 1) + i, B = A + 1, C = A + n + 1, D = C + 1, h = (I, J, K) => { const x0 = p[I * 3], z0 = p[I * 3 + 2]; return (p[J * 3 + 2] - z0) * (p[K * 3] - x0) - (p[J * 3] - x0) * (p[K * 3 + 2] - z0); }, s = h(A, B, D) + h(A, D, C); if (s > 0) id.push(A, B, D, A, D, C); else id.push(A, D, B, A, C, D); } },
-      finir() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (nom) g.setAttribute(nom, new THREE.Float32BufferAttribute(a, n)); g.setIndex(id); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m; },
+      finir() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (nom) g.setAttribute(nom, new THREE.Float32BufferAttribute(a, n)); g.setIndex(id); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); p.length = N.length = uv.length = a.length = id.length = 0; return m; },
     };
   }, HAUTN = [0, 1, 0];
   /* ---------- Chaussées ---------- */
@@ -4050,7 +4081,7 @@ function ouvrirCommerces(facades) {
 function poserEnseignes(L) {
   if (!L.length) return; const COL = 4, LIG = 16, FA = prefs.qualite === 'faible', l = FA ? 256 : 512, h = l / 8, c = nouvelleToile(), x = c.getContext('2d'); c.width = COL * l; c.height = LIG * h; x.textAlign = 'center'; x.textBaseline = 'middle'; const POLICES = ['800 {}px "Avenir Next","Segoe UI",Arial', '700 {}px Georgia,"Times New Roman",serif', 'italic 700 {}px Georgia,"Times New Roman",serif'];
   ENSEIGNES_C.forEach((e, i) => { const X = i % COL * l, Y = Math.floor(i / COL) * h, u = h / 64; x.save(); x.beginPath(); x.rect(X, Y, l, h); x.clip(); x.fillStyle = e.fond; x.fillRect(X, Y, l, h); x.strokeStyle = e.encre; x.globalAlpha = .55; x.lineWidth = 2 * u; x.strokeRect(X + 5 * u, Y + 5 * u, l - 10 * u, h - 10 * u); x.globalAlpha = 1; x.fillStyle = e.encre; const p = i % 3, t = p ? e.nom : e.nom.toUpperCase(); x.font = POLICES[p].replace('{}', 40 * u); x.fillText(t, X + l / 2, Y + h * .53, l - 40 * u); x.restore(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = FA ? 2 : 8; const P = [], U = [], N = [], I = [];
+  const t = jetable(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = FA ? 2 : 8; const P = [], U = [], N = [], I = [];
   for (const o of L) { const w = Math.min(o.lb - .6, 7.6), H = w / 8, n = FA ? 2 : 3, a = o.f.A, b0 = P.length / 3, u0 = o.k % COL / COL, v1 = 1 - Math.floor(o.k / COL) / LIG;
     for (let i = 0; i <= n; i++) { const q = a.at(o.ds + (i / n - .5) * w, 0), e = .13; for (const k of [0, 1]) { P.push(q.x + o.nx * e, 4.23 + (k - .5) * H, q.z + o.nz * e); N.push(o.nx, 0, o.nz); U.push(u0 + (1 - i / n) * .998 / COL + .001 / COL, v1 - (1 - k) * .98 / LIG - .01 / LIG); } if (i) { const s = b0 + i * 2; I.push(s, s + 1, s - 2, s + 1, s - 1, s - 2); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
@@ -4292,10 +4323,10 @@ function decorVieDeRue({ B, C, lots, enseignes, facades, T: TG }) {
   };
   Object.assign(M, MEUBLES({ B, cyl, boule, penche, barre, velo, barriere, cone, colis, un, en, al, VIFS, FER, GRIS, BOIS, FAIBLE }));
   /* ---------- Un maillage par carré de 60 m, un pour toutes les lumières, un pour les ombres et les lueurs au sol ---------- */
-  const TU = 60, tuiles = new Map(), grandes = new Map(), T_ = (x, z, G = tuiles, t = TU) => { const c = Math.floor(x / t) + ':' + Math.floor(z / t); return G.get(c) ?? G.set(c, { p: [], n: [], c: [] }).get(c); }, feux = { p: [], n: [], c: [] }, sols = { ombre: [], lueur: [] }, cache = new Map(), v = new THREE.Vector3(), co = new THREE.Color();
+  const pileC = () => ({ p: new Pile(Float32Array), n: new Pile(Int8Array), c: new Pile(Uint8Array) }), TU = 60, tuiles = new Map(), grandes = new Map(), T_ = (x, z, G = tuiles, t = TU) => { const c = Math.floor(x / t) + ':' + Math.floor(z / t); return G.get(c) ?? G.set(c, pileC()).get(c); }, feux = pileC(), sols = { ombre: [], lueur: [] }, cache = new Map(), v = new THREE.Vector3(), co = new THREE.Color();
   const plat = (L) => { const P = [], N = [], K = []; for (let [g, c] of L) { if (g.index) g = g.toNonIndexed(); co.set(c); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) K.push(co.r, co.g, co.b); } return { P, N, K }; };
   const modele = (nom) => { let L = cache.get(nom); if (!L) cache.set(nom, L = Array.from({ length: 3 }, () => { const [a, b, r, l, o = {}] = M[nom](); return { a: plat(a), b: b.length ? plat(b) : null, r, l, ...o }; })); return L[Math.floor(al() * 3)]; };
-  const verser = (T, G, x, y, z, s, k, t = 1) => { for (let i = 0; i < G.P.length; i += 3) { const a = G.P[i], b = G.P[i + 2], n = G.N[i], m = G.N[i + 2]; T.p.push(x + k * a + s * b, y + G.P[i + 1], z - s * a + k * b); T.n.push(k * n + s * m, G.N[i + 1], -s * n + k * m); T.c.push(G.K[i] * t, G.K[i + 1] * t, G.K[i + 2] * t); } };
+  const verser = (T, G, x, y, z, s, k, t = 1) => { for (let i = 0; i < G.P.length; i += 3) { const a = G.P[i], b = G.P[i + 2], n = G.N[i], m = G.N[i + 2]; T.p.push(x + k * a + s * b, y + G.P[i + 1], z - s * a + k * b); T.n.push((k * n + s * m) * 127, G.N[i + 1] * 127, (-s * n + k * m) * 127); T.c.push(Math.min(255, G.K[i] * t * 255), Math.min(255, G.K[i + 1] * t * 255), Math.min(255, G.K[i + 2] * t * 255)); } };
   /** Pose un modèle en un point du monde. solide : arrête aussi les voitures ; les autres ne font que gêner les piétons. */
   const poser = (nom, x, z, ry, solide = false, y = .165) => {
     const m = modele(nom), s = Math.sin(ry), k = Math.cos(ry), T = m.grand ? T_(x, z, grandes, 120) : T_(x, z); verser(T, m.a, x, y, z, s, k, en(.9, 1.06)); if (m.b) verser(feux, m.b, x, y, z, s, k); if (solide === 'eau') { CITE.mur(x, z, m.l * 2, m.r * 2, ry, { bas: true, mer: true }); return; }
@@ -4328,7 +4359,7 @@ function decorVieDeRue({ B, C, lots, enseignes, facades, T: TG }) {
   const COM = CITE.commerces ?? []; let etalages = 0; const FAIM = /cafe|resto|bar|glaces/;
   for (const o of COM) {
     const ry = o.ry + PI, P = (u, d) => ({ x: o.x + o.nx * d + o.nz * u, z: o.z + o.nz * d - o.nx * u }), D = METIERS[o.genre].dehors, cote = al() < .5 ? 1 : -1, qd = o.genre === 'bar' ? 'nuit' : FAIM.test(o.genre) ? 'terrasse' : 'commerce'; if (o.x < QR.OX || o.z > 640 || PLACES.reserve(o.x + o.nx * 2, o.z + o.nz * 2)) continue;
-    if (!BEAU && al() < (FAIBLE ? .25 : .45)) { const m = modele('toile'), c = Math.floor(o.x / TU) + ':' + Math.floor(o.z / TU), T = tuiles.get(c) ?? tuiles.set(c, { p: [], n: [], c: [] }).get(c); verser(T, m.a, o.x, .05, o.z, Math.sin(ry), Math.cos(ry), 1); }
+    if (!BEAU && al() < (FAIBLE ? .25 : .45)) { const m = modele('toile'), c = Math.floor(o.x / TU) + ':' + Math.floor(o.z / TU), T = tuiles.get(c) ?? tuiles.set(c, pileC()).get(c); verser(T, m.a, o.x, .05, o.z, Math.sin(ry), Math.cos(ry), 1); }
     if (D.length && al() < (FAIBLE ? .4 : .8)) for (let k = 0; k < (al() < .4 && !FAIBLE ? 2 : 1); k++) {
       const n = D[Math.floor(al() * D.length)], m = modele(n), Q = P((k ? -cote : cote) * Math.max(0, o.lb / 2 - m.l - .5), .45 + m.r), c = Math.cos(ry), s = Math.sin(ry); if (![-1, -.5, 0, .5, 1].every((e) => { const a = Q.x + c * m.l * e, b = Q.z - s * m.l * e; return degage(a, b, m.r) && !devant(a, b, 2.4) && !CITE.surChaussee(a - s * 1.6, b - c * 1.6) && !CITE.feux.some((f) => Math.hypot(f.x - a, f.z - b) < 3); })) continue;
       poser(n, Q.x, Q.z, ry); poses.push({ x: Q.x, z: Q.z, n }); etalages++; const L = (a, d) => [Q.x + c * a + s * d, Q.z - s * a + c * d];
@@ -4373,14 +4404,15 @@ function decorVieDeRue({ B, C, lots, enseignes, facades, T: TG }) {
   remplirVille({ B, al: al2, en: (a, b) => a + (b - a) * al2(), un: (t) => t[Math.floor(al2() * t.length)], VIFS, poser, place, cercle, degage, devant, loinDe, poses, verser, feux, T_, grandes, plat, facades, enseignes, C, FAIBLE, T: TG });
 
   /* ---------- Mise en scène ---------- */
-  const geo = (T) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(T.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(T.n, (q) => q * 127), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(T.c, (q) => Math.min(255, q * 255)), 3, true)); return g; };
+  const geo = (T) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.p.fin(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(T.n.fin(), 3, true)); g.setAttribute('color', new THREE.BufferAttribute(T.c.fin(), 3, true)); return g; };
   let triangles = 0; for (const T of tuiles.values()) { const g = geo(T), m = new THREE.Mesh(g, mat); g.computeBoundingSphere(); m.receiveShadow = true; scene.add(m); triangles += T.p.length / 9; const { center: q } = g.boundingSphere; lots.push({ m, geo: {}, ombre: false, taille: TU, n: 1, type: 'menu', x: q.x, y: q.y, z: q.z }); }
   for (const T of grandes.values()) { const g = geo(T), m = new THREE.Mesh(g, matG); g.computeBoundingSphere(); m.receiveShadow = true; m.castShadow = !FAIBLE; scene.add(m); triangles += T.p.length / 9; }
   if (feux.p.length) { const m = new THREE.Mesh(geo(feux), CYCLE.lampe(new THREE.MeshBasicMaterial({ vertexColors: true, color: C('#ffffff').multiplyScalar(BEAU ? 2.4 : 1.25) }), .42)); scene.add(m); }
   const nappe = (L, o, y, teinte) => { const p = [], t = [], c = [], id = []; L.forEach(([x, z, ry, l, h, k, e], n) => { const s = Math.sin(ry), q = Math.cos(ry); co.set(k || '#ffffff'); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(x + q * a * l / 2 + s * b * h / 2, e ?? y, z - s * a * l / 2 + q * b * h / 2); t.push(a / 2 + .5, b / 2 + .5); c.push(co.r, co.g, co.b); } const i = n * 4; id.push(i, i + 2, i + 1, i, i + 3, i + 2); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(id); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, ...o })); m.renderOrder = 1; scene.add(m); return m; };
   { const c = nouvelleToile(); c.width = c.height = 64; const x = c.getContext('2d'), d = x.createImageData(64, 64); for (let i = 0; i < 4096; i++) { const a = Math.abs(i % 64 - 31.5) / 32, b = Math.abs((i >> 6) - 31.5) / 32; d.data[i * 4 + 3] = 120 * lisse(1, .55, a) * lisse(1, .45, b); } x.putImageData(d, 0, 0); nappe(sols.ombre, { map: new THREE.CanvasTexture(c) }, .172); }
   if (sols.lueur.length) { const m = nappe(sols.lueur, { map: texHalo, blending: THREE.AdditiveBlending, color: C('#ffffff').multiplyScalar(.55) }, .176); CYCLE.lampe(m.material, 0); }
-  return CITE.vieDeRue = { etalages, poses, sorties, triangles: Math.round(triangles), tuiles: tuiles.size };
+  const nbT = tuiles.size; tuiles.clear(); grandes.clear(); cache.clear(); sols.ombre.length = sols.lueur.length = 0;      // brouillons rendus à la mémoire (27.7)
+  return CITE.vieDeRue = { etalages, poses, sorties, triangles: Math.round(triangles), tuiles: nbT };
 }
 
 /* AMBIANCE DE NUIT (27.x) : cônes de lumière sous les réverbères proches, halo de couleur autour des enseignes, lumière des vitrines et des néons peinte au sol.
@@ -4480,7 +4512,7 @@ function decorVille() {
       for (const [w, f] of [[7, 22], [3, 8]]) { x.lineWidth = w; x.shadowBlur = f; x.beginPath(); x.roundRect(a + 13, b + 13, l - 26, h - 26, 14); x.stroke(); }
       const lettres = vertical ? [...t.replace(' ', '')] : [t], n = lettres.length, px = vertical ? Math.min(84, (h - 60) / n * 1.05) : Math.min(76, (l - 60) / t.length * 1.55); x.font = `700 ${px}px "Avenir Next","Segoe UI",Arial`;
       lettres.forEach((q, j) => { const X = a + l / 2, Y = vertical ? b + 34 + (h - 68) * (j + .5) / n : b + h / 2 + 3; x.shadowBlur = 20; x.fillStyle = k; x.fillText(q, X, Y); x.shadowBlur = 5; x.fillStyle = C(k).lerp(C('#ffffff'), .62).getStyle(); x.fillText(q, X, Y); }); x.restore(); });
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+    const t = jetable(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const enseignes = (liste, vertical) => {
     const col = vertical ? 8 : 4, lig = vertical ? 2 : 4, g = new THREE.PlaneGeometry(1, 1, vertical ? 1 : 6, 1), off = new Float32Array(liste.length * 4), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: planche(vertical), side: THREE.DoubleSide }), liste.length); if (LIBRE) CYCLE.lampe(m.material, .13);
     liste.forEach((e, i) => { off.set([e.n % col / col, 1 - (Math.floor(e.n / col) + 1) / lig, rnd(), e.sag ?? 0], i * 4); m.setMatrixAt(i, m4.compose(v1.set(e.x, e.y, e.z), qt.setFromAxisAngle(HAUT, e.ry), v2.set(e.l, e.h, 1))); }); g.setAttribute('dec', new THREE.InstancedBufferAttribute(off, 4));
@@ -4500,7 +4532,7 @@ function decorVille() {
      Tout un secteur tient dans deux maillages (le gros œuvre, vu de loin ; les barreaux, de près), à faces tournées vers l'extérieur seulement. */
   if (LIBRE) {
     const TA = [170, 110], S = SEG_FACADE, MINI = prefs.qualite === 'faible', al = hasard(2625), un = (t) => t[Math.floor(al() * t.length)], T = [new Map(), new Map()], teintes = new Map(), rgb = (c) => teintes.get(c) ?? teintes.set(c, C(c).toArray().map((v) => Math.sqrt(v) * 255)).get(c); let L = null;
-    const secteur = (k, x, z) => { const c = Math.floor(x / TA[k]) + ':' + Math.floor(z / TA[k]); L = T[k].get(c) ?? T[k].set(c, { p: [], n: [], c: [], i: [] }).get(c); };
+    const secteur = (k, x, z) => { const c = Math.floor(x / TA[k]) + ':' + Math.floor(z / TA[k]); L = T[k].get(c) ?? T[k].set(c, { p: new Pile(Float32Array), n: new Pile(Int8Array), c: new Pile(Uint8ClampedArray), i: new Pile(Uint32Array) }).get(c); };
     const face = (P, nx, ny, nz, c, e = 1) => { const b = L.p.length / 3, k = rgb(c); for (const q of P) { L.p.push(q[0], q[1], q[2]); L.n.push(nx * 127, ny * 127, nz * 127, 0); L.c.push(k[0] * e, k[1] * e, k[2] * e, 255); }
       const [A, B, D] = P, ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = D[0] - A[0], vy = D[1] - A[1], vz = D[2] - A[2], s = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz; L.i.push(...(s > 0 ? [b, b + 1, b + 2, b, b + 2, b + 3] : [b, b + 2, b + 1, b, b + 3, b + 2])); };
     /** Contour d'un bloc, courbes comprises : points du monde dans l'ordre, et décalage vers l'extérieur en chacun. devant : la rue seule. */
@@ -4559,8 +4591,8 @@ function decorVille() {
     const nuitRelief = (s) => { s.vertexShader = greffe(greffe(greffe(s.vertexShader, '#include <common>', '#include <common>\nvarying float vH;'), '#include <begin_vertex>', '#include <begin_vertex>\n  vH = position.y;'), '#include <color_vertex>', '#include <color_vertex>\n vColor.rgb *= vColor.rgb;');
       s.fragmentShader = greffe(greffe(s.fragmentShader, '#include <common>', '#include <common>\nvarying float vH;'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float v = max(vH, 0.); totalEmissiveRadiance += uNuit * diffuseColor.rgb * (vec3(1.45, .98, .62) * exp(-v / 9.) * .55 + vec3(.35, .33, .52) * (.06 + .40 * exp(-v / 26.))); }'); }; nuitRelief.cle = 'reliefCite';
     const mat = matiere(new THREE.MeshLambertMaterial({ vertexColors: true }), {}, nuitRelief); let tri = 0;
-    T.forEach((M, k) => { for (const L of M.values()) { if (!L.i.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L.p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(L.n), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(Uint8ClampedArray.from(L.c), 4, true)); g.setIndex(L.i); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat), { center: q } = g.boundingSphere; m.receiveShadow = true; scene.add(m); tri += L.i.length / 3; if (k) lots.push({ m, geo: {}, ombre: false, taille: TA[1], n: 1, type: 'menu', x: q.x, y: q.y, z: q.z }); } });
-    CITE.relief = { balcons: nbB, triangles: tri, maillages: T[0].size + T[1].size };
+    T.forEach((M, k) => { for (const L of M.values()) { if (!L.i.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(L.p.fin(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(L.n.fin(), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(L.c.fin(), 4, true)); { const I = L.i.fin(); g.setIndex(new THREE.BufferAttribute(g.attributes.position.count > 65535 ? I : Uint16Array.from(I), 1)); } g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat), { center: q } = g.boundingSphere; m.receiveShadow = true; scene.add(m); tri += L.i.length / 3; if (k) lots.push({ m, geo: {}, ombre: false, taille: TA[1], n: 1, type: 'menu', x: q.x, y: q.y, z: q.z }); } });
+    CITE.relief = { balcons: nbB, triangles: tri, maillages: T[0].size + T[1].size }; L = null; for (const M of T) M.clear();
   }
   /* ---------- Ornements d'Élevée : balcons, stores, climatiseurs, cadres d'enseignes, câbles, affiches, déchets ---------- */
   if (LIBRE && BEAU) {
@@ -6591,7 +6623,7 @@ function carrosserie(type, L, W, H, nu) {
     x.setTransform(N / L, 0, 0, -N / 2 / H, N / 2, N); bande([[-a, .74], [a, .64], [a, .52], [-a, .60]], BLEU); bande([[-a, .59], [a, .51], [a, .48], [-a, .555]], RGE); bande([[-1.5, .60], [-.9, .575], [-.55, .97], [-1.15, .97]], BLEU); bande([[-.85, .572], [-.72, .567], [-.37, .97], [-.50, .97]], RGE);
     for (const [av, y, t] of [[1, .80, .15], [0, .87, .15]]) { x.setTransform((av ? 1 : -1) * N / 4 / demi, 0, 0, -N / 2 / H, av ? N / 4 : N * .75, N / 2); if (av) bande([[-.8, .8], [.8, .8], [.8, .76], [-.8, .76]], BLEU); else bande([[-w, .47], [w, .47], [w, .40], [-w, .40]], RGE); x.save(); x.translate(0, av ? .84 : 1.085); x.scale((av ? 1 : -1) * t / 100, -t / 100); x.fillStyle = BLEU; x.font = '800 100px "Segoe UI", Arial'; x.textAlign = 'center'; x.fillText('POLICE', 0, 0); x.restore(); }
   }
-  const [masque, feux, livree] = toiles.map((x) => { const t = new THREE.CanvasTexture(x.canvas); t.anisotropy = BEAU ? 8 : 2; return t; });
+  const [masque, feux, livree] = toiles.map((x) => { const t = jetable(new THREE.CanvasTexture(x.canvas)); t.anisotropy = BEAU ? 8 : 2; return t; });
   while (passages.length < 2) passages.push([99, .1]);
   if (livree) livree.colorSpace = THREE.SRGBColorSpace;
   return { geos, masque, feux, livree, passages, cadre: new THREE.Vector4(L, H, demi, w + .012) };
@@ -7373,7 +7405,7 @@ const son = (() => {
   /** Oublie les morceaux décodés qui ne servent plus : trois au plus en plus de la poursuite. */
   function ranger(garde) {
     const L = Object.keys(disques).filter((k) => MORCEAUX[k] && disques[k].b && !garde.has(k)).sort((a, b) => disques[a].t - disques[b].t); let total = 0; for (const k in disques) if (disques[k].b) total += disques[k].b.duration;
-    for (const k of L) { if (total < 130) break; total -= disques[k].b.duration; delete disques[k]; }
+    for (const k of L) { if (total < 90) break; total -= disques[k].b.duration; delete disques[k]; }
   }
   /** Lance un morceau en boucle, ou une seule fois s'il n'a pas de durée de boucle. */
   function lancer(nom, vers_, quand = 0, pos = 0) {
@@ -7612,7 +7644,7 @@ const GENS = !LIBRE ? null : await (async () => {
   const [B, iV, iT] = await Promise.all([epingleFichier('modeles/personnages.bin').then((b) => b.arrayBuffer()), lire('visages'), lire('tissus')]), D = new DataView(B), l = D.getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, l)));
   const T = 512, NT = prefs.qualite === 'faible' ? 256 : 512, c = nouvelleToile(), x = c.getContext('2d'); c.width = c.height = T;
   const tuile = (i, k, co, n) => { x.drawImage(i, (k % co) * T, Math.floor(k / co) * T, T, T, 0, 0, n, n); return x.getImageData(0, 0, n, n).data; };
-  const couches = (D_, n, p) => { const t = new THREE.DataArrayTexture(D_, n, n, p); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t; };
+  const couches = (D_, n, p) => { const t = new THREE.DataArrayTexture(D_, n, n, p); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return jetable(t); };
   /* Une tuile lue de haut en bas : on la retourne en l'écrivant, v = 0 en bas. */
   const ranger = (S, sc, D_, n, k, dc) => { for (let y = 0; y < n; y++) { let a = (n - 1 - y) * n * 4 + sc, b = (k * n + y) * n * 4 + dc; for (let i = 0; i < n; i++, a += 4, b += 4) D_[b] = S[a]; } };
   const V = new Uint8Array(T * T * 4 * 8), G = new Uint8Array(NT * NT * 4 * h.n).fill(128);
@@ -9875,7 +9907,7 @@ const libre = !LIBRE ? null : (() => {
     caseP('tele', 256, 144, (c) => { const g = c.createLinearGradient(0, 0, 0, 144); g.addColorStop(0, '#1a2a5e'); g.addColorStop(.55, '#ff7a4a'); g.addColorStop(1, '#2a1230'); c.fillStyle = g; c.fillRect(0, 0, 256, 144); c.fillStyle = '#ffd36a'; c.beginPath(); c.arc(128, 78, 22, 0, 7); c.fill(); c.fillStyle = '#140a1c'; for (let i = 0; i < 20; i++) c.fillRect(i * 13, 84 - h_() * 36, 11, 80); });
     caseP('tableau', 220, 300, (c) => { c.fillStyle = '#efe6d3'; c.fillRect(0, 0, 220, 300); for (const [x, y, r, o] of [[80, 110, 62, '#d8573a'], [140, 170, 50, '#1f4f6b'], [110, 230, 34, '#e0a83a']]) { c.fillStyle = o; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); } });
     caseP('panorama', 800, 412, (c) => { const g = c.createLinearGradient(0, 0, 0, 412); g.addColorStop(0, '#6f97c4'); g.addColorStop(.7, '#f0c79a'); g.addColorStop(1, '#d9977a'); c.fillStyle = g; c.fillRect(0, 0, 800, 412); for (let q = 0; q < 3; q++) for (let i = 0; i < 22; i++) { const w = 26 + h_() * 50, h = 70 + h_() * (200 - q * 30), x = h_() * 800; c.fillStyle = ['#a78f94', '#6d6474', '#3a3a4a'][q]; c.fillRect(x, 412 - h, w, h); c.fillStyle = `rgba(255,214,140,${.25 + q * .2})`; for (let a = 6; a < w - 8; a += 11) for (let b = 10; b < h; b += 15) if (h_() < .35) c.fillRect(x + a, 412 - h + b, 5, 7); } });
-    const matPlanche = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshBasicMaterial({ map: t }); m.color.setScalar(1.25); return m; }, matP = matPlanche(pl);
+    const matPlanche = (c) => { const t = jetable(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshBasicMaterial({ map: t }); m.color.setScalar(1.25); return m; }, matP = matPlanche(pl);
     /* Seconde planche : les commerces à braquer */
     const pl2 = planche(), CASES2 = CASES, SIG = [['bijouterie', 'AURÉLISE', '#0f2a25', '#ffe2a0', 'bijou'], ['banque', 'CRÉDIT DU PHARE', '#e9e5da', '#1f4438', 'banque'], ['pharmacie', 'PHARMACIE', '#f2f7f4', '#1f8a57', 'gelule'], ['pizzeria', 'PIZZERIA BRASÉA', '#8c1f16', '#fff0d0', 'pizza'], ['bar', 'LE TREMPLIN', '#160c22', '#ff7ad0', 'verre'], ['electro', 'ÉLECTRO LUCIOLE', '#0d1a2c', '#7ad8ff', 'ecran'], ['fleuriste', 'FLEURS MIRABELLE', '#f7e6ec', '#3a6b40', 'fleur'], ['boulangerie', 'BOULANGERIE AMBRE', '#5a3418', '#ffe0a8', 'pain'], ['tabac', 'TABAC · PRESSE', '#a32a1c', '#fff1dc', 'journal']];
     for (const [n, t, f, c, g] of SIG) caseP('E:' + n, 1000, 128, texte(t, f, c, g)); for (const [t, f, c] of [['GUICHET', '#23443a', '#f3efe0'], ['PRESSE', '#f2ede0', '#a32a1c'], ['OUVERT', '#0f2a1c', '#8dffb0']]) caseP(t, 336, 62, texte(t, f, c));
@@ -11547,7 +11579,7 @@ const libre = !LIBRE ? null : (() => {
     /** S'éloigner d'un endroit. */
     partir(E, m, c) { const d = dist(E, c); m.but = null; m.texte = `${E.mot} (${Math.round(d)} sur ${E.d} m)`; if (d >= E.d) avancerEtape(m); },
     /** Vrai braquage d'un magasin : vitrines ou coffre. */
-    magasin(E, m) { const L = LIEUX[E.n], M = L.mag; if (!m.pose) { m.pose = true; rouvrir(); if (E.discret) sac.brouilleur = (sac.brouilleur ?? 0) + 1; } m.but = L; const la = ici === M; if (E.coffre && M.coffre) { m.texte = !la ? E.mot : M.coffre.vide ? 'Coffre vidé' : M.coffre.force ? 'Reste devant le coffre, puis entre dedans' : M.panique || M.phase !== 'calme' ? 'Va ouvrir le coffre, au fond' : 'Sors une arme et tiens les gens en joue'; if (M.coffre.vide) avancerEtape(m); } else { const n = M.vitrines.filter((v) => v.casse).length, b = Math.min(E.vitrines ?? 4, M.vitrines.length); m.texte = la ? `Arme en main, casse les vitrines (${n} sur ${b})` : E.mot; if (n >= b) avancerEtape(m); } },
+    magasin(E, m) { const L = LIEUX[E.n], M = L.mag; if (!m.pose) { m.pose = true; rouvrir(); if (E.discret) sac.brouilleur = (sac.brouilleur ?? 0) + 1; } m.but = L; const la = ici === M; if (E.coffre && M.coffre) { m.texte = !la ? E.mot : M.coffre.vide ? 'Coffre vidé' : M.coffre.force ? 'Reste devant le coffre, puis entre dedans' : M.panique || M.phase !== 'calme' ? 'Va ouvrir le coffre, au fond' : 'Sors une arme et tiens les gens en joue'; if (M.coffre.vide) avancerEtape(m); } else { const n = M.vitrines.filter((v) => v.casse).length, b = Math.min(E.vitrines ?? 4, M.vitrines.length); m.texte = la ? `Arme en main, casse les vitrines (${n} sur ${b})` : E.mot; if ((b || M.fait) && n >= b) avancerEtape(m); } },
     /** Question posée au joueur ; chaque option peut ajouter des étapes. */
     choix(E, m) { m.but = null; m.texte = ''; if (ouverte || tD > 0) return; demander(E.titre, E.texte, E.options, (o) => { if (mission !== m) return; if (o.k !== undefined) { sac.choix[E.k] = o.k; sale = true; } const L = o.f?.(m); if (L?.length) m.etapes.splice(m.k + 1, 0, ...L); avancerEtape(m); }); },
   };
@@ -11642,10 +11674,13 @@ const libre = !LIBRE ? null : (() => {
   function lancerCasse(C) {
     if (mission || PO.etoiles) { annoncer(mission ? 'Finis d\'abord ta mission' : 'Sème d\'abord la police'); return; } demander(C.nom, 'Comment on s\'y prend ?', C.facons.map(([nom, detail], k) => ({ nom, detail, k })), ({ k: F }) => {
       const E = Object.keys(EQUIPE).filter(equipier), duos = [{ nom: 'Seul', detail: 'tout le butin pour toi', L: [] }, ...E.map((k) => ({ nom: EQUIPE[k].nom, detail: `${EQUIPE[k].detail} ; sa part : ${partE[k] * 100} %`, L: [k] }))]; if (E.length > 1) duos.push({ nom: 'Toute l\'équipe', detail: `${E.slice(0, FIDELES).map((k) => EQUIPE[k].nom).join(', ')} ; leurs parts : ${Math.round(E.slice(0, FIDELES).reduce((s, k) => s + partE[k], 0) * 100)} %`, L: E.slice(0, FIDELES) });
-      const partir_ = ({ L }) => { congedierInvites(); for (const p of [...allies]) if (!L.includes(p.cle)) congedier(p.cle); for (const k of L) inviter(k); cadeaux(); const n = etatC(C).n, prime = Math.round(C.butin * C.facons[F][2] * (n ? .6 : 1) * (1 - L.reduce((s, k) => s + partE[k], 0)) / 50) * 50;
-        lancerEtapes(C.nom, prime, C.final(F), { genre: 'Braquage', sous: `Ta part : ${EURO(prime)}`, ico: C.ico, sansPolice: true, casse: C.k, motFin: 'Coup réussi', gagne() { const e = etatC(C); e.n++; e.p = []; for (const k of L) monterDeNiveau(k); respecter(80 + CASSES.indexOf(C) * 45); const i = CASSES.indexOf(C) + 1; if (n === 0 && CASSES[i]) notifier(`Nouveau coup : ${CASSES[i].nom}`); } }); };
+      const partir_ = ({ L }) => finalCasse(C, F, L);
       if (E.length) demander(C.nom, 'Qui vient avec toi ?', duos.slice(0, 7), partir_); else partir_({ L: [] });
     });
+  }
+  function finalCasse(C, F, L) {
+      congedierInvites(); for (const p of [...allies]) if (!L.includes(p.cle)) congedier(p.cle); for (const k of L) inviter(k); cadeaux(); const n = etatC(C).n, prime = Math.round(C.butin * C.facons[F][2] * (n ? .6 : 1) * (1 - L.reduce((s, k) => s + partE[k], 0)) / 50) * 50;
+        lancerEtapes(C.nom, prime, C.final(F), { genre: 'Braquage', sous: `Ta part : ${EURO(prime)}`, ico: C.ico, sansPolice: true, casse: C.k, motFin: 'Coup réussi', gagne() { const e = etatC(C); e.n++; e.p = []; for (const k of L) monterDeNiveau(k); respecter(80 + CASSES.indexOf(C) * 45); const i = CASSES.indexOf(C) + 1; if (n === 0 && CASSES[i]) notifier(`Nouveau coup : ${CASSES[i].nom}`); } });
   }
   const itin = (P) => () => { fermer(); dest = { x: P.x, z: P.z }; planRoute(); }; let casseVu = -1;
   const pageCasses = () => {
@@ -13158,6 +13193,51 @@ const libre = !LIBRE ? null : (() => {
     cadrer(); dessinerVoitures(dt); const L = [], selle = pilote(); if (H.visible) L.push(H); if (selle) croupeStop(L); const c = camera.position, portee = [170, 120, 90][cadence.charge]; for (const p of passants) if (Math.abs(p.x - c.x) + Math.abs(p.z - c.z) < portee && dansLeCadre(p.x, p.y + 1, p.z, 2.5)) L.push(p); for (const p of L) eclairer(p); foule.afficher(L, dt, c.x, c.z); dessinerObjets(L); majBetes(L, dt); voirMagasins(); poserArme(); armerAgents(L); if (selle) H.visible = false; majGyros();
     flash.visible = flash.material.opacity > .05; flash.material.opacity *= Math.exp(-24 * dt); eclair.intensity *= Math.exp(-30 * dt); if (traits.m.visible) { let v = 0; for (let i = 0; i < TR_ * 2; i++) { traits.col[i * 4 + 3] *= Math.exp(-22 * dt); v = Math.max(v, traits.col[i * 4 + 3]); } traits.m.visible = v > .02; traits.g.attributes.position.needsUpdate = traits.g.attributes.color.needsUpdate = true; }
   }
+  /* ---------- Reprendre au même endroit (27.7) ----------
+     Toutes les deux secondes, le jeu note où en est le joueur : place, véhicule, santé, mission et étape. Si la page est rechargée, tout est remis en place.
+     Une mission contient des fonctions, qui ne s'enregistrent pas : on garde sa recette (comment la relancer), puis l'étape, les lieux et le temps restant. */
+  { const tagger = (r, f) => { const a = mission; f(); if (mission && mission !== a) mission.recette = r; };
+    { const f = lancerMission; lancerMission = () => tagger(['mission'], f); } { const f = lancerHistoire; lancerHistoire = () => tagger(['histoire', sac.histoire], f); } { const f = lancerContrat; lancerContrat = (C) => tagger(['contrat', C.k], () => f(C)); }
+    { const f = prendreQuartier; prendreQuartier = (Q) => tagger(['quartier', Q.num], () => f(Q)); } { const f = defendreQuartier; defendreQuartier = (Q) => tagger(['riposte', Q.num], () => f(Q)); } { const f = lancerPrep; lancerPrep = (C, i) => tagger(['prep', C.k, i], () => f(C, i)); }
+    { const f = finalCasse; finalCasse = (C, F, L) => tagger(['casse', C.k, F, L], () => f(C, F, L)); } { const f = lancerCourse; lancerCourse = (n, k) => tagger(['course', n, k], () => f(n, k)); } for (const B of BOULOTS) { const f = B.f; B.f = () => tagger(['boulot', B.k], () => f.call(B)); } }
+  const RELANCES = { mission: () => lancerMission(), histoire: (n) => { if (sac.histoire === n) lancerHistoire(); }, contrat: (k) => lancerContrat(CONTRATS.find((C) => C.k === k)), quartier: (n) => prendreQuartier(QUARTIERS.find((Q) => Q.num === n)), riposte: (n) => defendreQuartier(QUARTIERS.find((Q) => Q.num === n)), prep: (k, i) => lancerPrep(CASSES.find((C) => C.k === k), i), casse: (k, F, L) => finalCasse(CASSES.find((C) => C.k === k), F, L), course: (n, k) => lancerCourse(n, k), boulot: (k) => BOULOTS.find((B) => B.k === k).f() };
+  const simples = (o, sauf) => { const r = {}; for (const k in o) { const v = o[k]; if (!sauf?.test(k) && (typeof v === 'number' ? isFinite(v) : typeof v === 'string' || typeof v === 'boolean')) r[k] = v; } return r; }, point = (p) => p && isFinite(p.x) && isFinite(p.z) ? { x: p.x, z: p.z, ...(isFinite(p.y) ? { y: p.y } : {}) } : null;
+  const PASSAGER = /^(etat|phase|v|vx|vy|vz|vr|a|feu|tombe|sirene|bloque|choc|panique|clig|frein|braq|roue|warning|volee|perdu|tg|penche)$/; let autoVue = null, instant = null;
+  function photoAuto(e) { return { q: e.perso ? 'perso' : e.mien ? 'scooter' : flotteE.includes(e) ? flotteE.indexOf(e) : 'autre', P: simples(e, PASSAGER), c: '#' + e.coul.getHexString(), g: e.aMoi ? sac.garage.indexOf(e.aMoi) : -1, r: e.volee ? e.volee - horloge : null, sol: e.sol }; }
+  function photoMission(m) {
+    if (!m?.recette) return m ? { perdue: m.titre } : null; const ma = m.voiture ?? m.auto, r = { r: m.recette, titre: m.titre, type: m.type, temps: m.temps, but: point(m.but), k: m.k, i: m.i, pose: !!m.pose, M: simples(m, /^(type|titre|prime|k|i|temps|chrono|pose|reste|tE|combat|texte)$/), L: {}, prime: m.prime, reste: m.reste, sienne: !!volant && volant === ma };
+    for (const k of ['lieuFin', 'lieu']) if (point(m[k])) r.L[k] = point(m[k]); if (m.etapes) r.E = m.etapes.map((S) => typeof S === 'object' && S ? { t: S.t, ...simples({ x: S.x, z: S.z, cap: S.cap, duree: S.duree }), ...(Array.isArray(S.pts) && S.pts.every(point) ? { pts: S.pts.map(point) } : {}) } : null); return r;
+  }
+  function photographier() {
+    if (sale) { sale = false; sauver(); } if (volant) autoVue = volant; if (etatH.fin || H.entree || H.voile || H.nage || VIEV.mj) return instant; const c = piece ? piece.porte : volant ?? H; if (!isFinite(c.x + c.z)) return instant;
+    const e = volant ?? (autoVue && autoVue.etat === 'gare' && gares.includes(autoVue) && dist(autoVue, c) < 150 ? autoVue : null);
+    return instant = { H: { x: c.x, z: c.z, cap: volant ? volant.cap : H.cap }, lacet: vue.lacet, vie: etatH.vie, gilet: etatH.gilet, casier, heure: CYCLE.heure, dest: dest && { x: dest.x, z: dest.z }, auto: e && photoAuto(e), dedans: !!volant, mission: photoMission(mission) };
+  }
+  function reprendreAuto(S) {
+    const A = S.auto, P = A.P; let e = A.q === 'perso' ? (sac.auto === null ? null : perso) : A.q === 'scooter' ? monScooter : typeof A.q === 'number' ? flotteE[A.q] : null;
+    if (!e) { if (A.q !== 'autre') return; if (P.engin) e = nouvelEngin(P.engin, P.x, P.z, P.cap, A.c); else e = neuve(P.type, P.x, P.z, P.cap); Object.assign(e, P); e.coul.set(A.c); if (A.g >= 0 && sac.garage[A.g]) e.aMoi = sac.garage[A.g]; if (A.r !== null) e.volee = horloge + Math.max(.1, A.r); }
+    for (const T of [gares, mobiles]) for (let i = T.length - 1; i >= 0; i--) if (T[i] !== e && !T[i].perso && !T[i].mien && !flotteE.includes(T[i]) && dist(T[i], P) < 5) T.splice(i, 1);
+    Object.assign(e, { x: P.x, z: P.z, cap: P.cap, y: surEau(e) ? profond(P.x, P.z, 0) ?? 0 : CITE.sol(P.x, P.z), etat: 'gare', phase: -1, v: 0, vx: 0, vz: 0, vr: 0, sante: P.sante ?? 100, feu: 0, tombe: false }); if (e.engin) e.alt = e.y; if (!gares.includes(e)) gares.push(e); autoVue = e; if (!S.dedans) return; embarquer(e); cam.recaler = true;
+    if ((e.engin === 'helico' || enAvion(e)) && P.alt > e.y + 2) { e.alt = e.y = auto.y = P.alt; e.pale = 1; e.vy = 0; if (enAvion(e) && !A.sol) { Object.assign(e, { sol: false, vs: 0, tVol: 9, tour: null, dos: false }); e.q.setFromEuler(new THREE.Euler(0, P.cap, 0)); auto.vLong = AILES[e.engin].vc; } }
+  }
+  function reprendreMission(M) {
+    if (M.perdue) { annoncer(`« ${M.perdue} » est à relancer`); return; } RELANCES[M.r[0]](...M.r.slice(1)); const m = mission; if (!m) return; parlerD(null, 1);
+    if (m.type === 'course' || m.type !== M.type) return;
+    if (!m.etapes) {
+      if (m.type === 'tour') { Object.assign(m, M.M, { temps: M.temps, reste: M.reste, but: M.but ?? m.but }); if (m.parti) m.texte = 'Passe tous les repères'; } else if (m.type === 'gang' && M.but) m.but = M.but;
+      else if (m.type === 'livraison' && M.sienne && volant && M.L.lieu) Object.assign(m, { auto: volant, phase: 1, lieu: M.L.lieu, but: M.L.lieu, prime: M.prime, temps: Math.max(30, M.temps), texte: 'Livre-la sur la place jaune' }); planRoute(); return;
+    }
+    Object.assign(m, M.M, M.L); m.prime = M.prime; M.E.forEach((v, j) => { const S = m.etapes[j]; if (v && S && typeof S === 'object' && S.t === v.t) for (const k in v) if (k !== 't' && k in S) S[k] = k === 'pts' ? v.pts.map((p, n) => ({ ...S.pts[n], ...p })) : v[k]; });
+    let k = Math.max(0, Math.min(M.k, m.etapes.length - 1)); const E = m.etapes[k]; if (M.sienne && volant) m.voiture = volant; else if (E?.t === 'livrer') while (k > 0 && m.etapes[k].t !== 'prendre') k--; if (E?.t === 'semer' && M.pose && !E.force && k < m.etapes.length - 1) k++;
+    if (k !== m.k) { m.k = k - 1; avancerEtape(m); } if (mission !== m) return; if (k === M.k && m.e.pts && M.i < m.e.pts.length) { m.i = M.i; m.but = m.e.pts[m.i]; } if (m.chrono && k === M.k) m.temps = Math.max(25, M.temps); fileD.length = 0; planRoute();
+  }
+  function remettreIci(S) {
+    instant = S; Object.assign(H, { x: S.H.x, z: S.H.z, cap: S.H.cap }); H.y = H.solY = CITE.sol(H.x, H.z); if (!S.dedans) degager(H, .4, false); Object.assign(vue, { lacet: S.lacet, x: H.x, y: H.y, z: H.z, fondu: 1 }); CYCLE.regler(S.heure);
+    for (const T of [mobiles, passants]) for (let i = T.length - 1; i >= 0; i--) if (dist(T[i], H) < 6) T.splice(i, 1);
+    if (S.auto) reprendreAuto(S); etatH.vie = Math.max(35, S.vie); etatH.gilet = S.gilet; if (!volant && S.casier && possede(S.casier)) choisirCase(S.casier);
+    if (S.mission) try { reprendreMission(S.mission); } catch (e) { console.warn('Mission non reprise :', e); mission = null; annoncer(`« ${S.mission.titre} » est à relancer`); }
+    if (S.dest && !mission) { dest = S.dest; planRoute(); } lent = 9; gerer(); majMode();
+  }
   function installer() {                                    // remet la ville dans son état de départ
     if (volant) { volant.etat = 'libre'; volant = null; } mobiles.length = passants.length = 0; Object.assign(perso, DEPART, { etat: 'gare', phase: -1, v: 0, vx: 0, vz: 0, vr: 0, braq: 0, y: 0 }); for (const g of gares) if (g.etat === 'gare') g.phase = -1;
     Object.assign(H, DEPART_H, { v: 0, chute: 0, etat: null, geste: null, entree: null, visible: true, air: false, arme: false, vise: 0, pret: false }); H.y = H.solY = CITE.sol(H.x, H.z); Object.assign(vue, { lacet: H.cap + .15, tang: -.10, x: H.x, y: H.y, z: H.z, fondu: 1, repos: 9 }); casier = 0; remettreVie(); VIEV?.installer(); finirCa(''); freiner = false; if (sac.depart && LIEUX[sac.depart]) { const P = LIEUX[sac.depart]; Object.assign(H, { x: P.x + 1.6, z: P.z + 1.6 }); degager(H, .4, false); H.y = H.solY = CITE.sol(H.x, H.z); Object.assign(vue, { x: H.x, y: H.y, z: H.z }); const Q = placeRoute(H); if (Q) Object.assign(perso, { x: Q.x, z: Q.z, cap: Q.cap, y: CITE.sol(Q.x, Q.z) }); garerScooter(placeIci()); }
@@ -13166,6 +13246,7 @@ const libre = !LIBRE ? null : (() => {
     cam.dir2 = null; for (let k = 0; k < NB_VOITURES * 2; k++) if (mobiles.length < budget(H)) apparaitre(true); for (const P of POSTES) { P.qui = null; P.libreA = 0; } majPostes(true); const deja = passants.length; for (let k = 0; k < NB_PASSANTS * 3; k++) if (passants.length - deja < cibleP()) { const h = al(); if (h < (presMer(H) ? .7 : .2) && promeneur(true)) continue; if (h > .88) bavards(true); else peupler(true); } lent = 9; gerer(); majFeux(); majMode();
   }
   return {
+    photographier, remettreIci,
     bord, rueAuHasard, auBord, reputation, noter: noterLieu, phraseVendeur, prixPour, tarifer, refuse, delaiAlarme, accueillir, EV, RU, declencher, finirEv: clore, figurants, repl, quartierIci,
     /** Poussée du nitro, de 0 à 1 : elle monte d'un coup et s'éteint en douceur. */
     get pousse() { return boost > 0 ? Math.min(1, boost * 2.5) : 0; }, effetsTrafic, solSous,
@@ -13323,9 +13404,9 @@ let aaActuel = null, envCible = null, lisseRefuse = false;
 const compilerSans = (R, ...a) => new Promise((ok) => { const M = R.compile(...a), voir = () => { for (const m of M) { const p = R.properties.get(m).currentProgram; if (!p || p.isReady()) M.delete(m); } if (M.size) setTimeout(voir, 10); else ok(); }; setTimeout(voir, 10); });
 
 /** Élevée est trop lourde ici : le jeu repart tout seul en Moyenne, au même endroit. */
-let secouru = false, preparation = Promise.resolve(), enPreparation = false;
+let raisonFin = null, secouru = false, preparation = Promise.resolve(), enPreparation = false;
 function secourir(raison, alleger = true) {
-  if (secouru) return; secouru = true; const avant = prefs.qualite; if (alleger && avant !== 'faible') prefs.qualite = avant === 'elevee' ? 'moyenne' : 'faible'; sauver();
+  if (secouru) return; secouru = true; raisonFin = raison; const avant = prefs.qualite; if (alleger && avant !== 'faible') prefs.qualite = avant === 'elevee' ? 'moyenne' : 'faible'; sauver();
   relancer({ reprise: enPartie() ? { s: auto.sol.s, lat: auto.sol.lat ?? 0, temps } : null, note: alleger ? `${raison} : le jeu continue en qualité ${prefs.qualite === 'moyenne' ? 'Moyenne' : 'Faible'}.` : raison }, alleger ? 'Un instant, le jeu s\'allège…' : 'Un instant, le jeu revient…');
 }
 /** Retour dans le jeu (raccourci rouvert, autre application) : si le téléphone a gardé la mémoire graphique, l'image est morte et on relance. */
@@ -13339,6 +13420,7 @@ function appliquerQualite() {
   // Et quand la scène a sa propre image (« lisse » ou « post »), la page n'a besoin ni de profondeur ni de pochoir : autant de mémoire et de recopie en moins (26.31).
   const propre = (q.lisse || q.post) && !lisseRefuse, aaPage = (q.aa && !q.lisse ? 'aa' : '') + (propre ? '' : 'prof');
   if (!rendu || aaActuel !== aaPage) {
+    if (rendu && rendues.n) { preparation = new Promise(() => {}); relancer({ reprise: enPartie(), pause: true }, 'Un instant, l\'image change…'); return; }      // les images de la ville ne sont plus que dans l'ancienne carte graphique
     if (rendu) {
       post.liberer(); envCible.dispose(); soleil.shadow.map?.dispose(); soleil.shadow.map = null;
       rendu.dispose(); rendu.forceContextLoss(); rendu.domElement.remove();
@@ -13360,7 +13442,7 @@ function appliquerQualite() {
     rendu.outputColorSpace = THREE.SRGBColorSpace;
     document.body.prepend(rendu.domElement);
     // Un téléphone peut reprendre la mémoire graphique en arrière-plan : on reconstruit le rendu au retour
-    rendu.domElement.addEventListener('webglcontextrestored', () => { if (secouru) return; aaActuel = null; appliquerQualite(); preparation.then(() => { if (fini.signal.aborted || secouru) return; $('#message').hidden = true; dernier = performance.now(); }).catch(() => { if (!fini.signal.aborted) secourir('Le jeu est de retour après une pause.', false); }); }, { signal: fini.signal });
+    rendu.domElement.addEventListener('webglcontextrestored', () => { if (secouru) return; if (rendues.n) { if (!document.hidden) secourir('Le jeu est de retour après une pause.', false); return; } aaActuel = null; appliquerQualite(); preparation.then(() => { if (fini.signal.aborted || secouru) return; $('#message').hidden = true; dernier = performance.now(); }).catch(() => { if (!fini.signal.aborted) secourir('Le jeu est de retour après une pause.', false); }); }, { signal: fini.signal });
     rendu.domElement.addEventListener('webglcontextlost', (e) => { if (e.target === rendu.domElement && !document.hidden && !secouru && performance.now() - dernierRetour > 1500) setTimeout(() => { if (!document.hidden && !fini.signal.aborted) secourir('La carte graphique a décroché'); }, 400); }, { signal: fini.signal });
     // Carte d'environnement : ciel avec soleil éblouissant, montagnes et route, filtrée par PMREM.
     // C'est elle qui se reflète dans le vernis, les vitres, les chromes et la glissière.
@@ -13658,7 +13740,7 @@ function prechauffer() {
       try { await compiler(cible_); if (mort()) return; if (post.actif) await post.preparer(attendre); if (mort()) return; } catch (e) { rendreLoin(); throw e; }
       for (const o of tri.pres) o.frustumCulled = false; post.rendre(0, false); for (const o of tri.pres) o.frustumCulled = true;
       if (post.actif) for (let k = 0; k < 6; k++) { await souffle(); if (mort()) return; post.amorcer(k); }
-      finirPlusTard(moi, mort, cible_);
+      rendues.ouvrir(); finirPlusTard(moi, mort, cible_);
     } finally { if (rendu === moi) enPreparation = false; }
   })();
 }
@@ -13729,7 +13811,7 @@ const occlusion = !LIBRE ? null : (() => {
     let D = null; if (tri && T.size > 3) {
       const L = [...T].sort((a, b) => a[1][5] - b[1][5]), rang = new Map(L.map(([k], j) => [k, j])), nb = new Uint32Array(L.length + 1); for (const k of tri) nb[rang.get(k) + 1]++; for (let j = 0; j < L.length; j++) nb[j + 1] += nb[j];
       const I = g.index, ou = nb.slice(), N = new (P.count > 65535 ? Uint32Array : Uint16Array)(tri.length * 3); tri.forEach((k, t) => { const u = ou[rang.get(k)]++ * 3; for (let j = 0; j < 3; j++) N[u + j] = I ? I.getX(t * 3 + j) : t * 3 + j; });
-      g.setIndex(new THREE.BufferAttribute(N, 1)); D = nb.map((v) => v * 3); T.clear(); for (const [k, b] of L) T.set(k, b); }
+      if (I?.array.length === N.length && I.array.constructor === N.constructor) { I.array.set(N); I.needsUpdate = true; } else { if (I) g.dispose(); g.setIndex(new THREE.BufferAttribute(N, 1)); } D = nb.map((v) => v * 3); T.clear(); for (const [k, b] of L) T.set(k, b); }
     if (!T.size) return; const B = new Float32Array(T.size * 5); let i = 0; for (const [x0, z0, x1, z1, h] of T.values()) { B.set([x0 - marge, z0 - marge, x1 + marge, z1 + marge, h + 1], i); i += 5; }
     let fin = 0; if (o.isInstancedMesh && !g.attributes.aC0) { if (!g.boundingSphere) g.computeBoundingSphere(); for (let k = 0; k < o.instanceMatrix.count; k++) { o.getMatrixAt(k, m4); fin = Math.max(fin, g.boundingSphere.radius * m4.getMaxScaleOnAxis()); } fin *= o.matrix.getMaxScaleOnAxis(); }      // rayon du plus gros exemplaire
     if (D) { o.onBeforeRender = poserTranche; o.onAfterRender = oterTranche; } objets.push({ o, D, fin, v: o.instanceMatrix?.version, B, V: Uint16Array.from({ length: T.size }, (_, k) => k), W: new Uint16Array(T.size), n: T.size, m: 0, s: signe(o) });
@@ -13982,10 +14064,13 @@ function lancerPartie() {
 }
 function quitter() {
   degats.toutNeuf(); traces.vider(); brume.vider(); etincelles.vider(); auto.spec = VOITURES[prefs.voiture]; libre.installer(); const P = libre.sac.auto === null ? libre.H : libre.perso;
-  Object.assign(auto, { x: P.x, z: P.z, lacet: P.cap, vx: 0, vz: 0, vLong: 0, roulis: 0, tangage: 0, braquage: 0 }); localiser(auto.x, auto.z, 0, auto.sol); auto.y = auto.sol.y; visuel.caler(); afficher('menu');
+  Object.assign(auto, { x: P.x, z: P.z, lacet: P.cap, vx: 0, vz: 0, vLong: 0, roulis: 0, tangage: 0, braquage: 0 }); localiser(auto.x, auto.z, 0, auto.sol); auto.y = auto.sol.y; visuel.caler(); if (etat !== 'menu') ici.oublier(); afficher('menu');
 }
 
 $('#limite').hidden = true; $('#hud').classList.add('libre');
+setInterval(() => { if (fini.signal.aborted || enRelance) return; try { ici.battre(etat, enPartie() ? libre.photographier() : null); } catch (e) { ici.erreur(e.message); } }, 2000);
+document.addEventListener('visibilitychange', () => { if (!enRelance) try { ici.battre(etat, enPartie() ? libre.photographier() : null); } catch { /* la dernière photo reste */ } }, { signal: fini.signal });
+addEventListener('pagehide', () => { if (!enRelance) ici.fermer('fermée'); }); addEventListener('pageshow', (e) => { if (e.persisted) ici.fermer(null); });
 
 function majOptions() {
   document.querySelectorAll('#qualite button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.q === prefs.qualite));
@@ -14020,14 +14105,14 @@ const rechargeable = async () => {
 /** Reconstruit le jeu : page rechargée si possible, sinon dans la même page. */
 let enRelance = false;
 function relancer(etape, texte) {
-  if (enRelance) return; enRelance = true; const recharge = rechargeable();
+  if (enRelance) return; enRelance = true; if (gele || !enPartie()) ici.oublier(); else try { ici.battre(etat, libre.photographier()); } catch { /* la dernière photo reste */ } ici.fermer(raisonFin ?? 'fermée'); const recharge = rechargeable();
   delete $('#chargement').dataset.avance; $('#message').textContent = texte; $('#message').hidden = false;
   setTimeout(async () => {
     const neuve = await recharge;
     fini.abort(); son.fermer(); textures.liberer?.();
     scene.traverse((o) => o.geometry?.dispose());
     post.liberer(); rendu.dispose(); rendu.forceContextLoss(); rendu.domElement.remove();
-    window.jeu = null;
+    if (window.jeu) window.jeu = null;
     for (const t of toiles_) { const c = t.deref(); if (c) c.width = c.height = 0; }
     if (neuve) try { sessionStorage.setItem('epingle-relance', JSON.stringify({ ...etape, texte, ville: true })); location.reload(); return; } catch { /* stockage plein : même page */ }
     window.epingleRelance = { ...etape, page: pageVierge };
@@ -14178,7 +14263,7 @@ courses superette superette2 superette3 armurerie2 armurerie3 atelier2 mode2 com
   let prete = null;                                          // partie lue, en attente de confirmation
   const demander = (p) => { prete = p; $('#s-choix').hidden = !!p; $('#s-confirmer').hidden = !p; if (p) { $('#s-nouvelle').textContent = resume(p); $('#s-actuelle').textContent = resume(prefs); $('#s-non').focus({ focusVisible: false }); } };
   const noter = (t, rate = false) => { dire.textContent = t; dire.classList.toggle('rate', rate); };
-  majPartie = () => { demander(null); noter(''); zone.value = ''; $('#s-resume').textContent = resume(prefs); $('#s-avant').hidden = !avant(); };
+  majPartie = () => { demander(null); noter(''); zone.value = ''; $('#s-resume').textContent = resume(prefs); $('#s-avant').hidden = !avant(); const L = ici.texte(); $('#s-journal').hidden = !L.length; $('#s-journal').innerText = 'Derniers redémarrages\n' + L.join('\n'); };
   $('#s-guide').onclick = () => { libre.revoirGuide(); noter('Elles reviennent dès que tu joues. Ta partie ne change pas.'); };
   $('#s-copier').onclick = async () => {
     sauver(); const code = coder(), fait = () => noter('Code copié. Colle-le dans une note ou un message pour le garder.'); let ok = false;
@@ -14534,18 +14619,17 @@ await choisirVoiture(prefs.voiture);
 majOptions();
 quitter();
 preparation.then(() => { if (fini.signal.aborted) return; $('#message').hidden = true; dernier = performance.now(); if (relance?.note) prevenir(relance.note); if (ESSAI) setTimeout(essai.lever, 9000); }).catch(() => { if (!fini.signal.aborted) secourir('Élevée n\'a pas pu démarrer'); });
-if (relance || location.hash.includes('jouer')) {                     // on arrive d'un changement de carte : la partie démarre
-  try { history.replaceState(null, '', location.hash.replace('-jouer', '')); } catch { /* sans importance */ }
-  if (!relance || relance.jouer || relance.reprise) lancerPartie();
-  if (relance?.reprise) {                                  // changement de qualité en pleine partie : on revient au même endroit, en pause
-    placer(relance.reprise.s, relance.reprise.lat);
-    temps = relance.reprise.temps; chronoLance = temps > 0; majModele(); majCamera(0, true); afficher('pause');
-  }
+{ const S = !relance || relance.reprise ? ici.lire() : null; ici.battre('menu', null);
+  if (relance || location.hash.includes('jouer')) try { history.replaceState(null, '', location.hash.replace('-jouer', '')); } catch { /* sans importance */ }
+  if (S) {                                                 // page rechargée en pleine partie : on revient au même endroit, en pause
+    lancerPartie(); let bon = true; try { libre.remettreIci(S); } catch (e) { bon = false; console.warn('Partie non reprise :', e); ici.erreur(e.message); ici.oublier(); quitter(); }
+    if (bon) { visuel.caler(); majModele(); majCamera(0, true); afficher('pause'); if (!relance?.note) preparation.then(() => prevenir('Ta partie reprend là où tu étais.')).catch(() => {}); }
+  } else if (relance && (relance.jouer || relance.reprise) || location.hash.includes('jouer')) lancerPartie();
 }
 requestAnimationFrame(image);
 
 // Outil de mise au point : ouvrir la page avec #debug pour inspecter l'état depuis la console
-if (location.hash.includes('debug')) window.jeu = { occlusion, confort, TYPES, robe, PARC, PLI, degats, modeles, quitter, afficher, sens, pad, bougerCamera, doigts, joy, cam, image, post, passer, pousseeManuelle, RAPPORTS, cadence, son, visuel, decor, auto, commandes, route, prefs, scene, camera, pasPhysique, placer, simuler, majCamera, majHud, choisirVoiture, lancerPartie, libre, foule, CITE, CYCLE, QR, PAYS, get rendu() { return rendu; }, get etat() { return etat; } };
+if (location.hash.includes('debug')) window.jeu = { rendues, ici, secourir, occlusion, confort, TYPES, robe, PARC, PLI, degats, modeles, quitter, afficher, sens, pad, bougerCamera, doigts, joy, cam, image, post, passer, pousseeManuelle, RAPPORTS, cadence, son, visuel, decor, auto, commandes, route, prefs, scene, camera, pasPhysique, placer, simuler, majCamera, majHud, choisirVoiture, lancerPartie, libre, foule, CITE, CYCLE, QR, PAYS, get rendu() { return rendu; }, get etat() { return etat; } };
 </script>
 </body>
 </html>
