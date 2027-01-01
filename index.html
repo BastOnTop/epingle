@@ -37,7 +37,7 @@
   // Changement de qualité ou partie chargée : la page vient d'être rechargée pour rendre la mémoire, l'étape suivante attendait ici (voir relancer)
   var e = null; try { e = JSON.parse(sessionStorage.getItem('epingle-relance')); sessionStorage.removeItem('epingle-relance'); } catch (x) { /* stockage indisponible */ }
   if (e && e.ville) window.epingleRelance = e;
-  var sens = innerHeight > innerWidth ? 'portrait' : 'paysage'; ['soir', 'nuit'].forEach(function (h) { window.epingleFichier('textures/accueil-' + sens + '-' + h + '.webp').catch(function () { /* redemandé par l'affiche */ }); });
+  var sens = innerHeight > innerWidth && !matchMedia('(pointer: coarse)').matches ? 'portrait' : 'paysage'; ['soir', 'nuit'].forEach(function (h) { window.epingleFichier('textures/accueil-' + sens + '-' + h + '.webp').catch(function () { /* redemandé par l'affiche */ }); });
   window.epingleAvance(p.qualite || 'moyenne');
 })();
 </script>
@@ -863,9 +863,20 @@
     #menus #ecran-options { background: rgba(13, 8, 38, .88); } #menus #ecran-pause { background: linear-gradient(rgba(13, 8, 38, .92), rgba(13, 8, 38, .74)); }
     #ecran-menu .bas { width: min(520px, 100%); } #menus #ecran-menu .bouton { min-height: 68px; }
   }
+  /* ---------- Le jeu se joue couché (28.3.1) : téléphone ou tablette debout, cet écran couvre tout ---------- */
+  #tourner { display: none; }
+  @media (orientation: portrait) and (pointer: coarse) {
+    #tourner { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 32px; background: #0b1016; color: #fff; text-align: center; touch-action: none; }
+    #tourner svg { width: 128px; height: 128px; margin-bottom: 14px; fill: none; stroke: #fff; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; animation: tourner 2.6s ease-in-out infinite; }
+    #tourner b { font: 700 32px/1.15 var(--titre); } #tourner p { max-width: 20em; font-size: 18px; line-height: 1.45; color: #c3ccd3; }
+  }
+  @keyframes tourner { 0%, 22% { transform: none; } 58%, 100% { transform: rotate(-90deg); } }
+  @media (prefers-reduced-motion: reduce) { #tourner svg { animation: none; transform: rotate(-90deg); } }
 </style>
 </head>
 <body>
+
+<div id="tourner" role="alert"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="28" y="8" width="44" height="84" rx="9"/><path d="M44 82H56"/></svg><b>Tourne ton appareil</b><p>Bitume se joue à l'horizontale. Si rien ne bouge, désactive le verrouillage de la rotation.</p></div>
 
 <div id="affiche" class="vue" aria-hidden="true"><div id="a-vue"><div id="a-soir"></div><div id="a-nuit"></div></div></div>
 <div id="chargement" class="ouvert">
@@ -884,7 +895,7 @@
   function poser(e, h, sens) {
     return window.epingleFichier('textures/accueil-' + sens + '-' + h + '.webp').then(function (b) { var u = URL.createObjectURL(b), i = new Image(); i.src = u; return i.decode().then(function () { if (sens !== posee) { URL.revokeObjectURL(u); return; } if (e.dataset.u) URL.revokeObjectURL(e.dataset.u); e.dataset.u = u; e.style.backgroundImage = 'url(' + u + ')'; e.dataset.prete = '1'; eclairer(); }); }).catch(function () { /* l'aperçu reste */ });
   }
-  function poserImage() { var s = innerHeight > innerWidth ? 'portrait' : 'paysage'; if (s === posee) return; posee = s; delete soir.dataset.prete; delete nuit.dataset.prete; eclairer(); poser(soir, 'soir', s); poser(nuit, 'nuit', s); }
+  function poserImage() { var s = innerHeight > innerWidth && !matchMedia('(pointer: coarse)').matches ? 'portrait' : 'paysage'; if (s === posee) return; posee = s; delete soir.dataset.prete; delete nuit.dataset.prete; eclairer(); poser(soir, 'soir', s); poser(nuit, 'nuit', s); }
   function eclairer() { soir.style.opacity = soir.dataset.prete ? 1 : 0; nuit.style.opacity = !nuit.dataset.prete ? 0 : ouvert ? Math.pow(Math.min(1, Math.max(0, (avance - .1) / .8)), 1.7).toFixed(3) : 1; }
   /** L'affiche couvre le jeu pendant le chargement et sur l'accueil. Le jeu le signale par la classe « accueil » de la page. */
   function voirAffiche() { affiche.classList.toggle('vue', ouvert || document.documentElement.classList.contains('accueil')); }
@@ -957,7 +968,7 @@
       </div>
       <small id="desc-affichage"></small>
     </div>
-    <div class="reglage"><span>Boutons tactiles</span><button class="bouton" id="r-boutons" type="button">Déplacer et agrandir les boutons</button><small>Une disposition pour l'écran couché, une autre pour l'écran debout, à pied et au volant.</small></div>
+    <div class="reglage"><span>Boutons tactiles</span><button class="bouton" id="r-boutons" type="button">Déplacer et agrandir les boutons</button><small>Une disposition à pied, une autre au volant.</small></div>
     <div class="reglage"><span id="lib-fps">Images par seconde</span><div class="segments deux" id="r-fps" role="group" aria-labelledby="lib-fps"><button data-v="0">Cachées</button><button data-v="1">Affichées</button></div></div>
     <div class="reglage"><span id="lib-banc">Test de performance</span><div class="segments" id="r-banc" role="group" aria-labelledby="lib-banc"><button aria-describedby="desc-banc">Lancer</button></div>
       <small id="desc-banc">Une minute et quart en pleine partie, à pied : le jeu coupe ses effets un par un, puis donne un fichier à envoyer.</small></div>
@@ -14185,8 +14196,10 @@ function surveillerCadence(ms) {
   else if (cadence.charge && !cadence.repos && ++cadence.calmeC > (cadence.pauseC ?? 20)) { cadence.calmeC = 0; cadence.essai = { rendu: cadence.charge }; cadence.charge--; }
 }
 
+/** Téléphone ou tablette tenu debout : le jeu attend, caché par #tourner (28.3.1). */
+const ecranDebout = matchMedia('(orientation: portrait) and (pointer: coarse)');
 function redimensionner() {
-  const l = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+  let l = Math.max(1, innerWidth), h = Math.max(1, innerHeight); if (ecranDebout.matches && h > l) [l, h] = [h, l];      // on garde les images couchées : rien à refaire au retour
   const q = QUALITES[prefs.qualite], r = q.ratio() * cadence.facteur, e = post.lisse ? Math.max(q.ratio(), q.ecran?.() ?? 0) : r, S = rendu.domElement;
   // La page garde sa taille quand seule la finesse change : pas de clignotement
   if (S.width !== Math.floor(l * e) || S.height !== Math.floor(h * e) || rendu.getPixelRatio() !== e) { rendu.setPixelRatio(e); rendu.setSize(l, h, false); }
@@ -14842,7 +14855,7 @@ const confort = (() => {
 /* ---------- Test de performance (28.0) ----------
    Une seule chose change à chaque étape, pendant que la caméra fait le même tour. Le temps gagné dit ce que cette chose coûte sur cet appareil.
    Le fichier exporté ne contient que l'appareil, les réglages et les mesures : rien sur le joueur. */
-const VERSION = '28.3', QUALITES_NOMS = { faible: 'Faible', moyenne: 'Moyenne', elevee: 'Élevée' }; let banc = null;
+const VERSION = '28.3.1', QUALITES_NOMS = { faible: 'Faible', moyenne: 'Moyenne', elevee: 'Élevée' }; let banc = null;
 const lancerBanc = () => {
   if (banc) return; const note = (x) => { $('#desc-banc').textContent = x; }; if (etat !== 'jeu') { if (!(etat === 'options' && origineOptions === 'pause')) return note('Lance d’abord une partie, puis ouvre les Options depuis la pause.'); afficher('jeu'); }
   const H_ = libre.H, aPied = !libre.volant && !libre.mission && !libre.dedans && !libre.piece && !H_.entree && H_.x < 1400, retour_ = { x: H_.x, y: H_.y, z: H_.z, solY: H_.solY, cap: H_.cap, heure: CYCLE.heure }, debutT = performance.now(), lacet = libre.vue.lacet, finesse = cadence.facteur, info = rendu.info, gl = rendu.getContext();
@@ -14895,8 +14908,10 @@ function image(t) {
   if (enPreparation) { dernier = t; return; }
   if (prefs.fps) confort.battre(t);
   if (confort.sauter(t - dernier)) return; confort.compter(t);
+  if (ecranDebout.matches && etat === 'jeu') afficher('pause');
   if (banc) banc.battre(t); else if (enPartie() && etat !== 'pause') surveillerCadence(t - dernier);
   if (accueil.repos()) { dernier = t; if (pad.actif) lireManette(); son.maj(false); if (LIBRE) son.taire(); return; }      // la musique d'accueil continue
+  if (ecranDebout.matches && etat === 'pause') { dernier = t; son.maj(false); if (LIBRE) son.taire(); return; }      // rien à dessiner, le téléphone se repose
   const debutJ = performance.now(); let dt = borne((t - dernier) / 1000, 0, DT_MAX);
   dernier = t;
   if (dt === 0) return;
