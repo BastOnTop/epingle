@@ -971,7 +971,7 @@
     <div class="reglage"><span>Boutons tactiles</span><button class="bouton" id="r-boutons" type="button">Déplacer et agrandir les boutons</button><small>Une disposition à pied, une autre au volant.</small></div>
     <div class="reglage"><span id="lib-fps">Images par seconde</span><div class="segments deux" id="r-fps" role="group" aria-labelledby="lib-fps"><button data-v="0">Cachées</button><button data-v="1">Affichées</button></div></div>
     <div class="reglage"><span id="lib-banc">Test de performance</span><div class="segments" id="r-banc" role="group" aria-labelledby="lib-banc"><button aria-describedby="desc-banc">Lancer</button></div>
-      <small id="desc-banc">Une minute et quart en pleine partie, à pied ou au volant (dans ce cas, roule pendant le test) : le jeu coupe ses effets un par un, puis donne un fichier à envoyer.</small></div>
+      <small id="desc-banc">Une minute et demie en pleine partie, à pied ou au volant (dans ce cas, roule pendant le test) : le jeu coupe ses effets un par un, puis donne un fichier à envoyer.</small></div>
     <details class="credits"><summary>Crédits</summary>
       <p>Voiture « Concept » : <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept">Car Concept</a>, Khronos Group, d'après Unity Fan, licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>, modèle allégé et repeint. Arbres : EZ-Tree, Daniel Greenheck, licence MIT. Sols, roches, ciel, briques et pavés : Poly Haven et ambientCG, domaine public (CC0). Dessins des boutons : Phosphor Icons, licence MIT. Moteur 3D : Three.js, licence MIT. Caractères : Barlow, The Barlow Project Authors, licence SIL Open Font 1.1.</p></details></div>
     <div class="volet" id="volet-conduite" role="tabpanel" hidden>
@@ -14189,16 +14189,24 @@ for (const o of scene.children) if (o.isMesh && o !== ciel && !o.userData.mobile
 /* Résolution adaptative (revue en 26.18) : si la carte graphique ne suit pas, l'image perd un peu de finesse plutôt que de saccader.
    Chaque baisse est un essai : si le jeu ne va pas plus vite avec 40 % de points en moins, ce n'est pas la carte graphique qui freine et la finesse est rendue.
    Et dès que tout va bien, la finesse remonte par paliers. Avant, un simple à-coup au chargement laissait l'image grossière pour toute la partie. */
-const cadence = { charge: 0, facteur: 1, T: [], saut: 0, essai: null, attente: 0, repit: 12, calme: 0, repos: 3, oublier() { this.T.length = this.calme = this.lentes = 0; this.essai = null; } };
+const cadence = { bond: true, charge: 0, facteur: 1, T: [], saut: 0, essai: null, attente: 0, repit: 12, calme: 0, repos: 3, oublier() { this.T.length = this.calme = this.lentes = 0; this.essai = null; } };
 /** Finesse la plus haute. Jusqu'à la 28.2 elle montait au-dessus de 100 % en Moyenne : 30 % de points en plus, assez pour faire décrocher un iPhone 15 Pro. */
 const finesseMax = () => 1;
-/* Relance (28.4). Un téléphone a deux régimes : la même scène coûte 17 ms dans l'un, 37 dans l'autre, et il reste coincé dans le second tant que rien ne l'allège.
-   Avant de dégrader l'image pour de bon, on l'allège donc très fort pendant une demi-seconde, puis on rend tout. Trois essais sans effet : ce n'est pas ça, on n'insiste plus. */
-const second = { fin: 0, rates: 0, essais: 0, reussies: 0, avant: 1,
-  possible() { return !this.fin && this.rates < 3 && MOBILE && etat === 'jeu' && !banc; },
-  commencer(t, f = .4) { this.avant = cadence.facteur; this.fin = t + 550; this.essais++; cadence.facteur = Math.min(this.avant, f); redimensionner(); },
-  finir() { if (!this.fin) return; this.fin = 0; reglerFinesse(this.avant); },
-  battre(t) { if (this.fin && t > this.fin) this.finir(); return !!this.fin; } };
+/* Relance (28.5). Un téléphone a deux régimes : la même scène coûte 17 ms dans l'un, 25 à 37 dans l'autre, et il peut y rester coincé plusieurs secondes.
+   Réduire l'image ne le débloquait pas (rapports de la 28.4). On lui laisse donc souffler : une image sur deux pendant une demi-seconde, à 30 images/s régulières,
+   sans rien enlever au décor ni à la netteté. Sans effet, on attend de plus en plus longtemps avant de réessayer. */
+const second = { fin: 0, essais: 0, reussies: 0, apres: 0, attente: 8000, journal: [], bilan: { pied: [0, 0, 0], volant: [0, 0, 0] },
+  possible() { return !this.fin && MOBILE && etat === 'jeu' && !banc && performance.now() > this.apres; },
+  commencer(t) { this.fin = t + 550; this.essais++; },
+  finir() { if (!this.fin) return; this.fin = 0; cadence.T.length = 0; cadence.saut = 6; },
+  battre(t) { if (this.fin && t > this.fin) this.finir(); return !!this.fin; },
+  /** Vrai s'il faut passer cette image, pendant que le téléphone souffle. */
+  sauter(dt) { return (this.fin > 0 || !!banc?.souffle) && dt > 0 && dt < 30; },
+  juger(avant, apres) {
+    const bon = apres < 19 || apres < avant * .75; if (bon) { this.reussies++; this.attente = 8000; cadence.bond = true; } else this.attente = Math.min(60000, this.attente * 2); this.apres = performance.now() + (bon ? 4000 : this.attente);
+    this.journal.push(`${avant.toFixed(1)} > ${apres.toFixed(1)}${LIBRE && libre.volant ? ' au volant' : ''}`); if (this.journal.length > 20) this.journal.shift(); },
+  /** Ce qui s'est passé en jeu normal, pour le rapport : secondes jouées, secondes lentes, netteté moyenne. */
+  noter(ms, lent) { const B = this.bilan[LIBRE && libre.volant ? 'volant' : 'pied'], d = ms * .05; B[0] += d; if (lent) B[1] += d; B[2] += d * cadence.facteur; } };
 function reglerFinesse(f) { cadence.facteur = f; cadence.T.length = cadence.calme = 0; cadence.saut = 6; redimensionner(); }
 function surveillerCadence(ms) {
   if (document.hidden || ms > 1500 || (LIBRE && libre.carteOuverte)) { cadence.lentes = cadence.T.length = 0; return; }   // onglet en veille, chargement ou grande carte : mesure sans valeur
@@ -14212,20 +14220,21 @@ function surveillerCadence(ms) {
   if (cadence.T.push(ms) < 50) return;
   // Moyenne sans les cinq images les plus lentes : un à-coup isolé ne compte pas
   const moyenne = cadence.T.sort((a, b) => a - b).slice(0, 45).reduce((a, b) => a + b, 0) / 45, seuil = prefs.fluide === 'stable' ? 37 : 21, lent = moyenne > seuil, E = cadence.essai; cadence.T.length = 0; cadence.essai = null;
+  second.noter(moyenne, lent); if (E?.relance) second.juger(E.avant, moyenne);
+  else if (lent && !E && prefs.fluide !== 'stable' && second.possible()) { second.commencer(performance.now()); cadence.essai = { relance: true, avant: moyenne }; return; }
   if (prefs.fluide === 'net') return;
-  if (E?.relance) { if (moyenne < E.avant * .75) { second.rates = 0; second.reussies++; } else second.rates++; }
-  else if (lent && !E && prefs.fluide !== 'stable' && moyenne > 24 && second.possible()) { second.commencer(performance.now()); cadence.essai = { relance: true, avant: moyenne }; return; }
   if (cadence.attente > 0) cadence.attente--; if (cadence.repos > 0) cadence.repos--;
-  if (E?.baisse) { if (moyenne > E.avant * .93) { cadence.attente = cadence.repit; cadence.repit = Math.min(150, cadence.repit * 2); post.alleger(); reglerFinesse(E.facteur); if (!cadence.charge) { cadence.charge = 2; cadence.essai = { charge: 2, avant: moyenne }; } return; } cadence.repit = 12; cadence.repos = 8; }
+  if (E?.baisse) { if (moyenne > E.avant * .85) { cadence.attente = cadence.repit; cadence.repit = Math.min(150, cadence.repit * 2); post.alleger(); reglerFinesse(E.facteur); if (!cadence.charge) { cadence.charge = 2; cadence.essai = { charge: 2, avant: moyenne }; } return; } cadence.repit = 12; cadence.repos = 4; }
   /* Ce n'est pas la finesse qui freine (26.31) : on essaie avec moins de petits détails lointains, moins de passants au loin et un plan plus lent. Gardé seulement si le jeu accélère, rendu quand tout va bien. */
   else if (E?.charge) { if (moyenne > E.avant * .95) cadence.charge = 0; }
   else if (E?.rendu && lent) { cadence.charge = E.rendu; cadence.pauseC = Math.min(300, (cadence.pauseC ?? 20) * 2); return; }
-  else if (E && !E.relance && (lent || moyenne > E.avant * 1.1)) { cadence.repos = cadence.pause = Math.min(150, (cadence.pause ?? 8) * 2); reglerFinesse(E.facteur); return; }
+  else if (E && !E.relance && (lent || moyenne > E.avant * 1.1)) { cadence.bond = false; cadence.repos = cadence.pause = Math.min(40, (cadence.pause ?? 4) * 2); reglerFinesse(E.facteur); return; }
   if (lent) {
     cadence.calme = cadence.calmeC = 0; if (cadence.attente > 0) return;
     if (cadence.facteur > .65) { const facteur = cadence.facteur; reglerFinesse(Math.max(.64, facteur * .78)); cadence.essai = { baisse: true, avant: moyenne, facteur }; }
     else post.alleger();                                   // dernier recours : on coupe les effets les plus lourds
-  } else if (cadence.facteur < finesseMax() - .01 && !cadence.repos && ++cadence.calme >= 3) { const facteur = cadence.facteur; reglerFinesse(Math.min(finesseMax(), facteur + .12)); cadence.essai = { avant: moyenne, facteur }; }
+  } else if (cadence.facteur < finesseMax() - .01 && !cadence.repos && ++cadence.calme >= 2) { const facteur = cadence.facteur; reglerFinesse(cadence.bond ? finesseMax() : Math.min(finesseMax(), facteur + .12));      // d'un coup si possible, par paliers si l'appareil a déjà décroché
+    cadence.essai = { avant: moyenne, facteur }; }
   else if (cadence.charge && !cadence.repos && ++cadence.calmeC > (cadence.pauseC ?? 20)) { cadence.calmeC = 0; cadence.essai = { rendu: cadence.charge }; cadence.charge--; }
 }
 
@@ -14893,10 +14902,10 @@ const confort = (() => {
 /* ---------- Test de performance (28.0) ----------
    Une seule chose change à chaque étape, pendant que la caméra fait le même tour. Le temps gagné dit ce que cette chose coûte sur cet appareil.
    Le fichier exporté ne contient que l'appareil, les réglages et les mesures : rien sur le joueur. */
-const VERSION = '28.4.1', QUALITES_NOMS = { faible: 'Faible', moyenne: 'Moyenne', elevee: 'Élevée' }; let banc = null;
+const VERSION = '28.5', QUALITES_NOMS = { faible: 'Faible', moyenne: 'Moyenne', elevee: 'Élevée' }; let banc = null;
 const lancerBanc = () => {
   if (banc) return; const note = (x) => { $('#desc-banc').textContent = x; }; if (etat !== 'jeu') { if (!(etat === 'options' && origineOptions === 'pause')) return note('Lance d’abord une partie, puis ouvre les Options depuis la pause.'); afficher('jeu'); }
-  second.finir(); const H_ = libre.H, aPied = !libre.volant && !libre.mission && !libre.dedans && !libre.piece && !H_.entree && H_.x < 1400, retour_ = { x: H_.x, y: H_.y, z: H_.z, solY: H_.solY, cap: H_.cap, heure: CYCLE.heure }, debutT = performance.now(), lacet = libre.vue.lacet, finesse = cadence.facteur, info = rendu.info, gl = rendu.getContext();
+  second.finir(); const H_ = libre.H, aPied = !libre.volant && !libre.mission && !libre.dedans && !libre.piece && !H_.entree && H_.x < 1400, retour_ = { x: H_.x, y: H_.y, z: H_.z, solY: H_.solY, cap: H_.cap, heure: CYCLE.heure }, debutT = performance.now(), lacet = libre.vue.lacet, finesseJeu = cadence.facteur, finesse = 1, info = rendu.info, gl = rendu.getContext();
   const masques = [], cacher = (f) => scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isSprite) && o.layers.mask && f(o)) { masques.push([o, o.layers.mask]); o.layers.mask = 0; } }), cle = (o) => [o.material].flat()[0]?.onBeforeCompile?.cle ?? '', uni = new THREE.MeshBasicMaterial({ color: '#8a8f94' });
   const regler_ = (f) => { cadence.facteur = f; redimensionner(); }, msaa = (n) => { const L = post.imageL; if (L) { L.samples = n; L.dispose(); } }, aller = (x, z) => { if (!aPied) return; const q = z < 700 ? CITE.rueProche(x, z, (t) => t.L > 50) : null, a = q ? q.t.pt(q.t.L / 2, q.t.dem + 1.8) : { x, z }; H_.x = a.x; H_.z = a.z; H_.y = H_.solY = CITE.sol(a.x, a.z); libre.vue.fondu = 1; }, rentrer = () => { if (!aPied) return; Object.assign(H_, { x: retour_.x, y: retour_.y, z: retour_.z, solY: retour_.solY, cap: retour_.cap }); };
   // [nom, préparation, durée de mise en place]
@@ -14922,25 +14931,27 @@ const lancerBanc = () => {
   const auVolant = !!libre.volant; if (auVolant) E.splice(0, E.length, ['Jeu normal', () => {}, 500, 9000], ['Au volant, son coupé', () => son.dormir(), 700, 7000], ['Repère', () => son.reveiller(), 700, 4000], ['Au volant, sans interface', () => { $('#hud').style.opacity = 0; }, 500, 5000], ['Repère', () => {}, 500, 4000], ['Points divisés par quatre', () => regler_(finesse * .5), 500, 5000], ['Repère', () => {}, 500, 4000], ['Sans voitures', () => cacher((o) => o.userData.trafic), 500, 5000], ['Repère', () => {}, 500, 4000], ['Matières toutes simples', () => { scene.overrideMaterial = uni; }, 500, 4000], ['Jeu normal, encore', () => {}, 500, 9000]);
   const DUREE = 2600; if (!auVolant) for (let k = 14; k > 1; k--) E.splice(k, 0, ['Repère', () => {}, 500, 1500]);
   const voile = document.createElement('div'); voile.id = 'banc'; document.body.append(voile);
-  const defaire = () => { for (const [o, m] of masques) o.layers.mask = m; masques.length = 0; scene.overrideMaterial = null; camera.layers.set(0); banc.sansOmbre = banc.fige = false; $('#hud').style.visibility = $('#hud').style.opacity = ''; son.reveiller(); if (post.imageL && post.imageL.samples !== 4) msaa(4); cadence.facteur = finesse; redimensionner(); };
-  const ranger = () => { defaire(); if (aPied) { rentrer(); CYCLE.regler(retour_.heure); } info.autoReset = true; uni.dispose(); banc = null; veille?.release().catch(() => {}); cadence.oublier(); };
+  const defaire = () => { for (const [o, m] of masques) o.layers.mask = m; masques.length = 0; scene.overrideMaterial = null; camera.layers.set(0); banc.sansOmbre = banc.fige = banc.souffle = false; $('#hud').style.visibility = $('#hud').style.opacity = ''; son.reveiller(); if (post.imageL && post.imageL.samples !== 4) msaa(4); cadence.facteur = finesse; redimensionner(); };
+  const ranger = () => { defaire(); regler_(finesseJeu); if (aPied) { rentrer(); CYCLE.regler(retour_.heure); } info.autoReset = true; uni.dispose(); banc = null; veille?.release().catch(() => {}); cadence.oublier(); };
   let i = -1, debut = 0, prec = 0, D = [], J = [], A = 0, T = 0; const R = [], f1 = (x) => x.toFixed(1), moy = (L) => (L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0), rang_ = (L, q) => [...L].sort((a, b) => a - b)[Math.min(L.length - 1, Math.floor(L.length * q))] ?? 0;
-  /* Relances (28.4) : tant que le jeu normal reste lent, on essaie tour à tour trois façons de débloquer le téléphone, et le repère suivant dit si ça a marché. */
-  const SECOURS = [['Relance : image réduite', () => { regler_(finesse * .4); banc.sansOmbre = true; }, 0, 550], ['Relance : image figée', () => { banc.fige = true; }, 0, 300], ['Relance : matières simples', () => { scene.overrideMaterial = uni; }, 0, 550]];
+  /* Relances (28.5) : chaque fois que le jeu normal est lent, on essaie une façon de débloquer le téléphone, et le repère suivant dit si ça a marché.
+     « rien » sert de témoin : le téléphone repart parfois tout seul. Trois essais de chaque au plus, à tour de rôle. */
+  const SECOURS = [1, 2, 3].flatMap(() => [['Relance : une image sur deux', () => { banc.souffle = true; }, 0, 550], ['Relance : rien (témoin)', () => {}, 0, 550], ['Relance : image figée', () => { banc.fige = true; }, 0, 300]]);
+  const relances = () => { const B = {}; R.forEach((r, k) => { if (!/^Relance/.test(r.nom) || !R[k + 1]) return; const b = B[r.nom] ??= [0, 0]; b[1]++; if (R[k + 1].moyenne < 19) b[0]++; }); return Object.entries(B).map(([n, b]) => `${n.slice(10)} ${b[0]} sur ${b[1]}`).join(', ') || 'aucune, le jeu normal n’a pas ralenti'; };
   const suite = (t) => {
-    if (i >= 0 && /^(Repère|Jeu normal)$/.test(E[i][0]) && moy(D) > 24 && SECOURS.length) E.splice(i + 1, 0, SECOURS.shift(), ['Repère', () => {}, 500, 1500]);
+    if (i >= 0 && /^(Repère|Jeu normal)$/.test(E[i][0]) && moy(D) > 21 && SECOURS.length) E.splice(i + 1, 0, SECOURS.shift(), ['Repère', () => {}, 500, 1500]);
     if (i >= 0) { const n = J.length || 1; R.push({ nom: E[i][0], t: Math.round((t - debutT) / 1000), images: D.length, parSeconde: +f1(1000 / (moy(D) || 1)), moyenne: +f1(moy(D)), mediane: +f1(rang_(D, .5)), pires5: +f1(rang_(D, .95)), pire: +f1(rang_(D, 1)), calcul: +f1(moy(J)), calculPire: +f1(rang_(J, 1)), dessins: Math.round(A / n), triangles: Math.round(T / n), intervalles: D.map(Math.round) }); defaire(); }
     if (++i >= E.length) return finir(); voile.textContent = `Test de performance${auVolant ? ' : continue de rouler' : ''}\n${i + 1} / ${E.length} : ${E[i][0]}`; info.autoReset = false; try { E[i][1](); } catch (e) { console.error(e); } debut = t; prec = 0; D = []; J = []; A = T = 0; };
   const rapport = () => {
     const S = rendu.domElement, L = post.imageL, dbg = gl.getExtension('WEBGL_debug_renderer_info'), normal = (r) => /^(Repère|Jeu normal)/.test(r.nom), col = (x, n) => String(x).padStart(n), gain = (r) => { const k = R.indexOf(r), V = [R.slice(0, k).reverse().find(normal), R.slice(k + 1).find(normal)].filter(Boolean), g = moy(V.map((x) => x.moyenne)) - r.moyenne; return Math.abs(g) < .6 ? '=' : (g > 0 ? '-' : '+') + Math.abs(g).toFixed(1); };
-    const fiche = { jeu: 'Bitume ' + VERSION, date: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC', appareil: navigator.userAgent, puceGraphique: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), coeurs: navigator.hardwareConcurrency ?? 0, page: `${innerWidth}x${innerHeight}`, densite: devicePixelRatio, dessin: `${L?.width ?? S.width}x${L?.height ?? S.height}`, ecran: `${S.width}x${S.height}`, qualite: QUALITES_NOMS[prefs.qualite], fluidite: prefs.fluide ?? 'auto', foule: prefs.foule ?? 1, finesse: Math.round(finesse * 100) + ' %', detailsAlleges: cadence.charge, relancesEnJeu: `${second.reussies} réussies sur ${second.essais}`, auVolant, son: prefs.muet ? 'coupé' : prefs.volume + ' %', icone: !!navigator.standalone, minutesDeJeu: Math.round(debutT / 6e4), textures: info.memory.textures, formes: info.memory.geometries, programmes: info.programs?.length ?? 0, memoireLiberee: Math.round((rendues.octets ?? 0) / 1048576) + ' Mo', erreurGraphique: gl.getError() };
-    return ['TEST DE PERFORMANCE', ...Object.entries(fiche).map(([k, v]) => `${k} : ${v}`), '', 'étape                      img/s  moyenne  gain   5% pires  pire    calcul  dessins triangles', ...R.filter((r) => r.nom !== 'Repère').map((r) => r.nom.padEnd(25) + col(r.parSeconde, 7) + col(r.moyenne, 8) + col(normal(r) || R.indexOf(r) > R.findIndex((x) => x.nom === 'Jeu normal, encore') ? '' : gain(r), 8) + col(r.pires5, 9) + col(r.pire, 8) + col(r.calcul, 9) + col(r.dessins, 8) + col(r.triangles, 10)), '', 'Temps en millisecondes. « gain » : temps gagné par image quand cette chose est coupée, comparé au jeu normal mesuré juste avant et juste après. 16,7 ms = 60 images par seconde.', `Jeu normal au fil du test : ${R.filter(normal).map((r) => `${r.moyenne} (calcul ${r.calcul}) à ${r.t} s`).join(', ')}`, '', 'DONNÉES', JSON.stringify({ fiche, etapes: R })].join('\n'); };
+    const fiche = { jeu: 'Bitume ' + VERSION, date: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC', appareil: navigator.userAgent, puceGraphique: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), coeurs: navigator.hardwareConcurrency ?? 0, page: `${innerWidth}x${innerHeight}`, densite: devicePixelRatio, dessin: `${L?.width ?? S.width}x${L?.height ?? S.height}`, ecran: `${S.width}x${S.height}`, qualite: QUALITES_NOMS[prefs.qualite], fluidite: prefs.fluide ?? 'auto', foule: prefs.foule ?? 1, finesse: Math.round(finesse * 100) + ' %', finesseEnJeu: Math.round(finesseJeu * 100) + ' %', detailsAlleges: cadence.charge, relancesEnJeu: `${second.reussies} réussies sur ${second.essais}`, journalRelances: second.journal.join(', '), ...Object.fromEntries(Object.entries(second.bilan).map(([k, [s, l, f]]) => ['avantLeTest_' + k, s ? `${Math.round(s)} s jouées, ${Math.round(l)} s lentes, finesse moyenne ${Math.round(f / s * 100)} %` : 'rien'])), auVolant, son: prefs.muet ? 'coupé' : prefs.volume + ' %', icone: !!navigator.standalone, minutesDeJeu: Math.round(debutT / 6e4), textures: info.memory.textures, formes: info.memory.geometries, programmes: info.programs?.length ?? 0, memoireLiberee: Math.round((rendues.octets ?? 0) / 1048576) + ' Mo', erreurGraphique: gl.getError() };
+    return ['TEST DE PERFORMANCE', ...Object.entries(fiche).map(([k, v]) => `${k} : ${v}`), '', 'étape                      img/s  moyenne  gain   5% pires  pire    calcul  dessins triangles', ...R.filter((r) => r.nom !== 'Repère').map((r) => r.nom.padEnd(25) + col(r.parSeconde, 7) + col(r.moyenne, 8) + col(normal(r) || R.indexOf(r) > R.findIndex((x) => x.nom === 'Jeu normal, encore') ? '' : gain(r), 8) + col(r.pires5, 9) + col(r.pire, 8) + col(r.calcul, 9) + col(r.dessins, 8) + col(r.triangles, 10)), '', 'Temps en millisecondes. « gain » : temps gagné par image quand cette chose est coupée, comparé au jeu normal mesuré juste avant et juste après. 16,7 ms = 60 images par seconde.', `Jeu normal au fil du test : ${R.filter(normal).map((r) => `${r.moyenne} (calcul ${r.calcul}) à ${r.t} s`).join(', ')}`, `Relances qui ont marché : ${relances()}`, '', 'DONNÉES', JSON.stringify({ fiche, etapes: R })].join('\n'); };
   const finir = () => { const texte = rapport(), nom = `bitume-test-${VERSION}-${prefs.qualite}-${new Date().toISOString().slice(0, 16).replace(/\D/g, '')}.txt`; ranger(); voile.textContent = ''; const pre = document.createElement('pre'), rangee = document.createElement('div'); pre.textContent = texte.split('\n\nDONNÉES')[0]; voile.className = 'fini';
     const bouton = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; rangee.append(b); return b; };
     const exporter = bouton('Exporter le fichier', async () => { const F = new File([texte], nom, { type: 'text/plain' }); try { if (MOBILE && navigator.canShare?.({ files: [F] })) { await navigator.share({ files: [F] }); return; } } catch (e) { if (e.name === 'AbortError') return; } const u = URL.createObjectURL(F), l = document.createElement('a'); l.href = u; l.download = nom; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); });
     bouton('Copier', async (e) => { try { await navigator.clipboard.writeText(texte); e.target.textContent = 'Copié'; } catch { e.target.textContent = 'Copie refusée'; } }); bouton('Fermer', () => voile.remove()); voile.append(rangee, pre); afficher('pause'); exporter.focus({ focusVisible: false }); };
   let veille = null; navigator.wakeLock?.request('screen').then((v) => { veille = v; if (!banc) v.release(); }).catch(() => {});      // l'écran reste allumé pendant le test
-  banc = { sansOmbre: false, battre(t) { if (etat !== 'jeu') { ranger(); voile.remove(); return; } const pose = E[i]?.[2] ?? 800, duree = E[i]?.[3] ?? DUREE; if (i < 0 || t - debut > pose + duree) return suite(t); if (libre.etatH) libre.etatH.vie = Math.max(libre.etatH.vie, 60); const u = Math.max(0, t - debut - pose); if (!auVolant) { libre.vue.lacet = lacet + u / duree * 3.12; libre.vue.repos = 0; } this.mesure = u > 0; if (this.mesure && prec) D.push(t - prec); prec = this.mesure ? t : 0; info.reset(); }, chrono(ms) { if (this.mesure) { J.push(ms); A += info.render.calls; T += info.render.triangles; } } };
+  regler_(finesse); banc = { sansOmbre: false, battre(t) { if (etat !== 'jeu') { ranger(); voile.remove(); return; } const pose = E[i]?.[2] ?? 800, duree = E[i]?.[3] ?? DUREE; if (i < 0 || t - debut > pose + duree) return suite(t); if (libre.etatH) libre.etatH.vie = Math.max(libre.etatH.vie, 60); const u = Math.max(0, t - debut - pose); if (!auVolant) { libre.vue.lacet = lacet + u / duree * 3.12; libre.vue.repos = 0; } this.mesure = u > 0; if (this.mesure && prec) D.push(t - prec); prec = this.mesure ? t : 0; info.reset(); }, chrono(ms) { if (this.mesure) { J.push(ms); A += info.render.calls; T += info.render.triangles; } } };
 }; $('#r-banc').addEventListener('click', lancerBanc);
 
 let dernier = performance.now();
@@ -14949,7 +14960,7 @@ function image(t) {
   requestAnimationFrame(image);
   if (enPreparation) { dernier = t; return; }
   if (prefs.fps) confort.battre(t);
-  if (confort.sauter(t - dernier)) return; confort.compter(t);
+  if (confort.sauter(t - dernier) || second.sauter(t - dernier)) return; confort.compter(t);
   if (ecranDebout.matches && etat === 'jeu') afficher('pause');
   if (banc) banc.battre(t); else if (!second.battre(t) && enPartie() && etat !== 'pause') surveillerCadence(t - dernier);
   if (accueil.repos()) { dernier = t; if (pad.actif) lireManette(); son.maj(false); if (LIBRE) son.taire(); return; }      // la musique d'accueil continue
@@ -14967,7 +14978,7 @@ function image(t) {
   } else if (!enPartie()) { majModele(); majCameraMenu(dt); if (LIBRE) libre.afficherTout(dt); }
   if (etat !== 'pause') { degats.maj(dt); brume.maj(dt); filets?.maj(dt); }
   son.maj(etat === 'jeu' && !!libre.volant); if (LIBRE && etat !== 'jeu') son.taire();
-  if (LIBRE) { CYCLE.maj(dt, etat === 'jeu'); ADHERENCE = MAITRISE * CYCLE.adherence; } majOmbre(); phares?.maj(); averse?.maj(); rendu.shadowMap.autoUpdate = soleil.intensity > .004 && !banc?.sansOmbre && !second.fin;      // la nuit, le soleil n'éclaire plus : sa carte d'ombre ne sert à rien
+  if (LIBRE) { CYCLE.maj(dt, etat === 'jeu'); ADHERENCE = MAITRISE * CYCLE.adherence; } majOmbre(); phares?.maj(); averse?.maj(); rendu.shadowMap.autoUpdate = soleil.intensity > .004 && !banc?.sansOmbre;      // la nuit, le soleil n'éclaire plus : sa carte d'ombre ne sert à rien
   uTemps.value += dt;
   decor.suivre(camera.position); gazon?.suivre(auto.sol.s || 0, post.allege);
   eclat.maj(dt);
