@@ -1951,7 +1951,7 @@ const ciel = new THREE.Mesh(
   new THREE.SphereGeometry(1000, 32, 16),
   new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }',      // au fond de tout
     uniforms: { uBas: { value: new THREE.Color().setStyle(HORIZON, THREE.LinearSRGBColorSpace) }, uSoleil: { value: DIR_SOLEIL }, uBruit: { value: textures.bruit }, uTemps, uHdr: { value: 0 }, uCiel: { value: textures.ciel ?? null }, ...(LIBRE ? { ...CYCLE.U, uCielN: { value: textures.cielNuit ?? null } } : {}) },
     fragmentShader: 'vec3 cielReflet(vec3 x){ return pow(clamp((x * (x + .0245786) - .000090537) / (x * (.983729 * x + .432951) + .238081), 0., 1.), vec3(1. / 2.2)); }\n' + (LIBRE ? (PHOTO ? '#define PHOTO\n' : '') + CIEL_LIBRE : (PHOTO ? '#define PHOTO\nuniform sampler2D uCiel;\n' : '')) + (LIBRE ? '' : `#define ${HEURE.toUpperCase()}\n#define DISQUE ${AMB.disque.toFixed(2)}\n#define COURBE ${AMB.courbe.toFixed(2)}\n${PLUIE ? '#define PLUIE\n' : ''}` + `uniform vec3 uBas, uSoleil; uniform sampler2D uBruit; uniform float uTemps, uHdr; varying vec3 vD;
       void main(){
@@ -2032,7 +2032,7 @@ const ciel = new THREE.Mesh(
         gl_FragColor = vec4(uHdr > .9 ? pow(c, vec3(1.9)) * 1.25 : uHdr > .5 ? cielReflet(pow(c, vec3(1.9)) * 2.166) : min(c, 1.), 1.);
       }`),
   }));
-ciel.renderOrder = -5;
+ciel.renderOrder = 90;      // peint en dernier (26.31) : son calcul ne sert que là où rien ne le cache ; avant, il était fait sur toute l'image puis recouvert
 ciel.frustumCulled = false;
 scene.add(ciel);
 
@@ -2943,12 +2943,12 @@ function decorPaysTerrain(K) {
   /* ---------- Montagnes au loin : deux crêtes bleutées derrière le bord du monde ---------- */
   { const NA = 240, p = [], a = [], id = []; for (let c = 0; c < 2; c++) for (let i = 0; i <= NA; i++) { const t = i / NA * Math.PI * 2, r = 900 - c * 60, ouv = lisse(1.25, .55, t < Math.PI ? t : 0) + (t > Math.PI ? lisse(3.45, 4.1, t) : 0), q = i % NA, n1 = 1 - Math.abs(2 * bruit(q / 9 + c * 40, 3 + c) - 1), n2 = 1 - Math.abs(2 * bruit(q / 3.6 + 20, 9 + c * 5) - 1), n3 = bruit(q / 1.3, 17 + c), raccord = lisse(0, 14, Math.min(i, NA - i)), h = (c ? 46 : 92) * (.35 + .75 * melange(.6, n1, raccord) + .28 * melange(.5, n2, raccord) + .10 * n3) * Math.min(1, ouv); p.push(Math.sin(t) * r, -130, Math.cos(t) * r, Math.sin(t) * r, -8 + h, Math.cos(t) * r); a.push(0, c, h > 3 ? 1 : 0, c); if (i < NA) { const k = (c * (NA + 1) + i) * 2; id.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(a, 2)); g.setIndex(id);
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { uFog: { value: scene.fog.color }, uBruit: { value: textures.bruit }, uDir: { value: DIR_SOLEIL }, uCs: { value: soleil.color }, uNuit: CYCLE.U.uNuit, uCouv: CYCLE.U.uCouv }, vertexShader: 'attribute vec2 aC; varying vec3 vP; varying vec2 vC; void main(){ vP = position; vC = aC; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: true, depthWrite: false, uniforms: { uFog: { value: scene.fog.color }, uBruit: { value: textures.bruit }, uDir: { value: DIR_SOLEIL }, uCs: { value: soleil.color }, uNuit: CYCLE.U.uNuit, uCouv: CYCLE.U.uCouv }, vertexShader: 'attribute vec2 aC; varying vec3 vP; varying vec2 vC; void main(){ vP = position; vC = aC; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w; }',
       fragmentShader: `uniform sampler2D uBruit; uniform vec3 uFog, uDir, uCs; uniform float uNuit, uCouv; varying vec3 vP; varying vec2 vC; void main(){ float az = atan(vP.x, vP.z), n = texture2D(uBruit, vec2(az * 4.1, vP.y * .006 + vC.y * .3)).r, n2 = texture2D(uBruit, vec2(az * 7.3, vP.y * .021)).r, h = clamp(vP.y / 110., 0., 1.), cote = .5 + .5 * dot(normalize(vP.xz), -normalize(uDir.xz)); float n3 = texture2D(uBruit, vec2(az * 3.1 + vP.y * .012, vP.y * .010 + vC.y * .4)).a; vec3 loin = uFog * mix(vec3(.46, .58, .78), vec3(.30, .41, .54), vC.y), c = loin * (.84 + .30 * (n - .5) + .55 * (n3 - .6)); c += uCs * (1. - uNuit) * (1. - uCouv) * .10 * cote * smoothstep(.42, .62, n * .6 + n2 * .4); c = mix(c, vec3(.80, .85, .92) * (uFog * .8 + .12 * (1. - uNuit)), smoothstep(.62, .86, h + (n2 - .5) * .35) * (1. - vC.y) * .75);
         c = mix(uFog, c, smoothstep(-.05, .30, h) * .86 * (1. - .5 * uCouv)); if (vP.y < -9.) discard; gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-      }` })); m.renderOrder = -3; m.frustumCulled = false; scene.add(m); animes.push(() => { const v = m.visible = camera.position.z > 650 && camera.position.x < 1500; if (v) { m.position.copy(camera.position); m.position.y = camera.position.y * .55; m.scale.setScalar(Math.min(1, (camera.far - 20) / 910)); m.updateMatrix(); } }); }
+      }` })); m.renderOrder = 91; m.frustumCulled = false; scene.add(m); animes.push(() => { const v = m.visible = camera.position.z > 650 && camera.position.x < 1500; if (v) { m.position.copy(camera.position); m.position.y = camera.position.y * .55; m.scale.setScalar(Math.min(1, (camera.far - 20) / 910)); m.updateMatrix(); } }); }
 
   /* ---------- Herbe proche : un tapis de touffes qui suit la caméra (Moyenne et Élevée) ---------- */
   if (!FAIBLE) { const NT = 9, CT = BEAU ? 9 : 8, PT = BEAU ? 104 : 62, NI = NT * NT * PT, r = hasard(404); let g, mat;
@@ -12860,7 +12860,7 @@ function appliquerQualite() {
   const q = QUALITES[prefs.qualite];
   textures.regler(TAILLES[prefs.qualite]);
   // L'anticrénelage de la page se fixe à la création du contexte WebGL : on recrée le renderer s'il change. « lisse » : c'est post qui s'en charge.
-  // Et quand la scène a sa propre image (« lisse » ou « post »), la page n'a besoin ni de profondeur ni de pochoir : autant de mémoire et de recopie en moins (26.27).
+  // Et quand la scène a sa propre image (« lisse » ou « post »), la page n'a besoin ni de profondeur ni de pochoir : autant de mémoire et de recopie en moins (26.31).
   const propre = (q.lisse || q.post) && !lisseRefuse, aaPage = (q.aa && !q.lisse ? 'aa' : '') + (propre ? '' : 'prof');
   if (!rendu || aaActuel !== aaPage) {
     if (rendu) {
@@ -12910,9 +12910,11 @@ function appliquerQualite() {
   rendu.shadowMap.type = THREE.PCFSoftShadowMap;
   scene.traverse((o) => {
     if (!o.material) return;
+    // Les immeubles d'abord : ce qu'ils cachent n'a plus à être peint (26.31)
+    if (LIBRE && !o.renderOrder && o.parent === scene && !Array.isArray(o.material) && !o.material.transparent && /^(facade|relief|paysBati)/.test(o.material.onBeforeCompile?.cle ?? '')) { o.renderOrder = -1; o.userData.devant = true; }
     for (const m of [o.material].flat()) {
       if (m.isMeshPhysicalMaterial) m.clearcoat = q.vernis;
-      if (m.isMeshBasicMaterial && m.transparent && m.side === THREE.DoubleSide && !m.depthWrite) m.forceSinglePass = true;      // plat et sans éclairage : une passe suffit, three en faisait deux (26.27)
+      if (m.isMeshBasicMaterial && m.transparent && m.side === THREE.DoubleSide && !m.depthWrite) m.forceSinglePass = true;      // plat et sans éclairage : une passe suffit, three en faisait deux (26.31)
       if (m.userData.contour) { m.alphaToCoverage = !!(q.post || q.aa); m.defines ??= {}; if (m.alphaToCoverage) m.defines.A2C = ''; else delete m.defines.A2C; }
       if (m.defines && 'ECHELLE' in m.defines === false && m.onBeforeCompile === shaderTerrain) { if (q.vernis) m.defines.RELIEF = ''; else delete m.defines.RELIEF; }   // relief du sol coupé en qualité Faible
       if (m === ciel.material || [shaderTerrain, shaderRoute, shaderAutoroute, shaderFeuillage, feuillageRue].includes(m.onBeforeCompile)) {
@@ -13140,7 +13142,7 @@ function trier() {
   const V = new THREE.Vector3(), S = new THREE.Sphere(), champ = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), ici = camera.getWorldPosition(new THREE.Vector3()), pres = [], reste = [], vues = new Set();
   const cle = (o) => [o.material].flat().map((m) => m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.instanceColor ? 'c' : '') + (o.receiveShadow ? 'o' : '') + (o.geometry.attributes.color ? 'v' : '');
   for (const o of scene.children) {
-    if (!o.isMesh || !o.visible || !o.frustumCulled || o.children.length || o.renderOrder < 0) { if (o.isMesh) vues.add(cle(o)); continue; }
+    if (!o.isMesh || !o.visible || !o.frustumCulled || o.children.length || (o.renderOrder < 0 && !o.userData.devant)) { if (o.isMesh) vues.add(cle(o)); continue; }
     if (o.boundingSphere !== undefined) { if (o.boundingSphere === null) o.computeBoundingSphere(); S.copy(o.boundingSphere); } else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); S.copy(o.geometry.boundingSphere); }
     S.applyMatrix4(o.matrixWorld); const d = V.copy(S.center).distanceTo(ici) - S.radius;
     if (d < 70) { pres.push(o); vues.add(cle(o)); } else if (champ.intersectsSphere(S) && d < camera.far) vues.add(cle(o)); else reste.push(o);
@@ -13156,7 +13158,7 @@ async function finirPlusTard(moi, mort, cible_) {
       await Promise.race([p, pause(6000)]); if (mort()) return; for (const o of L) { const i = aFinir.indexOf(o); if (i >= 0) { aFinir.splice(i, 1); scene.add(o); } }
     }
   } catch { /* un objet restera préparé à sa première apparition */ }
-  // Ce qui est encore caché (bateaux, manèges, voitures de rêve…) : programmes préparés d'avance, sinon l'image s'arrête à leur première apparition (26.27)
+  // Ce qui est encore caché (bateaux, manèges, voitures de rêve…) : programmes préparés d'avance, sinon l'image s'arrête à leur première apparition (26.31)
   try {
     const vus = new Set(), L = []; scene.traverse((o) => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || aFinir.includes(o)) return; for (const m of [o.material].flat()) { const k = m.uuid + !!o.isInstancedMesh + !!o.instanceColor + o.receiveShadow; if (!vus.has(k)) { vus.add(k); if (!moi.properties.get(m).currentProgram) { L.push(o); break; } } } });
     for (const o of L) { await pause(etat === 'jeu' ? 120 : 30); if (mort()) return; const av = moi.getRenderTarget(); let p; moi.setRenderTarget(cible_); try { p = compilerSans(moi, o, camera, scene); } finally { moi.setRenderTarget(av); } await Promise.race([p, pause(4000)]); if (mort()) return; }
@@ -13262,7 +13264,7 @@ const occlusion = !LIBRE ? null : (() => {
     const { B, V, n } = q; if (n < 0 || q.o.isInstancedMesh && q.o.instanceMatrix.version !== q.v) return true; const X = camera.position.x, Z = camera.position.z, loin = q.fin ? (q.fin * grain) ** 2 : 1e12; for (let k = 0; k < n; k++) { const i = V[k] * 5; let ok = true; for (let p = 0; p < 16; p += 4) { const a = plans[p], b = plans[p + 1], c = plans[p + 2]; if (a * (a > 0 ? B[i + 2] : B[i]) + b * (b > 0 ? B[i + 4] : -200) + c * (c > 0 ? B[i + 3] : B[i + 1]) + plans[p + 3] < 0) { ok = false; break; } } if (ok && loin < 1e12) { const dx = Math.max(B[i] - X, X - B[i + 2], 0), dz = Math.max(B[i + 1] - Z, Z - B[i + 3], 0); if (dx * dx + dz * dz > loin) ok = false; } if (ok) { if (k) { V[k] = V[0]; V[0] = i / 5; } return true; } }
     return false;
   }
-  /* Ce qui bouge n'était jamais trié (26.27) : lots vides, ou dont aucun exemplaire n'est dans le champ. « grain » : au-delà de tant de fois son rayon, un petit objet fait moins d'un point à l'écran. */
+  /* Ce qui bouge n'était jamais trié (26.31) : lots vides, ou dont aucun exemplaire n'est dans le champ. « grain » : au-delà de tant de fois son rayon, un petit objet fait moins d'un point à l'écran. */
   let autres = [], ensembles = [], grain = 1e6; const tailles = new WeakMap(); const S1 = new THREE.Vector3(), seuils = [1, 2.2, 3.5];
   function recenser() { autres = scene.children.filter((o) => (o.isMesh || o.isPoints || o.isLine) && !o.children.length && (!o.frustumCulled || o.isInstancedMesh && o.instanceMatrix.usage === THREE.DynamicDrawUsage)).map((o) => {
     const g = o.geometry, e = o.matrixWorld.elements, simple = o.isInstancedMesh && !o.userData.mobile && [o.material].flat().every((m) => !m.isShaderMaterial) && e[0] === 1 && e[5] === 1 && e[10] === 1 && !e[12] && !e[13] && !e[14]; if (simple && !g.boundingSphere) g.computeBoundingSphere(); return { o, simple }; });
@@ -13337,7 +13339,7 @@ function surveillerCadence(ms) {
   if (prefs.fluide === 'net') return;
   if (cadence.attente > 0) cadence.attente--; if (cadence.repos > 0) cadence.repos--;
   if (E?.baisse) { if (moyenne > E.avant * .93) { cadence.attente = cadence.repit; cadence.repit = Math.min(150, cadence.repit * 2); post.alleger(); reglerFinesse(E.facteur); if (!cadence.charge) { cadence.charge = 2; cadence.essai = { charge: 2, avant: moyenne }; } return; } cadence.repit = 12; cadence.repos = 8; }
-  /* Ce n'est pas la finesse qui freine (26.27) : on essaie avec moins de petits détails lointains, moins de passants au loin et un plan plus lent. Gardé seulement si le jeu accélère, rendu quand tout va bien. */
+  /* Ce n'est pas la finesse qui freine (26.31) : on essaie avec moins de petits détails lointains, moins de passants au loin et un plan plus lent. Gardé seulement si le jeu accélère, rendu quand tout va bien. */
   else if (E?.charge) { if (moyenne > E.avant * .95) cadence.charge = 0; }
   else if (E?.rendu && lent) { cadence.charge = E.rendu; cadence.pauseC = Math.min(300, (cadence.pauseC ?? 20) * 2); return; }
   else if (E && (lent || moyenne > E.avant * 1.1)) { cadence.repos = cadence.pause = Math.min(150, (cadence.pause ?? 8) * 2); reglerFinesse(E.facteur); return; }
