@@ -1259,7 +1259,7 @@ const CIEL_LIBRE = `uniform vec3 uBas, uZen, uMil, uLue, uNuL, uNuO, uEcl; unifo
       vec3 g = d * 170., cel = floor(g); float al = fract(sin(dot(cel, vec3(12.9898, 78.233, 37.719))) * 43758.5453), et = fract(al * 971.), brille = step(.986, al) * smoothstep(.42, .0, length(fract(g) - .5)) * (.35 + 1.2 * et * et) * (.8 + .2 * sin(uTemps * (2. + 5. * et) + al * 90.));
       c += mix(vec3(.75, .85, 1.), vec3(1., .86, .74), step(.6, fract(al * 331.))) * brille * smoothstep(.04, .35, h) * step(uHdr, .5) * smoothstep(.6, 1., uNuit) * (1. - .7 * uCouv);
       vec3 rx = normalize(vec3(uLun.z, 0., -uLun.x)); vec2 q = vec2(dot(d, rx), dot(d, cross(uLun.xyz, rx))) / .040; float m = texture2D(uLune, vec2(.5 + .5 * q.x, .5 - .5 * q.y)).r;
-      if (sl > .9 && dot(q, q) < 1.) c = mix(c, vec3(1., .965, .90) * (.10 + .84 * m), uLun.w * smoothstep(1., .95, length(q)) * (1. - .9 * uCouv));
+      if (sl > .9 && dot(q, q) < 1.) c = mix(c, max(c * 1.1, vec3(1., .965, .90) * (.14 + .84 * m)), uLun.w * smoothstep(1., .95, length(q)) * (1. - .9 * uCouv));
     }
     // Nuages : gauche, droite, dessus et opacité dans une seule image
     vec4 n = texture2D(uNuages, vec2(atan(d.z, d.x) * .159155 + uTemps * .00010, 1. - sqrt(haut))); float a = clamp(n.a + (texture2D(uBruit, az * haut * 5. + d.y).r - .5) * 1.1 * n.a * (1. - n.a), 0., 1.) * smoothstep(.015, .11, h);
