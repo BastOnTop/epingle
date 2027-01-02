@@ -197,6 +197,8 @@
   .pied #joy .angle, .pied #joy .chevron { display: none; }
   .tactile .libre #carte-route { left: calc(var(--g) + 58px); }
   .pied #zone-vue { display: block; position: absolute; right: 0; top: 0; width: 54%; height: 100%; pointer-events: auto; touch-action: none; }
+  /* Au volant (28.7) : tout l'écran tourne la caméra, sauf le coin du volant, gardé au pouce gauche */
+  .auvolant #zone-vue { display: block; position: absolute; inset: 0; pointer-events: auto; touch-action: none; clip-path: polygon(0 0, 100% 0, 100% 100%, 46% 100%, 46% 32%, 0 32%); }
   .pied #actions { display: block; position: absolute; inset: 0; pointer-events: none; }
   .case-inv svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
   #jauge-peur { display: none; } #jauge-peur[hidden] { display: none !important; }
@@ -1092,7 +1094,7 @@
   <div id="lieu" role="status"></div>
   <div id="mj" hidden><canvas id="mj-toile"></canvas><div id="mj-zone"></div><div id="mj-corps"></div><div id="mj-jauge"></div><div id="mj-mot"></div><div id="mj-aide"></div><div id="mj-tete"><button id="mj-quitter" type="button">Quitter</button><span id="mj-titre"></span><span id="mj-score"></span></div><div id="mj-fin" hidden></div></div>
   <div id="nom-lieu" role="status"></div>
-  <div id="aide-libre"><b>ZQSD</b> marcher, <b>Maj</b> courir, <b>Espace</b> sauter<br><b>Souris</b> regarder, <b>clic</b> frapper ou tirer<br><b>A</b> maintenu : roue des armes, <b>1</b> à <b>0</b> ou <b>molette</b><br><b>P</b> téléphone, <b>G</b> grenade, <b>X</b> faire sauter les bombes, <b>R</b> recharger, <b>M</b> carte, <b>H</b> tout afficher, <b>J</b> se rendre, <b>T</b> parler, <b>Y</b> provoquer<br><b>F</b> prendre ou quitter une voiture</div>
+  <div id="aide-libre"><b>ZQSD</b> marcher, <b>Maj</b> courir, <b>Espace</b> sauter<br><b>Souris</b> regarder, <b>clic</b> frapper ou tirer<br><b>A</b> maintenu : roue des armes, <b>1</b> à <b>0</b> ou <b>molette</b><br><b>P</b> téléphone, <b>G</b> grenade, <b>X</b> faire sauter les bombes, <b>R</b> recharger, <b>M</b> carte, <b>H</b> tout afficher, <b>J</b> se rendre, <b>T</b> parler, <b>Y</b> provoquer<br><b>F</b> prendre ou quitter une voiture, <b>clic maintenu</b> et <b>souris</b> : regarder autour en roulant</div>
   <div id="poursuite" hidden role="status"><b id="po-titre"></b><i id="po-etoiles"></i><span><em id="po-jauge"></em></span></div>
   <div id="limite" hidden>130</div>
   <div id="aide"><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> conduire</span><span><kbd>Espace</kbd> frein à main</span><span><kbd>R</kbd> replacer</span></div>
@@ -8653,7 +8655,7 @@ const libre = !LIBRE ? null : (() => {
   function majArme() { poserDessin(uiBt.coup, DESSIN_ARME[casier]); poserDessin(uiBt.arme, DESSIN_ARME[armeSuivante()]); uiBt.main.setAttribute('href', '#i-' + DESSIN_ARME[casier]); }
   /** Anneau autour du gros bouton : balles restantes en blanc, recharge en jaune. */
   function majAnneau() { const r = H.arme && arme.recharge > 0, n = Math.round(100 * (r ? 1 - borne(arme.recharge / dureeR(), 0, 1) : H.arme ? arme.charge / arme.capacite : 0)); if (n !== uiBt.n) { uiBt.n = n; uiBt.coup.style.setProperty('--n', n / 100); } uiBt.coup.classList.toggle('en-recharge', r); uiBt.coup.classList.toggle('avec-anneau', H.arme || seLance(casier)); }
-  function majMode() { ui.hud.classList.toggle('pied', !volant); ui.hud.classList.toggle('auvolant', !!volant); ui.hud.classList.toggle('arme', H.arme); ui.hud.classList.toggle('grenade', seLance(casier) && !volant); ui.hud.dataset.engin = volant?.engin ?? 'auto'; majArme(); ui.cases.forEach((c, i) => { c.setAttribute('aria-pressed', i === casier); c.classList.toggle('vide', !possede(i)); }); }
+  function majMode() { if (oeil.dans !== volant) { oeil.dans = volant; oeil.zero(); } ui.hud.classList.toggle('pied', !volant); ui.hud.classList.toggle('auvolant', !!volant); ui.hud.classList.toggle('arme', H.arme); ui.hud.classList.toggle('grenade', seLance(casier) && !volant); ui.hud.dataset.engin = volant?.engin ?? 'auto'; majArme(); ui.cases.forEach((c, i) => { c.setAttribute('aria-pressed', i === casier); c.classList.toggle('vide', !possede(i)); }); }
   function choisirCase(i) { if (volant || i < 0 || i >= ORDRE.length || etatH.fin) return; if (!possede(i)) { annoncer('À acheter à l\'armurerie'); return; } if (i !== casier) { arme.recharge = 0; if (H.geste?.nom === 'recharge') H.geste = null; precedente = casier; casier = i; H.arme = estArme(i); if (H.arme) arme = ARMES[i]; montre('act'); H.vise = 0; H.tenir = H.arme ? .8 : 0; son.effet(i ? 'armer' : 'air', .5); } majMode(); }
   const vEcran = new THREE.Vector3();
   function majInterface(dt) {
@@ -8694,9 +8696,9 @@ const libre = !LIBRE ? null : (() => {
   /* ---------- Entrées propres à la ville libre ---------- */
   const zone = $('#zone-vue'), regard = { id: null, x: 0, y: 0 };
   const tourner = (dx, dy, k) => { k *= prefs.sensib || 1; if (prefs.inverse) dy = -dy; vue.lacet -= dx * k; vue.tang = borne(vue.tang - dy * k * .75, -.75, .42); vue.repos = 0; };
-  zone.addEventListener('pointerdown', (e) => { if (volant || regard.id !== null) return; capturer(e); regard.id = e.pointerId; regard.x = e.clientX; regard.y = e.clientY; });
-  zone.addEventListener('pointermove', (e) => { if (e.pointerId !== regard.id) return; viserDoigt(e.clientX - regard.x, e.clientY - regard.y); regard.x = e.clientX; regard.y = e.clientY; });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, (e) => { if (e.pointerId === regard.id) regard.id = null; });
+  zone.addEventListener('pointerdown', (e) => { if (volant) { if (oeil.prendre(e)) capturer(e); return; } if (regard.id !== null) return; capturer(e); regard.id = e.pointerId; regard.x = e.clientX; regard.y = e.clientY; });
+  zone.addEventListener('pointermove', (e) => { oeil.bouger(e); if (e.pointerId !== regard.id) return; viserDoigt(e.clientX - regard.x, e.clientY - regard.y); regard.x = e.clientX; regard.y = e.clientY; });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, (e) => { oeil.lacher(e); if (e.pointerId === regard.id) regard.id = null; });
   // Le doigt posé sur le bouton d'action peut aussi tourner la caméra
   const bC = $('#a-coup'); let dC = null; bC.addEventListener('pointerdown', (e) => { capturer(e); dC = [e.pointerId, e.clientX, e.clientY]; bC.classList.add('appui'); cmd.coup = true; if (!H.arme) frapper(); }); bC.addEventListener('pointermove', (e) => { if (dC && e.pointerId === dC[0]) { viserDoigt(e.clientX - dC[1], e.clientY - dC[2]); dC[1] = e.clientX; dC[2] = e.clientY; } }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) bC.addEventListener(ev, () => { dC = null; cmd.coup = false; bC.classList.remove('appui'); });
   const bouton = (id, f) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('appui'); f(); }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => b.classList.remove('appui')); };
@@ -8705,6 +8707,10 @@ const libre = !LIBRE ? null : (() => {
   const toile = (e) => e.pointerType === 'mouse' && etat === 'jeu' && !volant && e.target.tagName === 'CANVAS'; let verrou = false;
   addEventListener('pointerdown', (e) => { if (!toile(e)) return; try { const p = e.target.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* verrouillage refusé : on tourne en glissant */ } if (e.button === 0) { cmd.coup = true; if (!H.arme) frapper(); } });
   addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') cmd.coup = false; }); addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || etat !== 'jeu' || volant) return; if (roue.ouverte) { if (roue.id === null) viserRoue(roue.x + e.movementX, roue.y + e.movementY, true); } else if (document.pointerLockElement || e.buttons) tourner(e.movementX, e.movementY, .0026); });
+  // Au volant, à la souris : bouton maintenu pour regarder autour, relâché pour revenir derrière
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && etat === 'jeu' && volant && !ouverte && e.target.tagName === 'CANVAS' && e.target.id !== 'minimap') oeil.prendre(e); }, { signal: fini.signal });
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.pointerId !== oeil.qui || e.target === zone) return; if (!e.buttons) oeil.lacher(e); else oeil.tourner(e.movementX, e.movementY); }, { signal: fini.signal });
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerType === 'mouse') oeil.lacher(e); }, { signal: fini.signal });
   document.addEventListener('pointerlockchange', () => { const v = !!document.pointerLockElement; if (verrou && !v && etat === 'jeu' && !volant) afficher('pause'); verrou = v; }, { signal: fini.signal });
   addEventListener('wheel', (e) => { if (etat === 'jeu' && !volant && !roue.ouverte) choisirCaseSuivante(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   const choisirCaseSuivante = (s) => { let k = ORDRE.indexOf(casier); do k = (k + s + ORDRE.length) % ORDRE.length; while (!possede(ORDRE[k])); choisirCase(ORDRE[k]); };
@@ -11336,7 +11342,7 @@ const libre = !LIBRE ? null : (() => {
   const touchesH = {}, dirE = new THREE.Vector3();
   function cameraEngin(dt) {
     const e = volant, he = e.engin === 'helico', v = Math.hypot(auto.vx, auto.vz), D = (he ? 13 : e.engin === 'bateau' ? 9.5 : 6.6) + v * (he ? .05 : .04), h = he ? 4.2 : e.engin === 'bateau' ? 3.2 : 2.5; dirE.set(Math.sin(auto.lacet), 0, Math.cos(auto.lacet)); cam.dir.lerp(dirE, cam.recaler ? 1 : amorti(he ? 2.4 : 3.4, dt)).normalize(); cam.recaler = false; cam.dist += (D - cam.dist) * amorti(3, dt); cam.secousse *= Math.exp(-9 * dt);
-    camera.position.set(auto.x - cam.dir.x * cam.dist, auto.y + h + Math.sin(horloge * 70) * cam.secousse * .05, auto.z - cam.dir.z * cam.dist); if (altitude() < 30) couperCamera(auto.x, auto.y + 1.5, auto.z); const n = profond(camera.position.x, camera.position.z, 0); camera.position.y = Math.max(camera.position.y, CITE.sol(camera.position.x, camera.position.z) + 1.5, (n ?? -99) + .7); vTmpE.set(auto.x + cam.dir.x * 7, auto.y + (he ? 1.2 : .9), auto.z + cam.dir.z * 7); camera.lookAt(vTmpE);
+    camera.position.set(auto.x - cam.dir.x * cam.dist, auto.y + h + Math.sin(horloge * 70) * cam.secousse * .05, auto.z - cam.dir.z * cam.dist); oeil.avancer(dt); oeil.placer(auto.x, auto.y + 1, auto.z); if (altitude() < 30) couperCamera(auto.x, auto.y + 1.5, auto.z); const n = profond(camera.position.x, camera.position.z, 0); camera.position.y = Math.max(camera.position.y, CITE.sol(camera.position.x, camera.position.z) + 1.5, (n ?? -99) + .7); vTmpE.set(auto.x + cam.dir.x * 7, auto.y + (he ? 1.2 : .9), auto.z + cam.dir.z * 7); oeil.point(vTmpE, auto.x, auto.z); camera.lookAt(vTmpE);
     let fov = 62; if (camera.aspect < 1) fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(1.55, .72 / camera.aspect)) * 180 / Math.PI; camera.fov = Math.abs(fov - camera.fov) < .004 ? fov : camera.fov + (fov - camera.fov) * amorti(4, dt); camera.clearViewOffset(); camera.updateProjectionMatrix();
   }
   const vTmpE = new THREE.Vector3();
@@ -12854,7 +12860,7 @@ const libre = !LIBRE ? null : (() => {
   }
   function cameraAvion(dt, S, v) {
     const e = volant, boucle = e.tour?.n === 1; if (!boucle) { gV.set(fV.x, fV.y * .6, fV.z).normalize(); camV.lerp(gV, cam.recaler ? 1 : amorti(e.sol ? 3 : 4.2, dt)).normalize(); } cam.recaler = false; const D = S.cam + Math.max(0, v) * .045 + (boucle ? 9 : 0); cam.dist += (D - cam.dist) * amorti(2.4, dt); cam.secousse *= Math.exp(-9 * dt); cam.dir.set(camV.x, 0, camV.z).normalize();
-    camera.position.set(auto.x - camV.x * cam.dist, auto.y + S.cam * .26 - camV.y * cam.dist + Math.sin(horloge * 70) * cam.secousse * .05, auto.z - camV.z * cam.dist); if (altitude() < 12) couperCamera(auto.x, auto.y + 1.8, auto.z); const n = profond(camera.position.x, camera.position.z, 0); camera.position.y = Math.max(camera.position.y, CITE.sol(camera.position.x, camera.position.z) + 1.4, (n ?? -99) + .7); vTmpE.set(auto.x + camV.x * 9, auto.y + 1.7 + camV.y * 9, auto.z + camV.z * 9); camera.lookAt(vTmpE);
+    camera.position.set(auto.x - camV.x * cam.dist, auto.y + S.cam * .26 - camV.y * cam.dist + Math.sin(horloge * 70) * cam.secousse * .05, auto.z - camV.z * cam.dist); oeil.avancer(dt); oeil.placer(auto.x, auto.y + 1.5, auto.z, -camV.y * cam.dist); if (altitude() < 12) couperCamera(auto.x, auto.y + 1.8, auto.z); const n = profond(camera.position.x, camera.position.z, 0); camera.position.y = Math.max(camera.position.y, CITE.sol(camera.position.x, camera.position.z) + 1.4, (n ?? -99) + .7); vTmpE.set(auto.x + camV.x * 9, auto.y + 1.7 + camV.y * 9, auto.z + camV.z * 9); oeil.point(vTmpE, auto.x, auto.z, camV.y * 9); camera.lookAt(vTmpE);
     uV.copy(HAUTV).applyQuaternion(e.q); hV.copy(GAUCHEV).applyQuaternion(e.q); const r = e.sol || e.tour || e.dos ? 0 : -borne(Math.atan2(hV.y, uV.y), -1.1, 1.1) * .24; roulV += (r - roulV) * amorti(3, dt); camera.rotateZ(roulV);
     let fov = 62 + 7 * lisse(S.vc, S.vx, v); if (camera.aspect < 1) fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(1.55, .72 / camera.aspect)) * 180 / Math.PI; camera.fov = Math.abs(fov - camera.fov) < .004 ? fov : camera.fov + (fov - camera.fov) * amorti(3, dt); camera.clearViewOffset(); camera.updateProjectionMatrix();
   }
@@ -13389,7 +13395,7 @@ const libre = !LIBRE ? null : (() => {
   function sensDuCoup(x, z) { const V = venus.find((v) => v.t > 0 && Math.hypot(v.x - x, v.z - z) < 4) ?? venus.reduce((a, b) => (b.t < a.t ? b : a)); V.x = x; V.z = z; V.t = 1.2; }
   function majImpacts(dt) {
     if (tMq > 0 && (tMq -= dt) <= 0) marque.className = ''; if (tJg > 0 && (tJg -= dt) <= 0) jaugeC.hidden = true;
-    const c = centre(), l = volant ? Math.atan2(cam.dir.x, cam.dir.z) : vue.lacet; for (const V of venus) if (V.t > 0) { V.t -= dt; V.e.style.opacity = borne(V.t * 1.6, 0, 1).toFixed(2); V.e.style.transform = `rotate(${(-ecartAngle(Math.atan2(V.x - c.x, V.z - c.z), l)).toFixed(3)}rad)`; }
+    const c = centre(), l = volant ? Math.atan2(cam.dir.x, cam.dir.z) + oeil.a : vue.lacet; for (const V of venus) if (V.t > 0) { V.t -= dt; V.e.style.opacity = borne(V.t * 1.6, 0, 1).toFixed(2); V.e.style.transform = `rotate(${(-ecartAngle(Math.atan2(V.x - c.x, V.z - c.z), l)).toFixed(3)}rad)`; }
   }
 
   /* ---------- Ennemis à couvert : derrière une voiture basse ou l'angle d'un mur ; ils se baissent, sortent, tirent, puis changent de place ---------- */
@@ -13481,7 +13487,7 @@ const libre = !LIBRE ? null : (() => {
       if (freiner && commandes.gaz && !etatH.fin) freiner = false;      // un nouvel appui sur les gaz annule la descente
       if (freiner) { const v = Math.hypot(auto.vx, auto.vz); commandes.gaz = 0; commandes.frein = auto.vLong > .8 ? 1 : 0; commandes.main = commandes.frein ? 0 : 1; if (v < 2.2) { descendre(); } }
       if (enAvion(volant)) majAvion(dt); else if (volant?.engin && !deuxRoues(volant)) majEngin(dt);
-      else if (volant) { avantSaut(); terrainAuto(dt); simuler(dt); if (volant) { volant.x = visuel.x; volant.z = visuel.z; volant.cap = visuel.lacet; volant.v = Math.hypot(auto.vx, auto.vz); if (volant.engin) majMoto(dt); if (volant) majSaut(dt); } if (volant) { mesurerRue(dt, visuel.x, visuel.z, 10, 22); majCamera(dt); const x = camera.position.x, z = camera.position.z; couperCamera(visuel.x, visuel.y + 1.2, visuel.z); bougerCamera(dt, Math.hypot(auto.vx, auto.vz), cam.recaler); if (volant.engin) { const l = Math.hypot(camera.position.x - x, camera.position.z - z); if (l > .3) { camera.position.y += Math.min(1.6, l * .5); camera.lookAt(vTmpE.set(visuel.x + cam.dir.x * 3, visuel.y + 1, visuel.z + cam.dir.z * 3)); } } } }
+      else if (volant) { avantSaut(); terrainAuto(dt); simuler(dt); if (volant) { volant.x = visuel.x; volant.z = visuel.z; volant.cap = visuel.lacet; volant.v = Math.hypot(auto.vx, auto.vz); if (volant.engin) majMoto(dt); if (volant) majSaut(dt); } if (volant) { mesurerRue(dt, visuel.x, visuel.z, 10, 22); majCamera(dt); const x = camera.position.x, z = camera.position.z; couperCamera(visuel.x, visuel.y + 1.2, visuel.z); bougerCamera(dt, Math.hypot(auto.vx, auto.vz), cam.recaler); if (volant.engin) { const l = Math.hypot(camera.position.x - x, camera.position.z - z); if (l > .3) { camera.position.y += Math.min(1.6, l * .5); vTmpE.set(visuel.x + cam.dir.x * 3, visuel.y + 1, visuel.z + cam.dir.z * 3); oeil.point(vTmpE, visuel.x, visuel.z); camera.lookAt(vTmpE); } } } }
     } else { if (H.voile) majAir(dt); else if (H.entree || H.chute > 0 || !majNage(dt)) majHeros(dt); if (!volant) { visuel.x = H.x; visuel.y = H.solY; visuel.z = H.z; visuel.normale.set(0, 1, 0); auto.sol.s = 0; majVue(dt); } }
     majAventure(dt); VIEV.maj(dt); effetsTrafic(dt); majCauser(dt); majRue(dt); majTunnels(dt); fondreCamera(dt); afficherTout(dt);
     if (!volant) { traces.couper(); feuEchap.forEach((h) => { h.visible = false; }); etincelles.maj(dt); }
@@ -14368,6 +14374,27 @@ function majModele() {
   }
 }
 
+/* ---------- Regarder autour de la voiture (28.7) ----------
+   Un doigt qui glisse (ou la souris, bouton maintenu) fait tourner la caméra autour du véhicule ; dès qu'il se lève, elle revient derrière par le plus court chemin.
+   a, t : angle et hauteur affichés ; va, vt : voulus. cam.dir reste la direction de poursuite, sans ce détour : mini-carte et conduite n'en savent rien. */
+const oeil = {
+  a: 0, t: 0, va: 0, vt: 0, qui: null, x: 0, y: 0, c: 1, s: 0,
+  prendre(e) { if (this.qui !== null) return false; this.qui = e.pointerId; this.x = e.clientX; this.y = e.clientY; return true; },
+  bouger(e) { if (e.pointerId !== this.qui) return; this.tourner(e.clientX - this.x, e.clientY - this.y); this.x = e.clientX; this.y = e.clientY; },
+  tourner(dx, dy) { const k = .0095 * (prefs.sensib || 1); this.va -= dx * k; this.vt = borne(this.vt + (prefs.inverse ? -dy : dy) * k * .6, -.22, .75); },
+  lacher(e) { if (e && e.pointerId !== this.qui) return; this.qui = null; const n = Math.round(this.a / (2 * Math.PI)) * 2 * Math.PI; this.a -= n; this.va = this.vt = 0; },
+  zero() { this.qui = null; this.a = this.t = this.va = this.vt = this.s = 0; this.c = 1; },
+  avancer(dt) { const k = amorti(this.qui === null ? 7 : 18, dt); this.a += (this.va - this.a) * k; this.t += (this.vt - this.t) * k; if (this.qui === null && Math.abs(this.a) + Math.abs(this.t) < .002) this.a = this.t = 0; this.c = Math.cos(this.a); this.s = Math.sin(this.a); },
+  get actif() { return this.a !== 0 || this.t !== 0; },
+  /** Tourne un point autour du véhicule. pente : ce que la pente ajoute à sa hauteur, à retirer quand on passe de l'autre côté. */
+  point(P, x, z, pente = 0) { if (!this.actif) return; const dx = P.x - x, dz = P.z - z; P.x = x + dx * this.c + dz * this.s; P.z = z + dz * this.c - dx * this.s; P.y -= pente * (1 - this.c); },
+  /** Place la caméra : tour complet, puis plus haut ou plus bas à la même distance, jamais sous le sol. */
+  placer(x, y, z, pente = 0) {
+    if (!this.actif) return; const P = camera.position; this.point(P, x, z, pente);
+    const dx = P.x - x, dz = P.z - z, h = P.y - y, d = Math.hypot(dx, dz) || 1e-6, r = Math.hypot(d, h), f0 = Math.atan2(h, d), f = this.t ? borne(f0 + this.t, Math.min(f0, .03), Math.max(f0, 1.15)) : f0, k = r * Math.cos(f) / d;
+    P.x = x + dx * k; P.z = z + dz * k; P.y = y + r * Math.sin(f); const s = CITE.sol(P.x, P.z) + .6; if (P.y < s && s < y + 5) P.y = s;
+  },
+};
 const CALME = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function majCamera(dt, instantane) {
   const a = auto, p = visuel, v = Math.hypot(a.vx, a.vz);
@@ -14388,7 +14415,8 @@ function majCamera(dt, instantane) {
     cam.yCible += p.vy * dt; cam.yCible += (hCible - cam.yCible) * amorti(11, dt);
   }
   camera.position.set(p.x - cam.dir.x * cam.dist, cam.y + Math.sin(performance.now() * .07) * cam.secousse * .05, p.z - cam.dir.z * cam.dist);
-  vTmp.set(p.x + cam.dir.x * 5, cam.yCible, p.z + cam.dir.z * 5);
+  oeil.avancer(dt); oeil.placer(p.x, p.y + 1, p.z, -cam.dir.y * cam.dist);
+  vTmp.set(p.x + cam.dir.x * 5, cam.yCible, p.z + cam.dir.z * 5); oeil.point(vTmp, p.x, p.z, cam.dir.y * 5);
   camera.lookAt(vTmp); if (!LIBRE) bougerCamera(dt, v, instantane);
   let fov = CALME ? 62 : LIBRE ? 62 + (6.5 * lisse(10, 55, v) + 6 * lisse(0, 1, libre.pousse)) * (camera.aspect < 1 ? .5 : 1) : 62 + 4.5 * lisse(12, 62, v);      // le champ s'ouvre avec la vitesse
   if (camera.aspect < 1) fov = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * Math.min(1.55, .72 / camera.aspect)) * 180 / Math.PI;   // téléphone vertical : on ouvre le champ pour voir les côtés
@@ -14425,7 +14453,7 @@ function majCameraMenu(dt) {
 
 /** La zone d'ombre suit la voiture, calée sur la grille de la carte d'ombre pour éviter le scintillement. */
 function majOmbre() {
-  const t = soleil.shadow.camera.right * 2 / (soleil.shadow.mapSize.x || 1024), cx = visuel.x + cam.dir.x * 20, cz = visuel.z + cam.dir.z * 20;
+  const t = soleil.shadow.camera.right * 2 / (soleil.shadow.mapSize.x || 1024), cx = visuel.x + (cam.dir.x * oeil.c + cam.dir.z * oeil.s) * 20, cz = visuel.z + (cam.dir.z * oeil.c - cam.dir.x * oeil.s) * 20;
   vTmp.set(cx, visuel.y, cz);
   const ox = vTmp.dot(axeOx), oy = vTmp.dot(axeOy);
   vTmp.addScaledVector(axeOx, Math.round(ox / t) * t - ox).addScaledVector(axeOy, Math.round(oy / t) * t - oy);
@@ -14760,7 +14788,7 @@ function lacherJoystick() {
   joy.id = null; doigts.volant = 0; montrerVolant(); libre?.joystick(0, 0);
   joy.base.classList.remove('actif'); joy.base.style.transform = joy.manche.style.transform = '';
 }
-function lacherDoigts() { lacherJoystick(); doigts.pedales.clear(); montrerPedales(); }
+function lacherDoigts() { lacherJoystick(); oeil.lacher(); doigts.pedales.clear(); montrerPedales(); }
 function montrerPedales() { const actifs = new Set([...doigts.pedales.values()].flatMap((d) => [d.sous, d.tient])); for (const b of boutons) b.classList.toggle('appui', actifs.has(b.dataset.act)); }
 const capturer = (e) => { e.preventDefault(); try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* sans importance */ } };
 function bougerJoystick(e) {
@@ -14808,8 +14836,9 @@ function poserPedale(e, defaut) {
 }
 const pedales = $('#pedales');
 pedales.addEventListener('pointerdown', (e) => { const b = e.target.closest('.pedale'); if (!b) return; e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* sans importance */ } poserPedale(e, b.dataset.act); });
-pedales.addEventListener('pointermove', (e) => { if (doigts.pedales.has(e.pointerId)) poserPedale(e); });
-for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pedales.addEventListener(ev, (e) => { if (doigts.pedales.delete(e.pointerId)) { montrerPedales(); lireTouches(); } });
+// Le pouce qui accélère peut aussi regarder autour : il glisse hors des pédales, le gaz reste enfoncé. De retour sur une pédale, ou levé, la caméra revient.
+pedales.addEventListener('pointermove', (e) => { const d = doigts.pedales.get(e.pointerId); if (!d) return; if (d.tient === 'gaz' && !pedaleSous(e)) { if (!oeil.prendre(e)) oeil.bouger(e); return; } oeil.lacher(e); poserPedale(e); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) pedales.addEventListener(ev, (e) => { oeil.lacher(e); if (doigts.pedales.delete(e.pointerId)) { montrerPedales(); lireTouches(); } });
 // Écran tactile d'un PC portable : les commandes apparaissent au premier appui du doigt
 addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') document.documentElement.classList.add('tactile'); }, { capture: true });
 // Safari : ni zoom à deux doigts, ni défilement, ni loupe pendant la conduite
@@ -14991,7 +15020,7 @@ const confort = (() => {
 /* ---------- Test de performance (28.0) ----------
    Une seule chose change à chaque étape, pendant que la caméra fait le même tour. Le temps gagné dit ce que cette chose coûte sur cet appareil.
    Le fichier exporté ne contient que l'appareil, les réglages et les mesures : rien sur le joueur. */
-const VERSION = '28.6', QUALITES_NOMS = { faible: 'Faible', moyenne: 'Moyenne', elevee: 'Élevée' }; let banc = null;
+const VERSION = '28.7', QUALITES_NOMS = { faible: 'Faible', moyenne: 'Moyenne', elevee: 'Élevée' }; let banc = null;
 const lancerBanc = () => {
   if (banc) return; const note = (x) => { $('#desc-banc').textContent = x; }; if (etat !== 'jeu') { if (!(etat === 'options' && origineOptions === 'pause')) return note('Lance d’abord une partie, puis ouvre les Options depuis la pause.'); afficher('jeu'); }
   second.finir(); const H_ = libre.H, aPied = !libre.volant && !libre.mission && !libre.dedans && !libre.piece && !H_.entree && H_.x < 1400, retour_ = { x: H_.x, y: H_.y, z: H_.z, solY: H_.solY, cap: H_.cap, heure: CYCLE.heure }, debutT = performance.now(), lacet = libre.vue.lacet, finesseJeu = cadence.facteur, finesse = 1, info = rendu.info, gl = rendu.getContext();
@@ -15096,7 +15125,7 @@ preparation.then(() => { if (fini.signal.aborted) return; $('#message').hidden =
 requestAnimationFrame(image);
 
 // Outil de mise au point : ouvrir la page avec #debug pour inspecter l'état depuis la console
-if (location.hash.includes('debug')) window.jeu = { second, cadence, THREE, apprets, finition, entrer, rendues, ici, secourir, occlusion, confort, TYPES, robe, PARC, PLI, degats, modeles, quitter, afficher, sens, pad, bougerCamera, doigts, joy, cam, image, post, passer, pousseeManuelle, RAPPORTS, cadence, son, visuel, decor, auto, commandes, route, prefs, scene, camera, pasPhysique, placer, simuler, majCamera, majHud, choisirVoiture, lancerPartie, libre, foule, CITE, CYCLE, QR, PAYS, get rendu() { return rendu; }, get etat() { return etat; } };
+if (location.hash.includes('debug')) window.jeu = { oeil, second, cadence, THREE, apprets, finition, entrer, rendues, ici, secourir, occlusion, confort, TYPES, robe, PARC, PLI, degats, modeles, quitter, afficher, sens, pad, bougerCamera, doigts, joy, cam, image, post, passer, pousseeManuelle, RAPPORTS, cadence, son, visuel, decor, auto, commandes, route, prefs, scene, camera, pasPhysique, placer, simuler, majCamera, majHud, choisirVoiture, lancerPartie, libre, foule, CITE, CYCLE, QR, PAYS, get rendu() { return rendu; }, get etat() { return etat; } };
 </script>
 </body>
 </html>
