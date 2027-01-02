@@ -574,6 +574,10 @@
   .tactile #hud.libre #nom-lieu { right: var(--d); bottom: auto; top: calc(var(--h) + 104px); font-size: 28px; } .tactile #hud.libre.auvolant #nom-lieu { top: calc(var(--h) + 126px); } html:not(.tactile) #hud.libre.pied #nom-lieu { bottom: 178px; }
 
   /* ---------- Objectif, dialogues, répliques ---------- */
+  /* Prochain virage, au volant des voitures rapides (28.10) */
+  #gpsv { display: none; } #hud.libre #gpsv { position: absolute; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 48px); transform: translateX(-50%); display: flex; align-items: center; gap: 7px; padding: 3px 13px 3px 5px; background: rgba(9, 13, 18, .62); color: #fff; font: 800 italic 27px/1 var(--titre); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .18s; }
+  .tactile #hud.libre #gpsv { top: calc(max(12px, env(safe-area-inset-top)) + 40px); } #hud.libre #gpsv.vu { opacity: .95; } #gpsv svg { width: 42px; height: 42px; } #gv-fleche { fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  #hud.libre #gpsv[data-e="1"] { color: #ffab2e; } #hud.libre #gpsv[data-e="2"] { background: rgba(222, 38, 28, .90); color: #fff; }
   #hud.libre #but { gap: 9px; padding: 0 12px 0 0; min-height: 38px; border-radius: 0; background: var(--noir); } .tactile #hud.libre #but { left: calc(var(--mg) + var(--lm) + 10px); transform: none; max-width: min(300px, calc(100vw - var(--mg) - var(--lm) - var(--d) - 246px)); }
   #btn-passer { pointer-events: auto; touch-action: none; position: relative; flex: none; align-self: stretch; min-height: 38px; margin: 0 -12px 0 2px; padding: 0 14px; border: 0; border-left: 1px solid rgba(255, 255, 255, .22); border-radius: 0; font: 700 14px/1 var(--police); color: var(--jaune); background: none; } #btn-passer::before { content: ""; position: absolute; inset: -8px 0; } #btn-passer[hidden] { display: none; } #btn-passer kbd { margin-left: 7px; padding: 3px 5px; border-radius: 3px; font: 700 11px/1 var(--police); color: #0b1016; background: #fff; } .tactile #btn-passer kbd { display: none; }
   .tactile #hud.libre #but.guide { max-width: min(400px, calc(100vw - var(--mg) - var(--lm) - var(--d) - 130px)); } #hud.libre #but.guide #m-infos:has(#m-dist:empty) { display: none; }
@@ -986,7 +990,7 @@
       </div>
       <small id="desc-boite"></small>
     </div>
-    <div class="reglage"><span id="lib-gpsr">GPS sur la route</span><div class="segments deux" id="r-gpsr" role="group" aria-labelledby="lib-gpsr"><button data-v="1">Affiché</button><button data-v="0">Caché</button></div><small>L'itinéraire se dessine sur la chaussée, au volant des voitures rapides (240 km/h et plus).</small></div>
+    <div class="reglage"><span id="lib-gpsr">GPS sur la route</span><div class="segments deux" id="r-gpsr" role="group" aria-labelledby="lib-gpsr"><button data-v="1">Affiché</button><button data-v="0">Caché</button></div><small>L'itinéraire se dessine sur la chaussée, avec le prochain virage : orange, lève le pied ; rouge, freine. Au volant des voitures rapides (240 km/h et plus).</small></div>
     <div class="reglage"><label for="r-sens">Sensibilité du regard</label><div class="volume"><input type="range" id="r-sens" min="40" max="220" step="5"><output id="r-sens-val" for="r-sens"></output></div></div>
     <div class="reglage"><span id="lib-inverse">Regard vertical</span><div class="segments deux" id="r-inverse" role="group" aria-labelledby="lib-inverse"><button data-v="0">Normal</button><button data-v="1">Inversé</button></div></div>
     <div class="reglage"><span id="lib-diff">Difficulté des combats</span><div class="segments" id="r-diff" role="group" aria-labelledby="lib-diff"><button data-d="facile">Facile</button><button data-d="normale">Normale</button><button data-d="dure">Dure</button></div><small id="desc-diff"></small></div>
@@ -1081,6 +1085,7 @@
   <div id="rouge"></div>
   <div id="jauges"><span class="rang"><svg viewBox="0 0 24 24" aria-label="Vie"><path d="M12 21C5 15 2 11.500 2 7.800A5 5 0 0 1 12 6a5 5 0 0 1 10 1.800C22 11.500 19 15 12 21z"/></svg><span class="jauge"><em id="j-vie"></em></span></span><span class="rang" hidden><svg viewBox="0 0 24 24" aria-label="Gilet"><path d="M12 2l9 3v7c0 5-4 8.500-9 10-5-1.500-9-5-9-10V5z"/></svg><span class="jauge"><em id="j-gilet"></em></span></span><span class="rang" hidden><svg viewBox="0 0 24 24" aria-label="Voiture"><path d="M2 17v-5l3-1 3-5h8l3 5 3 1v5h-2a2.500 2.500 0 0 1-5 0H9a2.500 2.500 0 0 1-5 0z"/></svg><span class="jauge"><em id="j-auto"></em></span></span></div>
   <div id="bourse"><b id="argent">0 €</b><b id="heure-ville"></b><button id="btn-radio" tabindex="-1" aria-label="Changer de station de radio" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13M9 9l11-2"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg><span></span></button><span id="gain"></span><span id="etoiles" hidden><i></i><i></i><i></i><i></i><i></i></span></div>
+  <div id="gpsv" aria-hidden="true"><svg viewBox="0 0 48 48"><path id="gv-fleche"/></svg><b id="gv-dist"></b></div>
   <div id="but" hidden><span id="m-ico"></span><span id="m-corps"><b id="m-titre"></b><span id="m-texte"></span></span><span id="m-infos"><b id="m-dist"></b><i id="m-temps"></i></span><button id="btn-passer" type="button" tabindex="-1" hidden>Passer<kbd>Entrée</kbd></button></div>
   <div id="banniere" role="status"><b></b><span></span></div>
   <div id="plan-ville" hidden><canvas id="grande-carte" aria-label="Carte du monde"></canvas><div id="c-cote"><div id="c-tete"><h3 id="c-zone"></h3><p id="c-note" aria-live="polite"></p><button type="button" id="c-oter" hidden>Enlever l'itinéraire</button></div><div id="c-legende"></div><div id="c-progres"></div><p id="c-aide">Glisser pour se déplacer, molette pour zoomer, <b>Échap</b> pour fermer.</p></div><button type="button" id="c-fermer" aria-label="Fermer la carte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="c-boutons"><button type="button" id="c-ici" aria-label="Revenir à ma position"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2.500v4M12 17.500v4M2.500 12h4M17.500 12h4"/></svg></button><button type="button" id="c-plus" aria-label="Zoomer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="c-moins" aria-label="Dézoomer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button></div></div>
@@ -9716,20 +9721,20 @@ const libre = !LIBRE ? null : (() => {
      Un ruban de lumière posé sur la voie de droite, devant la voiture : discret en ligne droite, plus vif et fléché à l'approche d'un virage, avec des chevrons dressés au coin.
      Réservé aux voitures rapides. Tout tient dans un seul dessin ; les points ne sont refaits que tous les dix mètres parcourus. */
   const GPSR = (() => {
-    const PAS = 2.5, NB = 88, NV = 2, VITE = 240 / 3.6, TV = (NB + 1) * 2 + NV * 4, pos = new Float32Array(TV * 3), cote = new Float32Array(TV * 2), info = new Float32Array(TV * 4), id = [];
+    const PAS = 2.5, NB = 120, NV = 2, VITE = 240 / 3.6, TV = (NB + 1) * 2 + NV * 4, pos = new Float32Array(TV * 3), cote = new Float32Array(TV * 2), info = new Float32Array(TV * 4), allure = new Float32Array(TV), id = [];
     for (let i = 0; i < NB; i++) { const a = i * 2; id.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } for (let i = 0; i < NV; i++) { const a = (NB + 1) * 2 + i * 4; id.push(a, a + 1, a + 2, a, a + 2, a + 3); }
-    const g = new THREE.BufferGeometry(), A = [['position', pos, 3], ['aN', cote, 2], ['aI', info, 4]].map(([n, t, k]) => { const a = new THREE.BufferAttribute(t, k).setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; }); g.setIndex(id);
-    const U = { uS: { value: 0 }, uD: { value: 100 }, uA: { value: 0 }, uC: { value: new THREE.Color() }, uNuit: CYCLE.U.uNuit };
+    const g = new THREE.BufferGeometry(), A = [['position', pos, 3], ['aN', cote, 2], ['aI', info, 4], ['aV', allure, 1]].map(([n, t, k]) => { const a = new THREE.BufferAttribute(t, k).setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; }); g.setIndex(id);
+    const U = { uS: { value: 0 }, uD: { value: 100 }, uA: { value: 0 }, uV: { value: 0 }, uC: { value: new THREE.Color() }, uNuit: CYCLE.U.uNuit };
     // aI : ruban = (distance, côté, virage, 0) ; chevrons = (distance, u, v, sens du virage)
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, uniforms: U,
-      vertexShader: `attribute vec2 aN; attribute vec4 aI; uniform float uS; varying vec4 vI; varying float vD;
-        void main(){ vI = aI; vD = aI.x - uS; vec3 p = position; if (aI.w == 0.) { float l = .5 + clamp(vD, 0., 200.) * .0055; p.xz += aN * aI.y * l; }
+      vertexShader: `attribute vec2 aN; attribute vec4 aI; attribute float aV; uniform float uS, uV; varying vec4 vI; varying float vD, vR;
+        void main(){ vI = aI; vD = aI.x - uS; vR = uV / max(aV, 1.); vec3 p = position; if (aI.w == 0.) { float l = .5 + clamp(vD, 0., 200.) * .0055; p.xz += aN * aI.y * l; }
           vec4 v = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v; vec4 q = projectionMatrix * vec4(v.xyz * (1. - min(.5, .9 / max(1., length(v.xyz)))), 1.);      // comparé au décor 90 cm plus près : jamais mangé par le bitume
           if (v.z < -2. && q.w > .1) gl_Position.z = q.z / q.w * gl_Position.w; }`,
-      fragmentShader: `uniform float uD, uA, uNuit; uniform vec3 uC; varying vec4 vI; varying float vD;
-        void main(){ float a; vec3 c = uC;
+      fragmentShader: `uniform float uD, uA, uNuit; uniform vec3 uC; varying vec4 vI; varying float vD, vR;
+        void main(){ float a, lever = smoothstep(.90, .99, vR), alerte = smoothstep(1.0, 1.1, vR); vec3 c = mix(mix(uC, vec3(1., .32, .02), lever), vec3(1., .035, .02), alerte);      // trop vite pour ce point : orange, puis rouge
           if (vI.w == 0.) { float l = abs(vI.y), f = fract((vI.x + l * 1.1) / 5.), w = fwidth(vI.x) / 5., net = 1. - smoothstep(.12, .45, w), ch = smoothstep(.0, .06 + w, f) * (1. - smoothstep(.42, .48 + w, f));
-            a = (1. - smoothstep(.55, 1., l)) * mix(.34, mix(.62, .34 + .56 * ch, net), vI.z); a *= smoothstep(3.5, 11., vD) * (1. - smoothstep(uD * .6, uD, vD)); }
+            a = (1. - smoothstep(.55, 1., l)) * mix(.34, mix(.62, .34 + .56 * ch, net), max(vI.z, lever)); a *= smoothstep(3.5, 11., vD) * (1. - smoothstep(uD * .6, uD, vD)); }
           else { float x = vI.w > 0. ? vI.y : 1. - vI.y, f = fract(x * 3. + abs(vI.z - .5) * 1.1 - .55 + 1.), b = smoothstep(.0, .05, f) * (1. - smoothstep(.40, .46, f)), e = smoothstep(0., .06, x) * smoothstep(1., .94, x) * smoothstep(0., .05, vI.z) * smoothstep(1., .95, vI.z);
             a = b * e * .8 * smoothstep(9., 24., vD) * (1. - smoothstep(uD * .8, uD * 1.05, vD)); }
           a *= uA; if (a < .004) discard; gl_FragColor = vec4(c * mix(1., .62, uNuit), a);
@@ -9737,7 +9742,20 @@ const libre = !LIBRE ? null : (() => {
           #include <colorspace_fragment>
         }` }));
     m.frustumCulled = false; m.visible = false; m.renderOrder = 3; m.userData.mobile = true; scene.add(m);
-    let src = null, S = [], V = [], k = 0, bloc = -1, force = 0;
+    let src = null, S = [], V = [], k = 0, bloc = -1, force = 0, cleA = '', etatV = 0, freinage = 9; const ui = { v: $('#gpsv'), f: $('#gv-fleche'), d: $('#gv-dist'), vu: false, t: '', g: 0 };
+    /** Allure tenable en chaque point, freinage compris, pour cette voiture et cette adhérence : on remonte le tracé depuis chaque virage. */
+    function allures() {
+      const a = .62 * auto.spec.gripAv * G * ADHERENCE, n = S.length; freinage = .74 * auto.spec.gripAv * G * ADHERENCE; for (const q of S) q.lim = Math.min(99, Math.sqrt(a * (27 / Math.max(.02, Math.abs(q.e) - .06) + 2))); for (let i = n - 1, v = 99; i >= 0; i--) S[i].vp = v = Math.min(S[i].lim, Math.sqrt(v * v + 2 * freinage * PAS)); bloc = -1;
+    }
+    /** Le panneau : flèche du prochain virage et distance. 0 : il passe à cette allure, 1 : lever le pied, 2 : freiner. Il sort assez tôt pour freiner, jamais avant. */
+    function annoncerV(v, s, dt) {
+      const n = S.length; let need = 0, pire = null, q = null; for (let i = Math.max(0, Math.floor(s / PAS)); i < Math.min(n, k + 190); i++) { const P = S[i], d = Math.max(2, i * PAS - s - 4 - v * .3); if (v > P.lim) { const b = (v * v - P.lim * P.lim) / (2 * d); if (b > need) { need = b; pire = i; } } }
+      const r = need / freinage; etatV = r > (etatV === 2 ? .45 : .72) ? 2 : r > (etatV ? .28 : .42) ? 1 : 0; for (const w of V) if (w.i * PAS > s + 3) { q = w; break; }
+      if (pire !== null && etatV && (!q || pire < q.i - 12)) { let m = pire; for (let i = pire; i < Math.min(n, pire + 14); i++) if (Math.abs(S[i].e) > Math.abs(S[m].e)) m = i; q = { i: m, a: S[m].a }; }      // une courbe trop rapide avant le prochain carrefour
+      const d = q ? q.i * PAS - s : 1e9, lim = q ? Math.min(v, S[q.i].lim) : 0, vu = !!q && (etatV > 0 || d < 45 + v * 1.3 + (v * v - lim * lim) / (2 * freinage)) && force > .5; if (vu !== ui.vu) { ui.vu = vu; ui.v.classList.toggle('vu', vu); } if (!vu) return;
+      const t = `${Math.max(10, Math.round(d / 10) * 10)} m`, e = String(etatV), g = Math.round(Math.sign(q.a) * borne(Math.abs(q.a), .55, 2.5) * 8) / 8; if (t !== ui.t) ui.d.textContent = ui.t = t; if (ui.v.dataset.e !== e) ui.v.dataset.e = e;
+      if (g !== ui.g) { ui.g = g; const X = 24 - 5 * Math.sin(g), x = X + 17 * Math.sin(g), y = 25 - 17 * Math.cos(g), p = (w) => `${(x - 11 * Math.sin(g + w)).toFixed(1)} ${(y + 11 * Math.cos(g + w)).toFixed(1)}`; ui.f.setAttribute('d', `M${X.toFixed(1)} 43V25L${x.toFixed(1)} ${y.toFixed(1)}M${p(.72)}L${x.toFixed(1)} ${y.toFixed(1)}L${p(-.72)}`); }
+    }
     /** Le tracé du GPS, redécoupé tous les 2,5 m, décalé sur la voie de droite, coins arrondis. */
     function preparer_(L, axe) {
       S = []; V = []; k = 0; bloc = -1; if (L.length < 2) return; let P = [], r = 0;
@@ -9748,24 +9766,25 @@ const libre = !LIBRE ? null : (() => {
       S = P.map(([x, z], i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { x, z, tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l, y: NaN, v: 0 }; });
       const E = S.map((_, i) => { const a = S[Math.max(0, i - 5)], b = S[Math.min(n - 1, i + 5)]; return Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz); });      // > 0 : vers la droite
       for (let i = 0; i < n; i++) { const e = Math.abs(E[i]); if (e > .6 && E.slice(Math.max(0, i - 8), i + 9).every((q) => Math.abs(q) <= e) && !(V.length && i - V[V.length - 1].i < 9)) V.push({ i, sens: Math.sign(E[i]) }); }
+      const tour = (i, w) => { let t = 0; for (let j = Math.max(1, i - w + 1); j <= Math.min(n - 1, i + w); j++) { const a = S[j - 1], b = S[j]; t += Math.atan2(a.tx * b.tz - a.tz * b.tx, a.tx * b.tx + a.tz * b.tz); } return t; }; S.forEach((q, i) => { q.e = tour(i, 5); q.a = tour(i, 9); }); for (const q of V) q.a = S[q.i].a; cleA = '';
       for (const q of V) for (let j = Math.max(0, q.i - 46); j <= Math.min(n - 1, q.i + 5); j++) S[j].v = Math.max(S[j].v, j >= q.i ? 1 - Math.max(0, j - q.i - 1) / 5 : lisse(46, 26, q.i - j));
     }
     const hauteur = (q) => (q.y === q.y ? q.y : q.y = CITE.sol(q.x, q.z) + .03);
     function remplir(i0) {
       const n = S.length, gr = 1 + .5 * borne(Math.hypot(auto.vx, auto.vz) / 50, 0, 1);      // panneaux plus grands quand on va vite
-      for (let i = 0; i <= NB; i++) { const j = Math.min(n - 1, i0 + i), q = S[j], y = hauteur(q); for (let c = 0; c < 2; c++) { const a = i * 2 + c; pos[a * 3] = q.x; pos[a * 3 + 1] = y; pos[a * 3 + 2] = q.z; cote[a * 2] = -q.tz; cote[a * 2 + 1] = q.tx; info[a * 4] = j * PAS; info[a * 4 + 1] = c ? 1 : -1; info[a * 4 + 2] = q.v; info[a * 4 + 3] = 0; } }
+      for (let i = 0; i <= NB; i++) { const j = Math.min(n - 1, i0 + i), q = S[j], y = hauteur(q); for (let c = 0; c < 2; c++) { const a = i * 2 + c; pos[a * 3] = q.x; pos[a * 3 + 1] = y; pos[a * 3 + 2] = q.z; cote[a * 2] = -q.tz; cote[a * 2 + 1] = q.tx; info[a * 4] = j * PAS; info[a * 4 + 1] = c ? 1 : -1; info[a * 4 + 2] = q.v; info[a * 4 + 3] = 0; allure[a] = q.vp; } }
       const W = V.filter((q) => q.i > i0 && q.i < i0 + NB).slice(0, NV); for (let w = 0; w < NV; w++) { const q = W[w], b = (NB + 1) * 2 + w * 4; if (!q) { pos.fill(0, b * 3, (b + 4) * 3); info.fill(0, b * 4, (b + 4) * 4); info[b * 4 + 3] = info[b * 4 + 7] = info[b * 4 + 11] = info[b * 4 + 15] = 1; continue; }
-        const P = S[Math.max(0, q.i - 5)], x = P.x + P.tx * 17, z = P.z + P.tz * 17, y = hauteur(S[q.i]) + .75; [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], c) => { const a = b + c, l = (u - .5) * 5.4 * gr; pos[a * 3] = x - P.tz * l; pos[a * 3 + 1] = y + v * 1.5 * gr; pos[a * 3 + 2] = z + P.tx * l; info[a * 4] = q.i * PAS; info[a * 4 + 1] = u; info[a * 4 + 2] = v; info[a * 4 + 3] = q.sens; }); }
+        const P = S[Math.max(0, q.i - 5)], x = P.x + P.tx * 17, z = P.z + P.tz * 17, y = hauteur(S[q.i]) + .75; [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], c) => { const a = b + c, l = (u - .5) * 5.4 * gr; pos[a * 3] = x - P.tz * l; pos[a * 3 + 1] = y + v * 1.5 * gr; pos[a * 3 + 2] = z + P.tx * l; info[a * 4] = q.i * PAS; info[a * 4 + 1] = u; info[a * 4 + 2] = v; info[a * 4 + 3] = q.sens; allure[a] = S[Math.max(0, q.i - 6)].vp; }); }
       for (const a of A) a.needsUpdate = true;
     }
-    return { mesh: m, get rapide() { return !!volant && !volant.engin && auto.spec.vMax >= VITE - .1; }, get virages() { return V; },
-      cacher() { m.visible = false; force = 0; src = null; },
+    return { mesh: m, get rapide() { return !!volant && !volant.engin && auto.spec.vMax >= VITE - .1; }, get virages() { return V; }, get points() { return S; }, get etat() { return etatV; }, get annonce() { return ui.vu && ui.t; },
+      cacher() { m.visible = false; force = 0; src = null; etatV = 0; if (ui.vu) { ui.vu = false; ui.v.classList.remove('vu'); } },
       maj(dt) {
         const course = mission?.type === 'course', L = course ? mission.C.P : trajet; if (prefs.gpsRoute === false || !this.rapide || piece || etatH.fin || L.length < 2 || !course && chemin.length < 2) { if (m.visible || src) this.cacher(); return; }
         if (src !== L) { src = L; force = 0; preparer_(course ? Array.from({ length: mission.C.tours + 1 }, () => L).flat() : L, course); } const n = S.length; if (n < 4) { m.visible = false; return; }
         const x = visuel.x, z = visuel.z; let b = k, d = 1e9; const voir = (i) => { const e = (S[i].x - x) ** 2 + (S[i].z - z) ** 2; if (e < d) { d = e; b = i; } }; for (let i = Math.max(0, k - 8); i < Math.min(n, k + 30); i++) voir(i); if (d > 400 && !course) for (let i = 0; i < n; i++) voir(i); k = b; d = Math.sqrt(d);
-        const q = S[k], v = Math.hypot(auto.vx, auto.vz), avance = (x - q.x) * q.tx + (z - q.z) * q.tz, face = Math.sin(visuel.lacet) * q.tx + Math.cos(visuel.lacet) * q.tz, but = d < 14 && face > -.2 ? 1 : 0; force = versCible(force, but, dt * 2.5); m.visible = force > .01; if (!m.visible) return;
-        U.uA.value = force; U.uS.value = k * PAS + borne(avance, -PAS, PAS); U.uD.value = Math.min(borne(75 + v * 2.6, 75, 205), (n - 1) * PAS - U.uS.value + 1); U.uC.value.set(mission || butG() || !dest ? '#ffd23c' : '#b57bff'); const t = k >> 2; if (t !== bloc) { bloc = t; remplir(t * 4); }
+        const q = S[k], v = Math.hypot(auto.vx, auto.vz), avance = (x - q.x) * q.tx + (z - q.z) * q.tz, face = Math.sin(visuel.lacet) * q.tx + Math.cos(visuel.lacet) * q.tz, but = d < 14 && face > -.2 ? 1 : 0; force = versCible(force, but, dt * 2.5); m.visible = force > .01; if (!m.visible) { etatV = 0; if (ui.vu) { ui.vu = false; ui.v.classList.remove('vu'); } return; } const cle = auto.spec.gripAv + ':' + Math.round(ADHERENCE * 20); if (cle !== cleA) { cleA = cle; allures(); }
+        U.uA.value = force; U.uS.value = k * PAS + borne(avance, -PAS, PAS); U.uD.value = Math.min(borne(75 + v * 3.2, 75, 290), (n - 1) * PAS - U.uS.value + 1); U.uC.value.set(mission || butG() || !dest ? '#ffd23c' : '#b57bff'); U.uV.value = v; annoncerV(v, U.uS.value, dt); const t = k >> 2; if (t !== bloc) { bloc = t; remplir(t * 4); }
       } };
   })();
   /** Destination de course au bord d'une route du pays, à bonne distance ; null si rien ne convient. */
@@ -15220,7 +15239,7 @@ const confort = (() => {
 /* ---------- Test de performance (28.0) ----------
    Une seule chose change à chaque étape, pendant que la caméra fait le même tour. Le temps gagné dit ce que cette chose coûte sur cet appareil.
    Le fichier exporté ne contient que l'appareil, les réglages et les mesures : rien sur le joueur. */
-const VERSION = '28.9', QUALITES_NOMS = { faible: 'Faible', moyenne: 'Moyenne', elevee: 'Élevée' }; let banc = null;
+const VERSION = '28.10', QUALITES_NOMS = { faible: 'Faible', moyenne: 'Moyenne', elevee: 'Élevée' }; let banc = null;
 const lancerBanc = () => {
   if (banc) return; const note = (x) => { $('#desc-banc').textContent = x; }; if (etat !== 'jeu') { if (!(etat === 'options' && origineOptions === 'pause')) return note('Lance d’abord une partie, puis ouvre les Options depuis la pause.'); afficher('jeu'); }
   second.finir(); const H_ = libre.H, aPied = !libre.volant && !libre.mission && !libre.dedans && !libre.piece && !H_.entree && H_.x < 1400, retour_ = { x: H_.x, y: H_.y, z: H_.z, solY: H_.solY, cap: H_.cap, heure: CYCLE.heure }, debutT = performance.now(), lacet = libre.vue.lacet, finesseJeu = cadence.facteur, finesse = 1, info = rendu.info, gl = rendu.getContext();
